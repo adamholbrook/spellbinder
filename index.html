@@ -71,7 +71,8 @@ dialog h2{font-family:var(--disp);margin:0}
 #zoomDlg[open]{display:flex;flex-direction:column;gap:12px}
 .zoomtop{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .zoomtop span{font:700 18px var(--disp);color:var(--fg);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.zoomimg{flex:1;min-height:0;display:flex;justify-content:center}
+.zoomimg{flex:1;min-height:0;display:flex;justify-content:center;align-items:center}
+.zwrap{position:relative;border-radius:4.8% / 3.5%}.zwrap img{display:block}
 .zoomimg img{width:100%;height:100%;object-fit:contain;cursor:zoom-out}
 .zoombtns{display:flex;gap:10px;justify-content:center}.zoombtns button{min-width:96px}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
@@ -81,7 +82,43 @@ dialog h2{font-family:var(--disp);margin:0}
 #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:700;width:max-content;max-width:calc(100vw - 32px);z-index:5}
 footer{margin-top:40px;color:var(--dim);font-size:12px;max-width:75ch}
 footer .row{margin-bottom:14px}
-@media(max-width:700px){.hero,.split{grid-template-columns:minmax(0,1fr)}.split .viewcol{width:min(280px,100%);margin:auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* card tilt, glare and foil shimmer */
+.tilt{will-change:transform;transition:transform .12s ease-out}
+.fx{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .2s}
+.fx.glare{background:radial-gradient(circle at calc(var(--px,.5)*100%) calc(var(--py,.3)*100%),#ffffffaa 0,#fff0 55%)}
+.fx.rainbow{background:linear-gradient(115deg,#ff4fa300 14%,#ff4fa3aa 27%,#ffd84daa 39%,#4dffb8aa 51%,#4db8ffaa 63%,#a64dffaa 75%,#a64dff00 88%);background-size:260% 260%;background-position:calc(var(--px,.5)*100%) calc(var(--py,.5)*100%);mix-blend-mode:color-dodge}
+.tilting .fx.glare{opacity:.35}.tilting .fx.rainbow{opacity:.42}
+.tilt:not(.isfoil) .fx.rainbow{display:none}
+/* chart */
+.seg{display:flex;gap:2px;background:var(--bg);padding:3px;border-radius:99px;align-self:flex-end}
+.seg button{border:0;background:none;color:var(--dim);padding:4px 12px;border-radius:99px;font-size:13px}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--fg);font-weight:700}
+.chart .seg{margin-bottom:10px}
+.plot{position:relative;touch-action:pan-y;cursor:crosshair}.plot svg{display:block}
+.dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--accent);border:2px solid var(--panel);pointer-events:none}
+.guide{position:absolute;top:0;bottom:0;width:1px;background:var(--dim);opacity:.5;pointer-events:none}
+.tip{position:absolute;top:-6px;background:var(--fg);color:var(--bg);padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none;transform:translate(-50%,-100%)}
+.cap{font-size:12px;margin-top:6px}
+.chartmsg{padding:30px 0;text-align:center}
+/* breakdown and movers */
+.insights{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
+.panel2{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:20px;min-width:0}
+.ihead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.ihead h3{margin:0;font:700 17px var(--disp)}
+.ringwrap{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.ringwrap svg{width:150px;height:150px;flex:none}
+.legend{display:grid;gap:7px;min-width:0;flex:1 1 170px}.legend div{display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.sw{width:12px;height:12px;border-radius:50%;flex:none}.legend .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc{color:var(--dim);min-width:3ch;text-align:right}
+.mvh{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:10px 0 2px}.mvh:first-child{margin-top:0}
+.mov{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:5px 0;border-radius:8px}
+.mov:hover{background:var(--raised)}.mov img,.mov .ph{width:36px;aspect-ratio:488/680;border-radius:3px;display:block;background:var(--raised)}
+.mov .t{min-width:0}.mov b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mov .r{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+/* binder */
+.spread{display:grid;grid-template-columns:repeat(var(--pages,2),minmax(0,1fr));gap:16px;background:linear-gradient(#1e2135,#171928);border:1px solid var(--line);border-radius:20px;padding:16px;position:relative}
+.spread.two::before{content:"";position:absolute;left:50%;top:12px;bottom:12px;width:2px;background:var(--line);transform:translateX(-1px)}
+.page{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:#10111c;border:1px solid var(--line);border-radius:14px;padding:12px}
+.slot{aspect-ratio:488/680;border-radius:4.8% / 3.5%;border:1.5px dashed var(--line);background:#0c0d16}
+.spread.turn{animation:turn .3s ease-out}@keyframes turn{from{opacity:.2;transform:translateX(14px)}}
+.bnav{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:16px;color:var(--dim)}
+@media(max-width:700px){.hero,.split,.insights{grid-template-columns:minmax(0,1fr)}.split .viewcol{width:min(280px,100%);margin:auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -107,21 +144,27 @@ footer .row{margin-bottom:14px}
     </div>
     <div class="chart" id="chart"></div>
   </section>
+  <section class="insights" id="insights" hidden>
+    <div class="panel2"><div class="ihead"><h3>Where the value is</h3><div class="seg" id="brkSeg"><button type="button" data-b="colour">Colour</button><button type="button" data-b="set">Set</button></div></div><div class="ringwrap" id="ring"></div></div>
+    <div class="panel2"><div class="ihead"><h3>Biggest movers</h3></div><div id="movList"></div></div>
+  </section>
   <div class="bar">
     <input id="filter" type="search" placeholder="Filter by name, set or type" aria-label="Filter collection">
     <select id="colour" aria-label="Colour"><option value="">All colours</option><option value="W">White</option><option value="U">Blue</option><option value="B">Black</option><option value="R">Red</option><option value="G">Green</option><option value="M">Multicolour</option><option value="C">Colourless</option></select>
     <select id="sort" aria-label="Sort"><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="name">Name</option><option value="new">Recently added</option></select>
     <select id="source" aria-label="Price source"><option value="eur">Cardmarket prices</option><option value="usd">TCGplayer prices</option></select>
+    <select id="view" aria-label="View"><option value="grid">Grid view</option><option value="binder">Binder view</option></select>
     <button id="refresh">Refresh prices</button>
   </div>
   <div class="grid" id="grid"></div>
+  <div id="binder" hidden><div class="spread" id="spread"></div><div class="bnav"><button type="button" id="bPrev">&#8249; Previous</button><span id="bPage"></span><button type="button" id="bNext">Next &#8250;</button></div></div>
   <div class="empty" id="empty"></div>
 </main>
 
 
 <footer>
   <div class="row"><button id="export">Download backup</button><button id="csv">Download CSV</button><button id="importBtn">Restore backup</button><input type="file" id="file" accept=".json" hidden></div>
-  <span id="where">Your collection is saved in this browser only, so download a backup now and then.</span> Card data and images from Scryfall; exchange rates from Frankfurter. Prices are market estimates and are not adjusted for condition. Unofficial fan content, not approved or endorsed by Wizards of the Coast.
+  <span id="where">Your collection is saved in this browser only, so download a backup now and then.</span> Card data and images from Scryfall; exchange rates from Frankfurter. Prices are market estimates. Condition lowers a card's value by a set amount: Lightly Played 15%, Moderately Played 30%, Heavily Played 45%, Damaged 60%. Unofficial fan content, not approved or endorsed by Wizards of the Coast.
   <div style="margin-top:12px">Made by Adam Holbrook and Claude, an AI model from Anthropic.</div>
 </footer>
 </div>
@@ -201,6 +244,12 @@ const slim=c=>({id:c.id,name:c.name,set:c.set_name,code:c.set,num:c.collector_nu
   colors:c.colors||c.card_faces?.[0]?.colors||[],img:(c.image_uris||c.card_faces?.[0]?.image_uris||{}).normal||"",
   back:c.image_uris?"":(c.card_faces?.[1]?.image_uris?.normal||""),finishes:c.finishes||["nonfoil"],released:c.released_at,prices:c.prices||{},at:Date.now()});
 const SUF={nonfoil:"",foil:"_foil",etched:"_etched"};
+/* Market prices are for Near Mint; other conditions are valued at a set fraction of that */
+const COND={"Near Mint":1,"Lightly Played":.85,"Moderately Played":.7,"Heavily Played":.55,"Damaged":.4};
+const cm=it=>COND[it.cond]??1;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let range=lsGet("spellbinder.range")||"all",brk=lsGet("spellbinder.brk")||"colour",view=lsGet("spellbinder.view")||"grid",bIdx=0,bAnim=false,lastList=[];
+const COLS={W:["White","#f3efd0"],U:["Blue","#3d8ee0"],B:["Black","#7d7190"],R:["Red","#e0453d"],G:["Green","#2fa869"],M:["Multicolour","#d4b24a"],C:["Colourless","#a9aab8"]};
 /* Preferred market first, the other as a fallback when it has no price */
 function unit(card,finish){
   if(!S.fx)return null;
@@ -212,26 +261,69 @@ function unit(card,finish){
 }
 /* Gain/loss is today's market value against the market price when the card was added (it.base), in the same currency so exchange rates cancel out */
 function calc(it){const u=unit(it.card,it.finish);if(!u)return{value:null,base:null,gain:null};
-  const value=u.v*it.qty,raw=parseFloat(it.base?.[u.cur+SUF[it.finish]]),base=isNaN(raw)?null:raw/S.fx[u.cur]*it.qty;
+  const value=u.v*it.qty*cm(it),raw=parseFloat(it.base?.[u.cur+SUF[it.finish]]),base=isNaN(raw)?null:raw/S.fx[u.cur]*it.qty*cm(it);
   return{value,base,gain:base==null?null:value-base}}
 function totals(){let value=0,gain=0,base=0,n=0,missing=0;
   for(const it of S.items){const c=calc(it);n+=it.qty;if(c.value==null)missing+=it.qty;else value+=c.value;if(c.gain!=null){gain+=c.gain;base+=c.base}}
   return{value,gain,base,n,missing}}
 /* Entries from before this change, or restored from an old backup, start tracking from their current price */
 function ensureBase(){let n=0;for(const it of S.items)if(!it.base){it.base={...it.card.prices};queue(it.id,"put");n++}return n}
+function renderInsights(){
+  const sec=$("insights"),rows=S.items.map(it=>({it,c:calc(it)})).filter(x=>x.c.value>0);
+  sec.hidden=!rows.length;if(!rows.length)return;
+  for(const b of $("brkSeg").children)b.setAttribute("aria-pressed",b.dataset.b===brk);
+  const g=new Map();
+  for(const{it,c}of rows){let key,name,col=null;
+    if(brk==="colour"){const cs=it.card.colors||[];key=cs.length>1?"M":cs.length?cs[0]:"C";[name,col]=COLS[key]||COLS.C}
+    else{key=it.card.code;name=it.card.set}
+    const e=g.get(key)||{name,col,v:0};e.v+=c.value;g.set(key,e)}
+  let list=[...g.values()].sort((a,b)=>b.v-a.v);
+  if(brk==="set"&&list.length>6){const rest=list.slice(5).reduce((s,x)=>s+x.v,0);list=[...list.slice(0,5),{name:"Other sets",col:null,v:rest,other:true}]}
+  const pal=["#8f7bff","#4fd69c","#ffb86b","#5ab0ff","#ff7a85","#c9a0ff"];list.forEach((x,i)=>{x.col=x.col||(x.other?"#6b6f8a":pal[i%pal.length])});
+  const tot=list.reduce((s,x)=>s+x.v,0),R=52,C=2*Math.PI*R;let off=0;
+  const arcs=list.map(x=>{const len=x.v/tot*C,a=`<circle cx="70" cy="70" r="${R}" fill="none" stroke="${x.col}" stroke-width="22" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"/>`;off+=len;return a}).join("");
+  $("ring").innerHTML=`<svg viewBox="0 0 140 140" role="img" aria-label="Collection value by ${brk}">${arcs}<text x="70" y="75" text-anchor="middle" style="fill:var(--fg);font:700 15px var(--disp)">${esc(gbp(tot))}</text></svg><div class="legend">${list.map(x=>`<div><span class="sw" style="background:${x.col}"></span><span class="nm">${esc(x.name)}</span><span>${esc(gbp(x.v))}</span><span class="pc">${Math.round(x.v/tot*100)}%</span></div>`).join("")}</div>`;
+  const mv=rows.filter(x=>x.c.gain!=null&&Math.abs(x.c.gain)>=.005).sort((a,b)=>b.c.gain-a.c.gain);
+  const ups=mv.filter(x=>x.c.gain>0).slice(0,3),downs=mv.filter(x=>x.c.gain<0).slice(-3).reverse();
+  const row=({it,c})=>`<button type="button" class="mov" data-id="${esc(it.id)}">${(it.card.img||"").startsWith("https://")?`<img src="${esc(it.card.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<span class="t"><b>${esc(it.card.name)}</b><span class="meta">${esc(it.card.set)}</span></span><span class="r ${c.gain>0?"up":"down"}">${signed(c.gain)}<br><span class="meta">${c.base?(c.gain/c.base*100).toFixed(1)+"%":""}</span></span></button>`;
+  $("movList").innerHTML=mv.length?(ups.length?'<div class="mvh">Up</div>'+ups.map(row).join(""):"")+(downs.length?'<div class="mvh">Down</div>'+downs.map(row).join(""):""):'<div class="meta">No price movement yet. Press Refresh prices on another day and your biggest risers and fallers show up here.</div>';
+}
+function renderBinder(){
+  const on=view==="binder",wrap=$("binder");$("grid").hidden=on;wrap.hidden=!on||!lastList.length;if(!on||!lastList.length)return;
+  const size=matchMedia("(min-width:900px)").matches?2:1,per=9*size,count=Math.max(1,Math.ceil(lastList.length/per));
+  bIdx=Math.min(Math.max(bIdx,0),count-1);
+  const pages=[];for(let p=0;p<size;p++){const start=bIdx*per+p*9,slots=[];
+    for(let k=0;k<9;k++){const it=lastList[start+k];slots.push(it?`<button type="button" class="card${it.finish!=="nonfoil"?" foil":""}" data-id="${esc(it.id)}" title="${esc(it.card.name)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div></button>`:'<div class="slot"></div>')}
+    pages.push(`<div class="page">${slots.join("")}</div>`)}
+  const sp=$("spread");sp.className="spread"+(size===2?" two":"");sp.style.setProperty("--pages",size);sp.innerHTML=pages.join("");
+  const a=bIdx*size+1,b=Math.min(a+size-1,count*size);$("bPage").textContent=size===2?`Pages ${a}–${b} of ${count*size}`:`Page ${a} of ${count}`;
+  $("bPrev").disabled=bIdx===0;$("bNext").disabled=bIdx>=count-1;
+  if(bAnim&&!matchMedia("(prefers-reduced-motion: reduce)").matches){void sp.offsetWidth;sp.classList.add("turn")}bAnim=false;
+}
 function snapshot(){if(!S.fx)return;const d=new Date().toLocaleDateString("en-CA"),t=totals();
   S.history=S.history.filter(h=>h.d!==d);if(S.items.length)S.history.push({d,v:+t.value.toFixed(2)});S.history=S.history.slice(-730)}
 function changed(){ensureBase();snapshot();persist();render();sync()}
 function queue(id,op){if(user)S.pending[id]={op,n:uid()}}
 
 function drawChart(){
-  const h=S.history,el=$("chart");
-  if(h.length<2){el.innerHTML="<div>Your value history starts here. A point is saved for each day you open Spellbinder, and the line appears from the second day.</div>";return}
+  const el=$("chart"),span={7:7,30:30,90:90,all:1e5}[range]||1e5,cut=Date.now()-span*864e5;
+  const all=S.history,h=all.filter(p=>Date.parse(p.d)>=cut);
+  const seg=`<div class="seg" role="group" aria-label="Chart range">${[["7","1W"],["30","1M"],["90","3M"],["all","All"]].map(([k,l])=>`<button type="button" data-r="${k}" aria-pressed="${range===k}">${l}</button>`).join("")}</div>`;
+  if(h.length<2){el.innerHTML=seg+`<div class="chartmsg">${all.length<2?"Your value history starts here. A point is saved for each day you open Spellbinder, and the line appears from the second day.":"Not enough history in this range yet. Try a longer one."}</div>`;return}
   const xs=h.map(p=>Date.parse(p.d)),vs=h.map(p=>p.v),lo=Math.min(...vs),hi=Math.max(...vs),W=600,H=150;
   const pts=h.map((p,i)=>[(xs[i]-xs[0])/(xs.at(-1)-xs[0])*W,hi===lo?H/2:H-8-(p.v-lo)/(hi-lo)*(H-16)]);
   const line=pts.map(p=>p.map(n=>n.toFixed(1)).join(",")).join(" ");
-  const day=d=>new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
-  el.innerHTML=`<div class="axis"><span>High ${gbp(hi)}</span><span>Low ${gbp(lo)}</span></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Collection value over time"><polygon points="0,${H} ${line} ${W},${H}" fill="#8f7bff" opacity=".18"/><polyline points="${line}" fill="none" stroke="#8f7bff" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div class="axis"><span>${day(h[0].d)}</span><span>${day(h.at(-1).d)}</span></div>`;
+  const day=d=>new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:span>300?"2-digit":undefined});
+  el.innerHTML=seg+`<div class="axis"><span>High ${gbp(hi)}</span><span>Low ${gbp(lo)}</span></div><div class="plot" id="plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Collection value over time"><polygon points="0,${H} ${line} ${W},${H}" fill="#8f7bff" opacity=".18"/><polyline points="${line}" fill="none" stroke="#8f7bff" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div class="guide" id="guide" hidden></div><div class="dot" id="dot" hidden></div><div class="tip" id="tip" hidden></div></div><div class="axis"><span>${day(h[0].d)}</span><span>${day(h.at(-1).d)}</span></div><div class="meta cap">Includes cards you add along the way. Hover or drag to read a day.</div>`;
+  const plot=$("plot");
+  const show=e=>{const r=plot.getBoundingClientRect(),f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+    let k=0,best=1e9;pts.forEach((p,i)=>{const d=Math.abs(p[0]/W-f);if(d<best){best=d;k=i}});
+    const x=pts[k][0]/W*100,y=pts[k][1]/H*100;
+    for(const id of["guide","dot","tip"])$(id).hidden=false;
+    $("guide").style.left=x+"%";$("dot").style.left=x+"%";$("dot").style.top=y+"%";
+    $("tip").style.left=`clamp(70px,${x}%,calc(100% - 70px))`;$("tip").textContent=`${day(h[k].d)}: ${gbp(h[k].v)}`};
+  plot.addEventListener("pointermove",show);plot.addEventListener("pointerdown",show);
+  plot.addEventListener("pointerleave",()=>{for(const id of["guide","dot","tip"])$(id).hidden=true});
 }
 const cardImg=c=>c.img.startsWith("https://")?`<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">`:`<div style="padding:14px">${esc(c.name)}</div>`;
 function render(){
@@ -244,7 +336,7 @@ function render(){
   const f=$("filter").value.toLowerCase(),col=$("colour").value,sort=$("sort").value;
   const list=S.items.filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
     .sort((a,b)=>sort==="name"?a.card.name.localeCompare(b.card.name):sort==="new"?b.added-a.added:(calc(b)[sort]??-1e12)-(calc(a)[sort]??-1e12));
-  order=list.map(i=>i.id);
+  order=list.map(i=>i.id);lastList=list;renderInsights();renderBinder();
   $("grid").innerHTML=list.map(it=>{const c=calc(it);return`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}</div><div class="price"><span>${gbp(c.value)}</span>${c.gain!=null?`<span class="${c.gain>0?"up":c.gain<0?"down":""}">${signed(c.gain)}</span>`:""}</div></button>`}).join("");
   const e=$("empty");e.hidden=!!list.length;
   e.innerHTML=S.items.length?"No cards match those filters.":`<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
@@ -274,13 +366,19 @@ $("prints").onclick=e=>{const b=e.target.closest("[data-i]");if(b)openEdit({card
 const safeImg=u=>typeof u==="string"&&u.startsWith("https://cards.scryfall.io/");
 const hiRes=u=>u.replace("/normal/","/png/").replace(/\.jpg(\?.*)?$/,".png");
 let cur=null,eBack=false,order=[];
+function attachTilt(el){if(el._tilt)return;el._tilt=true;el.classList.add("tilt");
+  el.addEventListener("pointermove",e=>{const r=el.getBoundingClientRect(),px=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),py=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
+    el.style.setProperty("--px",px);el.style.setProperty("--py",py);el.classList.add("tilting");
+    if(!matchMedia("(prefers-reduced-motion: reduce)").matches)el.style.transform=`perspective(900px) rotateX(${((.5-py)*12).toFixed(2)}deg) rotateY(${((px-.5)*12).toFixed(2)}deg)`});
+  el.addEventListener("pointerleave",()=>{el.classList.remove("tilting");el.style.transform=""})}
+function addFx(el){for(const c of["glare","rainbow"]){const sp=document.createElement("span");sp.className="fx "+c;el.append(sp)}el.classList.toggle("isfoil",$("finish").value!=="nonfoil")}
 function drawEditArt(){const c=cur.card,src=eBack?c.back:c.img,box=$("eArt");box.textContent="";
   $("eFlip").hidden=!safeImg(c.back);
   const can=safeImg(src);box.classList.toggle("zoomable",can);
   if(can){box.setAttribute("role","button");box.tabIndex=0;box.setAttribute("aria-label","Enlarge "+c.name)}else{box.removeAttribute("role");box.removeAttribute("tabindex");box.removeAttribute("aria-label")}
   if(!can){box.innerHTML=cardImg(c);$("eOpen").hidden=true;return}
   const hi=hiRes(src),img=new Image();img.alt=c.name;img.src=hi;img.onerror=()=>{img.onerror=null;img.src=src};
-  box.append(img);$("eOpen").hidden=false;$("eOpen").dataset.url=hi;$("eOpen").textContent="Download image"}
+  box.append(img);attachTilt(box);addFx(box);$("eOpen").hidden=false;$("eOpen").dataset.url=hi;$("eOpen").textContent="Download image"}
 function step(d){if(!cur?.id||order.length<2)return;const i=order.indexOf(cur.id);if(i<0)return;
   const it=S.items.find(x=>x.id===order[(i+d+order.length)%order.length]);if(it){openEdit(it);if($("zoomDlg").open)drawZoom()}}
 $("ePrev").onclick=()=>step(-1);$("eNext").onclick=()=>step(1);
@@ -295,8 +393,12 @@ $("eOpen").onclick=async()=>{const btn=$("eOpen"),url=btn.dataset.url;if(!safeIm
 /* Click the card to see it as large as the screen allows */
 function drawZoom(){const c=cur.card,src=eBack?c.back:c.img,box=$("zImg");box.textContent="";
   $("zTitle").textContent=c.name;$("zFlip").hidden=!safeImg(c.back);$("zPrev").hidden=$("zNext").hidden=!cur.id||order.length<2;
-  if(!safeImg(src))return;const img=new Image();img.alt=c.name;img.src=hiRes(src);img.onerror=()=>{img.onerror=null;img.src=src};box.append(img)}
-function openZoom(){if(!$("eArt").classList.contains("zoomable"))return;drawZoom();$("zoomDlg").showModal()}
+  if(!safeImg(src))return;const img=new Image();img.alt=c.name;img.src=hiRes(src);img.onerror=()=>{img.onerror=null;img.src=src};const wrap=document.createElement("div");wrap.className="zwrap";wrap.append(img);box.append(wrap);attachTilt(wrap);addFx(wrap);fitZoom()}
+/* the glare layer must match the picture, so size the wrapper to the card's own proportions */
+function fitZoom(){const w=$("zImg").firstElementChild;if(!w)return;const r=$("zImg").getBoundingClientRect();if(r.height<10)return;
+  const k=745/1040;let h=r.height,ww=h*k;if(ww>r.width){ww=r.width;h=ww/k}w.style.width=ww+"px";w.style.height=h+"px"}
+window.addEventListener("resize",()=>{if($("zoomDlg").open)fitZoom()});
+function openZoom(){if(!$("eArt").classList.contains("zoomable"))return;drawZoom();$("zoomDlg").showModal();fitZoom()}
 $("eArt").onclick=openZoom;
 $("eArt").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openZoom()}};
 $("zImg").onclick=()=>$("zoomDlg").close();$("zClose").onclick=()=>$("zoomDlg").close();
@@ -309,8 +411,11 @@ function openEdit(it){cur=it;const c=it.card,isNew=!it.id;
   $("finish").innerHTML=c.finishes.filter(f=>f in SUF).map(f=>`<option value="${f}">${f[0].toUpperCase()+f.slice(1)}</option>`).join("");
   $("finish").value=it.finish||c.finishes[0];$("cond").value=it.cond||"Near Mint";$("n").value=it.qty||1;
   $("save").textContent=isNew?"Add to portfolio":"Save changes";$("remove").hidden=isNew;$("remove").textContent="Remove";showPrice();if(!$("editDlg").open)$("editDlg").showModal()}
-function showPrice(){const u=unit(cur.card,$("finish").value);$("ePrice").textContent=u?`Market price: ${gbp(u.v)} each, converted from ${u.cur==="eur"?"Cardmarket (€)":"TCGplayer ($)"}`:"No market price available for this finish."}
-$("finish").onchange=showPrice;
+function showPrice(){const u=unit(cur.card,$("finish").value),cond=$("cond").value,m=COND[cond]??1;
+  const src=u?.cur==="eur"?"Cardmarket (€)":"TCGplayer ($)";
+  $("ePrice").textContent=!u?"No market price available for this finish.":m<1?`Worth about ${gbp(u.v*m)} each as ${cond}, ${Math.round((1-m)*100)}% below the Near Mint price of ${gbp(u.v)} (${src})`:`Market price: ${gbp(u.v)} each, converted from ${src}`}
+$("finish").onchange=()=>{showPrice();for(const id of["eArt"])$(id).classList.toggle("isfoil",$("finish").value!=="nonfoil")};
+$("cond").onchange=showPrice;
 /* Keep a, fold b into it. Each side's starting price counts in proportion to its quantity */
 function mergeInto(a,b){
   const t=a.qty+b.qty,mix={};
@@ -434,6 +539,15 @@ $("copyBtn").onclick=()=>{const g=read(KEY),have=new Set(S.items.map(i=>i.id));
   changed();g.items=g.items.filter(i=>i.example);g.history=[];try{localStorage.setItem(KEY,JSON.stringify(g))}catch(e){}account();toast("Copied into your account")};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 window.addEventListener("online",()=>sync());
+
+$("chart").onclick=e=>{const b=e.target.closest("[data-r]");if(b){range=b.dataset.r;lsSet("spellbinder.range",range);drawChart()}};
+$("brkSeg").onclick=e=>{const b=e.target.closest("[data-b]");if(b){brk=b.dataset.b;lsSet("spellbinder.brk",brk);renderInsights()}};
+$("movList").onclick=e=>{const b=e.target.closest("[data-id]");const it=b&&S.items.find(i=>i.id===b.dataset.id);if(it)openEdit(it)};
+$("view").value=view;$("view").onchange=()=>{view=$("view").value;lsSet("spellbinder.view",view);bIdx=0;render()};
+$("spread").onclick=e=>{const b=e.target.closest("[data-id]");const it=b&&S.items.find(i=>i.id===b.dataset.id);if(it)openEdit(it)};
+$("bPrev").onclick=()=>{bAnim=true;bIdx--;renderBinder()};$("bNext").onclick=()=>{bAnim=true;bIdx++;renderBinder()};
+matchMedia("(min-width:900px)").addEventListener("change",()=>renderBinder());
+document.addEventListener("keydown",e=>{if(view!=="binder"||document.querySelector("dialog[open]")||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!/^Arrow(Left|Right)$/.test(e.key))return;bAnim=true;bIdx+=e.key==="ArrowLeft"?-1:1;renderBinder()});
 
 account();render();
 if(db)db.auth.onAuthStateChange((ev,session)=>setTimeout(()=>switchUser(session?.user||null),0));
