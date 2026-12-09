@@ -47,6 +47,7 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:10p
 .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 .meta{color:var(--dim);font-size:13px}
 .price{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums;font-weight:700}
+.chip{background:#ffffff14;border-radius:5px;padding:0 6px;font-size:11px;color:var(--muted,#9aa)}
 .tag{background:var(--foil);color:#11121d;border-radius:5px;padding:0 6px;font-size:11px;font-weight:700}
 .empty{text-align:center;padding:50px 16px;border:1px dashed var(--line);border-radius:22px;color:var(--dim)}
 .empty h2{color:var(--fg);font-family:var(--disp);margin:0 0 6px}
@@ -150,6 +151,8 @@ footer .row{margin-bottom:14px}
   </section>
   <div class="bar">
     <input id="filter" type="search" placeholder="Filter by name, set or type" aria-label="Filter collection">
+    <select id="mode" aria-label="Collection or wishlist"><option value="own">Collection</option><option value="wish">Wishlist</option></select>
+    <select id="tagSel" aria-label="Tag" hidden></select>
     <select id="colour" aria-label="Colour"><option value="">All colours</option><option value="W">White</option><option value="U">Blue</option><option value="B">Black</option><option value="R">Red</option><option value="G">Green</option><option value="M">Multicolour</option><option value="C">Colourless</option></select>
     <select id="sort" aria-label="Sort"><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="name">Name</option><option value="new">Recently added</option></select>
     <select id="source" aria-label="Price source"><option value="eur">Cardmarket prices</option><option value="usd">TCGplayer prices</option></select>
@@ -183,9 +186,11 @@ footer .row{margin-bottom:14px}
     <div class="wide meta" id="eMeta"></div>
     <label>Finish<select id="finish"></select></label>
     <label>Condition<select id="cond"><option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option><option>Heavily Played</option><option>Damaged</option></select></label>
-    <label>Quantity<input id="n" type="number" min="1" step="1" required></label>
+    <label id="qLab">Quantity<input id="n" type="number" min="1" step="1" required></label>
+    <label id="tLab" hidden>Wishlist target price (£)<input id="target" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Alert me at or below"></label>
+    <label class="wide">Tags<input id="tags" type="text" maxlength="200" placeholder="e.g. trade binder, angels deck"></label>
     <div class="wide meta" id="ePrice"></div>
-    <div class="wide row"><button class="primary" id="save">Add to portfolio</button><button type="button" id="remove">Remove</button></div>
+    <div class="wide row"><button class="primary" id="save">Add to portfolio</button><button type="button" id="wishBtn">Add to wishlist</button><button type="button" id="moveBtn" hidden>Move to collection</button><button type="button" id="remove">Remove</button></div>
   </form></div>
 </dialog>
 <dialog id="authDlg"><div class="dh"><h2>Your account</h2><button data-close>Close</button></div>
@@ -211,6 +216,8 @@ const API="https://api.scryfall.com", KEY="spellbinder.v1";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const gbp=v=>v==null?"–":new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(v);
 const signed=v=>(v>0?"+":"")+gbp(v);
+const own=()=>S.items.filter(i=>!i.wish),wishes=()=>S.items.filter(i=>i.wish),clean=t=>[...new Set(String(t||"").split(/[,;]/).map(x=>x.trim().slice(0,24)).filter(Boolean))].slice(0,12);
+let mode="own";
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const blank=()=>({items:[],history:[],fx:null,source:"eur",updated:0,pending:{}});
 function read(k){try{return{...blank(),...JSON.parse(localStorage.getItem(k)||"{}")}}catch(e){return blank()}}
@@ -264,13 +271,13 @@ function calc(it){const u=unit(it.card,it.finish);if(!u)return{value:null,base:n
   const value=u.v*it.qty*cm(it),raw=parseFloat(it.base?.[u.cur+SUF[it.finish]]),base=isNaN(raw)?null:raw/S.fx[u.cur]*it.qty*cm(it);
   return{value,base,gain:base==null?null:value-base}}
 function totals(){let value=0,gain=0,base=0,n=0,missing=0;
-  for(const it of S.items){const c=calc(it);n+=it.qty;if(c.value==null)missing+=it.qty;else value+=c.value;if(c.gain!=null){gain+=c.gain;base+=c.base}}
+  for(const it of own()){const c=calc(it);n+=it.qty;if(c.value==null)missing+=it.qty;else value+=c.value;if(c.gain!=null){gain+=c.gain;base+=c.base}}
   return{value,gain,base,n,missing}}
 /* Entries from before this change, or restored from an old backup, start tracking from their current price */
 function ensureBase(){let n=0;for(const it of S.items)if(!it.base){it.base={...it.card.prices};queue(it.id,"put");n++}return n}
 function renderInsights(){
-  const sec=$("insights"),rows=S.items.map(it=>({it,c:calc(it)})).filter(x=>x.c.value>0);
-  sec.hidden=!rows.length;if(!rows.length)return;
+  const sec=$("insights"),rows=own().map(it=>({it,c:calc(it)})).filter(x=>x.c.value>0);
+  sec.hidden=!rows.length||mode==="wish";if(sec.hidden)return;
   for(const b of $("brkSeg").children)b.setAttribute("aria-pressed",b.dataset.b===brk);
   const g=new Map();
   for(const{it,c}of rows){let key,name,col=null;
@@ -289,7 +296,7 @@ function renderInsights(){
   $("movList").innerHTML=mv.length?(ups.length?'<div class="mvh">Up</div>'+ups.map(row).join(""):"")+(downs.length?'<div class="mvh">Down</div>'+downs.map(row).join(""):""):'<div class="meta">No price movement yet. Press Refresh prices on another day and your biggest risers and fallers show up here.</div>';
 }
 function renderBinder(){
-  const on=view==="binder",wrap=$("binder");$("grid").hidden=on;wrap.hidden=!on||!lastList.length;if(!on||!lastList.length)return;
+  const on=view==="binder"&&mode==="own",wrap=$("binder");$("grid").hidden=on;wrap.hidden=!on||!lastList.length;if(!on||!lastList.length)return;
   const size=matchMedia("(min-width:900px)").matches?2:1,per=9*size,count=Math.max(1,Math.ceil(lastList.length/per));
   bIdx=Math.min(Math.max(bIdx,0),count-1);
   const pages=[];for(let p=0;p<size;p++){const start=bIdx*per+p*9,slots=[];
@@ -301,7 +308,7 @@ function renderBinder(){
   if(bAnim&&!matchMedia("(prefers-reduced-motion: reduce)").matches){void sp.offsetWidth;sp.classList.add("turn")}bAnim=false;
 }
 function snapshot(){if(!S.fx)return;const d=new Date().toLocaleDateString("en-CA"),t=totals();
-  S.history=S.history.filter(h=>h.d!==d);if(S.items.length)S.history.push({d,v:+t.value.toFixed(2)});S.history=S.history.slice(-730)}
+  S.history=S.history.filter(h=>h.d!==d);if(own().length)S.history.push({d,v:+t.value.toFixed(2)});S.history=S.history.slice(-730)}
 function changed(){ensureBase();snapshot();persist();render();sync()}
 function queue(id,op){if(user)S.pending[id]={op,n:uid()}}
 
@@ -326,20 +333,24 @@ function drawChart(){
   plot.addEventListener("pointerleave",()=>{for(const id of["guide","dot","tip"])$(id).hidden=true});
 }
 const cardImg=c=>c.img.startsWith("https://")?`<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">`:`<div style="padding:14px">${esc(c.name)}</div>`;
+const hit=(it,c)=>it.target>0&&c.value!=null&&c.value<=it.target;
+const wishLine=(it,c)=>`<div class="price"><span>${gbp(c.value)}</span><span class="${hit(it,c)?"up":"meta"}">${it.target>0?(hit(it,c)?"Below target ":"Target ")+gbp(it.target):"No target"}</span></div>`;
 function render(){
   const t=totals();
-  $("total").textContent=S.fx||!S.items.length?gbp(t.value):"–";
+  $("total").textContent=S.fx||!own().length?gbp(t.value):"–";
   $("note").textContent=t.missing&&S.fx?`${t.missing} card${t.missing>1?"s have":" has"} no market price and ${t.missing>1?"aren't":"isn't"} counted.`:S.updated?"Prices fetched "+new Date(S.updated).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}):"";
   $("count").textContent=t.n;
   const g=$("gain");g.textContent=t.base?signed(t.gain)+(t.base?` (${(t.gain/t.base*100).toFixed(1)}%)`:""):"–";g.className=t.gain>0?"up":t.gain<0?"down":"";
   drawChart();
   const f=$("filter").value.toLowerCase(),col=$("colour").value,sort=$("sort").value;
-  const list=S.items.filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
+  const pool=mode==="wish"?wishes():own(),tg=$("tagSel").value,tags=[...new Set(pool.flatMap(i=>i.tags||[]))].sort();
+  $("tagSel").innerHTML='<option value="">All tags</option>'+tags.map(x=>`<option>${esc(x)}</option>`).join("");$("tagSel").value=tags.includes(tg)?tg:"";$("tagSel").hidden=!tags.length;
+  const list=pool.filter(it=>(!$("tagSel").value||(it.tags||[]).includes($("tagSel").value))).filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
     .sort((a,b)=>sort==="name"?a.card.name.localeCompare(b.card.name):sort==="new"?b.added-a.added:(calc(b)[sort]??-1e12)-(calc(a)[sort]??-1e12));
   order=list.map(i=>i.id);lastList=list;renderInsights();renderBinder();
-  $("grid").innerHTML=list.map(it=>{const c=calc(it);return`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}</div><div class="price"><span>${gbp(c.value)}</span>${c.gain!=null?`<span class="${c.gain>0?"up":c.gain<0?"down":""}">${signed(c.gain)}</span>`:""}</div></button>`}).join("");
+  $("grid").innerHTML=list.map(it=>{const c=calc(it);return`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}${(it.tags||[]).map(x=>` <span class="chip">${esc(x)}</span>`).join("")}</div>${it.wish?wishLine(it,c):`<div class="price"><span>${gbp(c.value)}</span>${c.gain!=null?`<span class="${c.gain>0?"up":c.gain<0?"down":""}">${signed(c.gain)}</span>`:""}</div>`}</button>`}).join("");
   const e=$("empty");e.hidden=!!list.length;
-  e.innerHTML=S.items.length?"No cards match those filters.":`<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
+  e.innerHTML=pool.length?"No cards match those filters.":mode==="wish"?"<h2>Your wishlist is empty</h2><p>Search for a card, then choose Add to wishlist and set a target price.</p>":`<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
 }
 
 /* Add flow: name suggestions, then pick the exact printing */
@@ -410,7 +421,8 @@ function openEdit(it){cur=it;const c=it.card,isNew=!it.id;
   $("eTitle").textContent=c.name;$("eMeta").textContent=`${c.set} · #${c.num} · ${c.rarity} · ${c.type}`;eBack=false;$("ePrev").hidden=$("eNext").hidden=!it.id||order.length<2;
   $("finish").innerHTML=c.finishes.filter(f=>f in SUF).map(f=>`<option value="${f}">${f[0].toUpperCase()+f.slice(1)}</option>`).join("");
   $("finish").value=it.finish||c.finishes[0];drawEditArt();$("cond").value=it.cond||"Near Mint";$("n").value=it.qty||1;
-  $("save").textContent=isNew?"Add to portfolio":"Save changes";$("remove").hidden=isNew;$("remove").textContent="Remove";showPrice();if(!$("editDlg").open)$("editDlg").showModal()}
+  $("tags").value=(it.tags||[]).join(", ");$("target").value=it.target>0?it.target:"";const w=!!it.wish;$("qLab").hidden=w;$("n").required=!w;$("tLab").hidden=!(w||isNew);$("wishBtn").hidden=!isNew;$("moveBtn").hidden=!w||isNew;
+  $("save").textContent=isNew?"Add to portfolio":w?"Save wishlist card":"Save changes";$("remove").hidden=isNew;$("remove").textContent="Remove";showPrice();if(!$("editDlg").open)$("editDlg").showModal()}
 function showPrice(){const u=unit(cur.card,$("finish").value),cond=$("cond").value,m=COND[cond]??1;
   const src=u?.cur==="eur"?"Cardmarket (€)":"TCGplayer ($)";
   $("ePrice").textContent=!u?"No market price available for this finish.":m<1?`Worth about ${gbp(u.v*m)} each as ${cond}, ${Math.round((1-m)*100)}% below the Near Mint price of ${gbp(u.v)} (${src})`:`Market price: ${gbp(u.v)} each, converted from ${src}`}
@@ -422,19 +434,27 @@ function mergeInto(a,b){
   for(const k of new Set([...Object.keys(a.base||{}),...Object.keys(b.base||{})])){const x=parseFloat(a.base?.[k]),y=parseFloat(b.base?.[k]);
     const v=!isNaN(x)&&!isNaN(y)?((x*a.qty+y*b.qty)/t).toFixed(4):!isNaN(x)?a.base[k]:!isNaN(y)?b.base[k]:null;if(v!=null)mix[k]=v}
   a.base=mix;a.qty=t;a.example=!!(a.example&&b.example);
-  S.items=S.items.filter(i=>i!==b);queue(a.id,"put");queue(b.id,"del")}
+  S.items=S.items.filter(i=>i!==b);a.tags=clean([...(a.tags||[]),...(b.tags||[])].join(","));queue(a.id,"put");queue(b.id,"del")}
 function dedupe(){let n=0;for(let again=true;again;){again=false;
-  for(const a of S.items){const b=S.items.find(i=>i!==a&&i.card.id===a.card.id&&i.finish===a.finish&&i.cond===a.cond);if(b){mergeInto(a,b);n++;again=true;break}}}return n}
-$("form").onsubmit=e=>{e.preventDefault();const data={finish:$("finish").value,cond:$("cond").value,qty:Math.max(1,parseInt($("n").value)||1)};
+  for(const a of own()){const b=own().find(i=>i!==a&&i.card.id===a.card.id&&i.finish===a.finish&&i.cond===a.cond);if(b){mergeInto(a,b);n++;again=true;break}}}return n}
+$("form").onsubmit=e=>{e.preventDefault();const ex=cur.id&&S.items.find(i=>i.id===cur.id),w=!!ex?.wish,tg=parseFloat($("target").value),data={finish:$("finish").value,cond:$("cond").value,qty:w?1:Math.max(1,parseInt($("n").value)||1),tags:clean($("tags").value)};if(w)data.target=tg>0?tg:null;
   /* look the entry up again: a sync may have replaced the list while the dialog was open */
   let it=cur.id&&S.items.find(i=>i.id===cur.id),msg=it?"Saved":`Added ${cur.card.name}`;
   if(it)Object.assign(it,data,{example:false});else{it={added:Date.now(),card:cur.card,base:{...cur.card.prices},...data,id:cur.id||uid()};S.items.push(it)}
   queue(it.id,"put");
   /* Same printing, finish and condition as an entry you already have: combine them */
-  const other=S.items.find(i=>i!==it&&i.card.id===it.card.id&&i.finish===it.finish&&i.cond===it.cond);
+  const other=!it.wish&&own().find(i=>i!==it&&i.card.id===it.card.id&&i.finish===it.finish&&i.cond===it.cond);
   if(other){mergeInto(other,it);msg=`Already in your portfolio, now ×${other.qty}`}
   if(!S.updated)S.updated=Date.now();
   $("editDlg").close();toast(msg);changed()};
+$("wishBtn").onclick=()=>{const tg=parseFloat($("target").value),dupe=wishes().find(i=>i.card.id===cur.card.id&&i.finish===$("finish").value);
+  if(dupe){$("editDlg").close();mode="wish";$("mode").value=mode;toast("Already on your wishlist");render();return}
+  const it={id:uid(),added:Date.now(),wish:true,card:cur.card,finish:$("finish").value,cond:$("cond").value,qty:1,tags:clean($("tags").value),target:tg>0?tg:null,base:{...cur.card.prices}};
+  S.items.push(it);queue(it.id,"put");if(!S.updated)S.updated=Date.now();$("editDlg").close();toast(`Added ${cur.card.name} to your wishlist`);changed()};
+$("moveBtn").onclick=()=>{const it=S.items.find(i=>i.id===cur.id);if(!it)return;delete it.wish;delete it.target;it.qty=Math.max(1,parseInt($("n").value)||1);it.added=Date.now();it.base={...it.card.prices};
+  it.finish=$("finish").value;it.cond=$("cond").value;it.tags=clean($("tags").value);queue(it.id,"put");
+  const other=own().find(i=>i!==it&&i.card.id===it.card.id&&i.finish===it.finish&&i.cond===it.cond);if(other)mergeInto(other,it);
+  $("editDlg").close();toast("Moved to your collection");changed()};
 $("remove").onclick=()=>{if($("remove").textContent==="Remove"){$("remove").textContent="Confirm remove";return}
   S.items=S.items.filter(i=>i.id!==cur.id);queue(cur.id,"del");$("editDlg").close();toast("Removed");changed()};
 
@@ -444,7 +464,7 @@ async function refresh(manual){
   if(!S.items.length)return;const b=$("refresh");b.disabled=true;b.textContent="Refreshing…";
   try{await loadFx();const ids=[...new Set(S.items.map(i=>i.card.id))];const fresh=new Map((await fetchCards(ids.map(id=>({id})))).map(c=>[c.id,c]));
     for(const it of S.items)if(fresh.has(it.card.id))it.card=fresh.get(it.card.id);
-    S.updated=Date.now();changed();if(manual)toast("Prices refreshed")
+    S.updated=Date.now();changed();const hits=wishes().filter(i=>hit(i,calc(i))).length;if(hits)toast(`${hits} wishlist card${hits>1?"s are":" is"} at or below your target price`);else if(manual)toast("Prices refreshed")
   }catch(e){toast(e.message||"Couldn't refresh prices. Check your connection.")}
   finally{b.disabled=false;b.textContent="Refresh prices"}}
 async function sample(btn){btn.disabled=true;btn.textContent="Loading…";
@@ -474,7 +494,7 @@ function parseCSV(t){t=t.replace(/^﻿/,"");const rows=[];let r=[],f="",q=false;
     else f+=c}
   if(f!==""||r.length){r.push(f);rows.push(r)}return rows.filter(r=>r.some(x=>x.trim()!==""))}
 const HEAD={name:["name","card","card name"],code:["set code","set","edition code","setcode","code"],setname:["edition","set name"],num:["collector number","number","card number","collector no","no"],
-  fin:["finish","foil","printing"],cond:["condition"],qty:["quantity","count","qty","amount"],sid:["scryfall id","scryfall_id"]};
+  fin:["finish","foil","printing"],cond:["condition"],qty:["quantity","count","qty","amount"],sid:["scryfall id","scryfall_id"],tag:["tag","tags"]};
 const CONDMAP={nm:"Near Mint",m:"Near Mint",mint:"Near Mint","near mint":"Near Mint",lp:"Lightly Played",sp:"Lightly Played","lightly played":"Lightly Played","slightly played":"Lightly Played","good (lightly played)":"Lightly Played",
   mp:"Moderately Played","moderately played":"Moderately Played",played:"Moderately Played",hp:"Heavily Played","heavily played":"Heavily Played",poor:"Heavily Played",dmg:"Damaged",d:"Damaged",damaged:"Damaged"};
 function rowsToWants(rows){const h=rows[0].map(x=>x.trim().toLowerCase()),col={};
@@ -485,7 +505,7 @@ function rowsToWants(rows){const h=rows[0].map(x=>x.trim().toLowerCase()),col={}
     const code=g("code").toLowerCase();
     return{name:g("name"),code:/^[a-z0-9]{2,6}$/.test(code)?code:"",num:g("num"),sid:/^[0-9a-f-]{36}$/i.test(g("sid"))?g("sid").toLowerCase():"",
       fin:/etched/.test(f)?"etched":/^(foil|true|yes|y|1|f)$/.test(f)?"foil":"nonfoil",
-      cond:CONDMAP[g("cond").toLowerCase()]||"Near Mint",qty:Math.max(1,parseInt(g("qty"))||1)}}).filter(w=>w.name||w.sid)}
+      tags:clean(g("tag")),cond:CONDMAP[g("cond").toLowerCase()]||"Near Mint",qty:Math.max(1,parseInt(g("qty"))||1)}}).filter(w=>w.name||w.sid)}
 async function importCSV(file){const b=$("impCsv");b.disabled=true;
   try{if(file.size>2e6)throw new Error("That file is too big for an import (2 MB max).");
     const wants=rowsToWants(parseCSV(await file.text()));if(!wants.length)throw new Error("No cards found in that file.");
@@ -502,7 +522,7 @@ async function importCSV(file){const b=$("impCsv");b.disabled=true;
     let added=0,cards=0;const bad=[];
     for(const w of wants){const c=found.get(keyOf(ident(w)));if(!c){bad.push(w.name||w.sid);continue}
       const fin=c.finishes.includes(w.fin)?w.fin:c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0];
-      const id=uid();S.items.push({id,added:Date.now()-added,card:c,finish:fin,cond:w.cond,qty:w.qty,base:{...c.prices}});queue(id,"put");added++;cards+=w.qty}
+      const id=uid();S.items.push({id,added:Date.now()-added,card:c,finish:fin,cond:w.cond,qty:w.qty,tags:w.tags,base:{...c.prices}});queue(id,"put");added++;cards+=w.qty}
     dedupe();S.updated=Date.now();changed();
     toast(`Imported ${cards} card${cards===1?"":"s"}${bad.length?`. Couldn't find ${bad.length}: ${[...new Set(bad)].slice(0,3).join(", ")}${bad.length>3?"…":""}`:""}`);
   }catch(e){toast(e.message||"Import failed. Check your connection and try again.")}
@@ -512,7 +532,7 @@ $("csvFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)impor
 $("tmpl").onclick=()=>download("spellbinder-template.csv",["Name,Set,Number,Quantity,Finish,Condition","Serra Angel,fdn,147,2,Nonfoil,Near Mint","Lightning Bolt,2xm,,1,Foil,Lightly Played","Sol Ring,,,1,,"].join("\r\n"),"text/csv");
 $("export").onclick=()=>download("spellbinder-backup.json",JSON.stringify({...S,pending:{}}),"application/json");
 $("csv").onclick=()=>{const q=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return`"${s.replace(/"/g,'""')}"`};
-  download("spellbinder.csv",[["Name","Set","Number","Finish","Condition","Quantity","Value GBP","Gain GBP"],...S.items.map(i=>[i.card.name,i.card.set,i.card.num,i.finish,i.cond,i.qty,calc(i).value?.toFixed(2),calc(i).gain?.toFixed(2)])].map(r=>r.map(q).join(",")).join("\r\n"),"text/csv")};
+  download("spellbinder.csv",[["Name","Set","Number","Finish","Condition","Quantity","Value GBP","Gain GBP"],...own().map(i=>[i.card.name,i.card.set,i.card.num,i.finish,i.cond,i.qty,calc(i).value?.toFixed(2),calc(i).gain?.toFixed(2)])].map(r=>r.map(q).join(",")).join("\r\n"),"text/csv")};
 $("importBtn").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.items)||!d.items.every(i=>i.id&&i.card?.id&&typeof i.card.name==="string"&&i.card.prices&&Array.isArray(i.card.colors)&&Array.isArray(i.card.finishes)&&i.finish in SUF&&i.qty>0))throw 0;
@@ -589,6 +609,7 @@ window.addEventListener("online",()=>sync());
 $("chart").onclick=e=>{const b=e.target.closest("[data-r]");if(b){range=b.dataset.r;lsSet("spellbinder.range",range);drawChart()}};
 $("brkSeg").onclick=e=>{const b=e.target.closest("[data-b]");if(b){brk=b.dataset.b;lsSet("spellbinder.brk",brk);renderInsights()}};
 $("movList").onclick=e=>{const b=e.target.closest("[data-id]");const it=b&&S.items.find(i=>i.id===b.dataset.id);if(it)openEdit(it)};
+$("mode").onchange=()=>{mode=$("mode").value;$("tagSel").value="";bIdx=0;render()};
 $("view").value=view;$("view").onchange=()=>{view=$("view").value;lsSet("spellbinder.view",view);bIdx=0;render()};
 $("spread").onclick=e=>{const b=e.target.closest("[data-id]");const it=b&&S.items.find(i=>i.id===b.dataset.id);if(it)openEdit(it)};
 $("bPrev").onclick=()=>{bAnim=true;bIdx--;renderBinder()};$("bNext").onclick=()=>{bAnim=true;bIdx++;renderBinder()};
