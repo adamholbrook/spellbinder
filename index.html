@@ -163,7 +163,7 @@ footer .row{margin-bottom:14px}
 
 
 <footer>
-  <div class="row"><button id="export">Download backup</button><button id="csv">Download CSV</button><button id="importBtn">Restore backup</button><input type="file" id="file" accept=".json" hidden></div>
+  <div class="row"><button id="export">Download backup</button><button id="csv">Download CSV</button><button id="impCsv">Import CSV</button><button id="tmpl">CSV template</button><button id="importBtn">Restore backup</button><input type="file" id="csvFile" accept=".csv,text/csv" hidden><input type="file" id="file" accept=".json" hidden></div>
   <span id="where">Your collection is saved in this browser only, so download a backup now and then.</span> Card data and images from Scryfall; exchange rates from Frankfurter. Prices are market estimates. Condition lowers a card's value by a set amount: Lightly Played 15%, Moderately Played 30%, Heavily Played 45%, Damaged 60%. Unofficial fan content, not approved or endorsed by Wizards of the Coast.
   <div style="margin-top:12px">Made by Adam Holbrook and Claude, an AI model from Anthropic.</div>
 </footer>
@@ -407,9 +407,9 @@ $("zPrev").onclick=()=>step(-1);$("zNext").onclick=()=>step(1);
 $("zFlip").onclick=()=>{eBack=!eBack;drawEditArt();drawZoom()};
 document.addEventListener("keydown",e=>{if(!$("editDlg").open||!/^Arrow(Left|Right)$/.test(e.key)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;step(e.key==="ArrowLeft"?-1:1)});
 function openEdit(it){cur=it;const c=it.card,isNew=!it.id;
-  $("eTitle").textContent=c.name;$("eMeta").textContent=`${c.set} · #${c.num} · ${c.rarity} · ${c.type}`;eBack=false;drawEditArt();$("ePrev").hidden=$("eNext").hidden=!it.id||order.length<2;
+  $("eTitle").textContent=c.name;$("eMeta").textContent=`${c.set} · #${c.num} · ${c.rarity} · ${c.type}`;eBack=false;$("ePrev").hidden=$("eNext").hidden=!it.id||order.length<2;
   $("finish").innerHTML=c.finishes.filter(f=>f in SUF).map(f=>`<option value="${f}">${f[0].toUpperCase()+f.slice(1)}</option>`).join("");
-  $("finish").value=it.finish||c.finishes[0];$("cond").value=it.cond||"Near Mint";$("n").value=it.qty||1;
+  $("finish").value=it.finish||c.finishes[0];drawEditArt();$("cond").value=it.cond||"Near Mint";$("n").value=it.qty||1;
   $("save").textContent=isNew?"Add to portfolio":"Save changes";$("remove").hidden=isNew;$("remove").textContent="Remove";showPrice();if(!$("editDlg").open)$("editDlg").showModal()}
 function showPrice(){const u=unit(cur.card,$("finish").value),cond=$("cond").value,m=COND[cond]??1;
   const src=u?.cur==="eur"?"Cardmarket (€)":"TCGplayer ($)";
@@ -464,6 +464,52 @@ $("source").value=S.source;$("source").onchange=()=>{S.source=$("source").value;
 $("refresh").onclick=()=>refresh(true);
 
 function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+
+/* CSV import: Spellbinder template, Manabox, Moxfield, Deckbox, or any sheet with these column names */
+function parseCSV(t){t=t.replace(/^﻿/,"");const rows=[];let r=[],f="",q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===",") {r.push(f);f=""}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;r.push(f);f="";rows.push(r);r=[]}
+    else f+=c}
+  if(f!==""||r.length){r.push(f);rows.push(r)}return rows.filter(r=>r.some(x=>x.trim()!==""))}
+const HEAD={name:["name","card","card name"],code:["set code","set","edition code","setcode","code"],setname:["edition","set name"],num:["collector number","number","card number","collector no","no"],
+  fin:["finish","foil","printing"],cond:["condition"],qty:["quantity","count","qty","amount"],sid:["scryfall id","scryfall_id"]};
+const CONDMAP={nm:"Near Mint",m:"Near Mint",mint:"Near Mint","near mint":"Near Mint",lp:"Lightly Played",sp:"Lightly Played","lightly played":"Lightly Played","slightly played":"Lightly Played","good (lightly played)":"Lightly Played",
+  mp:"Moderately Played","moderately played":"Moderately Played",played:"Moderately Played",hp:"Heavily Played","heavily played":"Heavily Played",poor:"Heavily Played",dmg:"Damaged",d:"Damaged",damaged:"Damaged"};
+function rowsToWants(rows){const h=rows[0].map(x=>x.trim().toLowerCase()),col={};
+  for(const k in HEAD){const i=h.findIndex(x=>HEAD[k].includes(x));if(i>=0)col[k]=i}
+  if(col.name==null&&col.sid==null)throw new Error("Couldn't find a Name column. Use the template (CSV template button) or a Manabox, Moxfield or Deckbox export.");
+  if(col.code!=null&&col.setname==null&&h[col.code]==="set"&&rows.slice(1,6).some(r=>(r[col.code]||"").trim().length>5)){col.setname=col.code;delete col.code}
+  return rows.slice(1).map(r=>{const g=k=>col[k]==null?"":(r[col[k]]||"").trim(),f=g("fin").toLowerCase();
+    const code=g("code").toLowerCase();
+    return{name:g("name"),code:/^[a-z0-9]{2,6}$/.test(code)?code:"",num:g("num"),sid:/^[0-9a-f-]{36}$/i.test(g("sid"))?g("sid").toLowerCase():"",
+      fin:/etched/.test(f)?"etched":/^(foil|true|yes|y|1|f)$/.test(f)?"foil":"nonfoil",
+      cond:CONDMAP[g("cond").toLowerCase()]||"Near Mint",qty:Math.max(1,parseInt(g("qty"))||1)}}).filter(w=>w.name||w.sid)}
+async function importCSV(file){const b=$("impCsv");b.disabled=true;
+  try{if(file.size>2e6)throw new Error("That file is too big for an import (2 MB max).");
+    const wants=rowsToWants(parseCSV(await file.text()));if(!wants.length)throw new Error("No cards found in that file.");
+    if(wants.length>1500)throw new Error("That's over 1,500 rows. Split it into smaller files.");
+    await loadFx();const ident=w=>w.sid?{id:w.sid}:w.code&&w.num?{set:w.code,collector_number:w.num}:w.code?{name:w.name.split(" // ")[0],set:w.code}:{name:w.name.split(" // ")[0]};
+    const keyOf=i=>JSON.stringify(i),uniq=[...new Map(wants.map(w=>[keyOf(ident(w)),ident(w)])).values()];
+    b.textContent="Importing…";const found=new Map(),miss=new Set();
+    for(let i=0;i<uniq.length;i+=75){const part=uniq.slice(i,i+75);b.textContent=`Importing ${Math.min(i+75,uniq.length)}/${uniq.length}…`;
+      const j=await api("/cards/collection",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({identifiers:part})});
+      const cards=j.data.map(slim);
+      for(const id of part){const k=keyOf(id);
+        const c=cards.find(c=>id.id?c.id===id.id:id.collector_number?c.code===id.set&&c.num===id.collector_number:c.name.toLowerCase().split(" // ")[0]===id.name.toLowerCase()&&(!id.set||c.code===id.set));
+        if(c)found.set(k,c);else miss.add(k)}}
+    let added=0,cards=0;const bad=[];
+    for(const w of wants){const c=found.get(keyOf(ident(w)));if(!c){bad.push(w.name||w.sid);continue}
+      const fin=c.finishes.includes(w.fin)?w.fin:c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0];
+      const id=uid();S.items.push({id,added:Date.now()-added,card:c,finish:fin,cond:w.cond,qty:w.qty,base:{...c.prices}});queue(id,"put");added++;cards+=w.qty}
+    dedupe();S.updated=Date.now();changed();
+    toast(`Imported ${cards} card${cards===1?"":"s"}${bad.length?`. Couldn't find ${bad.length}: ${[...new Set(bad)].slice(0,3).join(", ")}${bad.length>3?"…":""}`:""}`);
+  }catch(e){toast(e.message||"Import failed. Check your connection and try again.")}
+  finally{b.disabled=false;b.textContent="Import CSV"}}
+$("impCsv").onclick=()=>$("csvFile").click();
+$("csvFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)importCSV(f)};
+$("tmpl").onclick=()=>download("spellbinder-template.csv",["Name,Set,Number,Quantity,Finish,Condition","Serra Angel,fdn,147,2,Nonfoil,Near Mint","Lightning Bolt,2xm,,1,Foil,Lightly Played","Sol Ring,,,1,,"].join("\r\n"),"text/csv");
 $("export").onclick=()=>download("spellbinder-backup.json",JSON.stringify({...S,pending:{}}),"application/json");
 $("csv").onclick=()=>{const q=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return`"${s.replace(/"/g,'""')}"`};
   download("spellbinder.csv",[["Name","Set","Number","Finish","Condition","Quantity","Value GBP","Gain GBP"],...S.items.map(i=>[i.card.name,i.card.set,i.card.num,i.finish,i.cond,i.qty,calc(i).value?.toFixed(2),calc(i).gain?.toFixed(2)])].map(r=>r.map(q).join(",")).join("\r\n"),"text/csv")};
