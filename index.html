@@ -122,6 +122,21 @@ footer .row{margin-bottom:14px}
 .cap{font-size:12px;margin-top:6px}
 .chartmsg{padding:30px 0;text-align:center}
 /* breakdown and movers */
+.sets{margin-top:18px}.sets #setQ{margin:4px 0 12px}
+.setlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px 22px}
+.srow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:none;border:0;border-radius:12px;padding:8px;text-align:left;color:inherit;font:inherit;width:100%}
+.srow:hover{background:var(--raised)}
+.srow .sym{grid-row:span 2;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--bg)}
+.srow .sym img{width:22px;height:22px;filter:invert(1);opacity:.85}
+.srow.none{opacity:.55}.srow.done .sym{background:linear-gradient(135deg,#ffe29a,#c9a24a)}.srow.done .sym img{filter:none;opacity:1}
+.srow .sn{font-weight:700;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .pc{font-family:var(--disp);font-weight:700}
+.srow .bar{grid-column:2/4;display:flex;align-items:center;gap:10px}
+.srow .track{display:block;flex:1;height:7px;border-radius:9px;background:var(--bg);overflow:hidden}
+.srow .fill{display:block;height:100%;border-radius:9px;background:var(--accent);transition:width .6s ease}
+.srow.done .fill{background:var(--foil)}
+.srow .ct{font-size:12px;color:var(--dim);white-space:nowrap}
+#setMore{margin-top:12px}
 .insights{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
 .panel2{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:20px;min-width:0}
 .ihead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.ihead h3{margin:0;font:700 17px var(--disp)}
@@ -165,6 +180,12 @@ footer .row{margin-bottom:14px}
       </div>
     </div>
     <div class="chart" id="chart"></div>
+  </section>
+  <section class="panel2 sets" id="setsSec" hidden>
+    <div class="ihead"><h3>Set completion</h3><div class="seg" id="setSeg"><button type="button" data-s="mine">Your sets</button><button type="button" data-s="all">All sets</button></div></div>
+    <input id="setQ" type="search" placeholder="Find a set" aria-label="Find a set" hidden>
+    <div class="setlist" id="setList"></div>
+    <button type="button" id="setMore" hidden>Show more</button>
   </section>
   <section class="insights" id="insights" hidden>
     <div class="panel2"><div class="ihead"><h3>Where the value is</h3><div class="seg" id="brkSeg"><button type="button" data-b="colour">Colour</button><button type="button" data-b="set">Set</button></div></div><div class="ringwrap" id="ring"></div></div>
@@ -313,6 +334,33 @@ function totals(){let value=0,gain=0,base=0,n=0,missing=0;
   return{value,gain,base,n,missing}}
 /* Entries from before this change, or restored from an old backup, start tracking from their current price */
 function ensureBase(){let n=0;for(const it of S.items)if(!it.base){it.base={...it.card.prices};queue(it.id,"put");n++}return n}
+
+/* Set completion: Scryfall's set list, cached for a week */
+const SETS_KEY="spellbinder.sets",MAIN_SETS=new Set(["core","expansion","masters","draft_innovation","commander","funny"]);
+let SETS=null,setsLoading=null,setMode=lsGet("spellbinder.setMode")||"mine",setShow=8;
+function loadSets(){if(SETS||setsLoading)return setsLoading;
+  try{const c=JSON.parse(localStorage.getItem(SETS_KEY)||"null");if(c&&Date.now()-c.at<7*864e5&&Array.isArray(c.sets)){SETS=c.sets;return Promise.resolve()}}catch(e){}
+  return setsLoading=api("/sets").then(j=>{SETS=j.data.filter(x=>!x.digital).map(x=>({code:x.code,name:x.name,icon:x.icon_svg_uri,size:x.printed_size||x.card_count,type:x.set_type,rel:x.released_at||""}));
+    try{localStorage.setItem(SETS_KEY,JSON.stringify({at:Date.now(),sets:SETS}))}catch(e){}renderSets()}).catch(()=>{}).finally(()=>setsLoading=null)}
+const safeIcon=u=>typeof u==="string"&&/^https:\/\/svgs\.scryfall\.io\/sets\/[a-z0-9_-]+\.svg(\?\d+)?$/i.test(u);
+function renderSets(){const sec=$("setsSec"),items=own();sec.hidden=mode==="wish"||!items.length;if(sec.hidden)return;
+  if(!SETS){loadSets();$("setList").innerHTML='<p class="meta">Loading sets…</p>';$("setMore").hidden=true;return}
+  const have=new Map();for(const it of items){const k=it.card.code;if(!have.has(k))have.set(k,new Set());have.get(k).add(it.card.num)}
+  const byCode=new Map(SETS.map(x=>[x.code,x]));
+  const row=x=>{const nums=have.get(x.code)||new Set();
+    const got=[...nums].filter(n=>{const v=parseInt(n);return String(v)===n?v>=1&&v<=x.size:false}).length||Math.min(nums.size,x.size);
+    const pct=x.size?Math.min(100,got/x.size*100):0;return{x,got,pct}};
+  document.querySelectorAll("#setSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===setMode));
+  $("setQ").hidden=setMode!=="all";const q=$("setQ").value.trim().toLowerCase();
+  let rows=setMode==="mine"?[...have.keys()].map(k=>byCode.get(k)).filter(Boolean).map(row).sort((a,b)=>b.pct-a.pct||b.got-a.got)
+    :SETS.filter(x=>MAIN_SETS.has(x.type)&&x.size>=20&&(!q||x.name.toLowerCase().includes(q)||x.code===q)).map(row).sort((a,b)=>b.pct-a.pct||b.x.rel.localeCompare(a.x.rel));
+  const shown=rows.slice(0,setShow);
+  $("setList").innerHTML=shown.length?shown.map(({x,got,pct})=>`<button type="button" class="srow${pct>=100?" done":got?"":" none"}" data-set="${esc(x.name)}" title="Show your ${esc(x.name)} cards"><span class="sym">${safeIcon(x.icon)?`<img src="${esc(x.icon)}" alt="" loading="lazy">`:""}</span><span class="sn">${esc(x.name)}</span><span class="pc">${pct>0&&pct<1?"<1":Math.floor(pct)}%</span><span class="bar"><span class="track"><span class="fill" style="width:${pct.toFixed(1)}%"></span></span><span class="ct">${got} / ${x.size}</span></span></button>`).join(""):`<p class="meta">${q?"No sets match that.":"No sets yet."}</p>`;
+  $("setMore").hidden=rows.length<=setShow;$("setMore").textContent=`Show more (${rows.length-setShow} more)`}
+$("setSeg").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;setMode=b.dataset.s;lsSet("spellbinder.setMode",setMode);setShow=8;renderSets()};
+$("setQ").oninput=()=>{setShow=8;renderSets()};
+$("setMore").onclick=()=>{setShow+=setMode==="all"?24:16;renderSets()};
+$("setList").onclick=e=>{const b=e.target.closest("[data-set]");if(!b||b.classList.contains("none"))return;$("filter").value=b.dataset.set;render();$("filter").scrollIntoView({behavior:"smooth",block:"start"})};
 function renderInsights(){
   const sec=$("insights"),rows=own().map(it=>({it,c:calc(it)})).filter(x=>x.c.value>0);
   sec.hidden=!rows.length||mode==="wish";if(sec.hidden)return;
@@ -385,7 +433,7 @@ function render(){
   $("tagSel").innerHTML='<option value="">All tags</option>'+tags.map(x=>`<option>${esc(x)}</option>`).join("");$("tagSel").value=tags.includes(tg)?tg:"";$("tagSel").hidden=!tags.length;
   const list=pool.filter(it=>(!$("tagSel").value||(it.tags||[]).includes($("tagSel").value))).filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
     .sort((a,b)=>sort==="name"?a.card.name.localeCompare(b.card.name):sort==="new"?b.added-a.added:(calc(b)[sort]??-1e12)-(calc(a)[sort]??-1e12));
-  order=list.map(i=>i.id);lastList=list;renderInsights();renderBinder();
+  order=list.map(i=>i.id);lastList=list;renderInsights();renderSets();renderBinder();
   $("grid").innerHTML=list.map(it=>{const c=calc(it);return`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}${(it.tags||[]).map(x=>` <span class="chip">${esc(x)}</span>`).join("")}</div>${it.wish?wishLine(it,c):`<div class="price"><span>${gbp(c.value)}</span>${c.gain!=null&&Math.abs(c.gain)>=.005?`<span class="${c.gain>0?"up":"down"}" title="Change since you added it">${c.gain>0?"▲":"▼"} ${signed(c.gain)}</span>`:""}</div>`}</button>`}).join("");
   const e=$("empty");e.hidden=!!list.length;
   e.innerHTML=pool.length?"No cards match those filters.":mode==="wish"?"<h2>Your wishlist is empty</h2><p>Search for a card, then choose Add to wishlist and set a target price.</p>":`<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
