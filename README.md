@@ -1,0 +1,23 @@
+# Spellbinder
+MTG card portfolio. Static site on GitHub Pages, accounts and sync on Supabase.
+
+## 1. Supabase (accounts and database)
+1. Sign up at supabase.com and create a free project. Pick a London or other European region.
+2. SQL Editor > New query: paste all of `setup.sql` and Run.
+3. Authentication settings for the Email provider: turn **Confirm email** off. The built-in mailer only delivers to your own team, so friends would never get the confirmation.
+4. Open the project's Connect dialog, copy the Project URL and the publishable key into `config.js`.
+
+## 2. GitHub Pages (hosting)
+1. Create a public repo called `spellbinder`.
+2. Add file > Upload files: `index.html`, `config.js`, `setup.sql`, `README.md`. Commit.
+3. Settings > Pages > Deploy from a branch > `main`, `/ (root)` > Save.
+4. After a minute or two it's live at `https://YOUR-USERNAME.github.io/spellbinder/`.
+5. In Supabase, Authentication > URL Configuration: set Site URL to that address.
+
+## 3. First run
+Create your account, and your friends create theirs. Then consider turning off **Allow new users to sign up** so strangers can't.
+
+## Good to know
+- Free Supabase projects pause after a week without activity. Restore it from the dashboard.
+- There is no "forgot password" yet, and no automatic backups on the free plan. Use Download backup.
+- To check privacy: sign in as a second account and confirm it sees none of the first account's cards.

@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spellbinder</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;700&display=swap">
+<style>
+/* Layout: value header + chart, then a binder-page grid of cards; dialogs for add and edit */
+:root{color-scheme:dark;--bg:#11121d;--panel:#1a1c2b;--raised:#232639;--line:#30344b;--fg:#eef0fa;--dim:#9a9fbd;--accent:#8f7bff;--up:#4fd69c;--down:#ff7a85;
+--foil:linear-gradient(135deg,#ff9ad5,#ffe29a,#8dfcc8,#8fc9ff,#c9a0ff);
+--disp:"Bricolage Grotesque",system-ui,sans-serif;--body:"Figtree",system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(900px 420px at 12% -10%,#2b2358 0,transparent 70%),var(--bg);background-color:var(--bg);color:var(--fg);font:15px/1.5 var(--body);min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left));padding-block:20px 60px}
+header{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.logo{font:800 24px var(--disp);margin-right:auto}
+nav{display:flex;gap:4px;background:var(--panel);padding:4px;border-radius:99px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-weight:500}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav button{border:0;background:none;border-radius:99px;color:var(--dim)}
+nav button[aria-selected=true]{background:var(--accent);color:#11121d;font-weight:700}
+.primary{background:var(--accent);border-color:var(--accent);color:#11121d;font-weight:700}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:0;width:100%}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;margin-top:28px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:24px}
+.label{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.total{font:800 clamp(38px,6vw,60px)/1.1 var(--disp);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stats{display:flex;gap:24px;flex-wrap:wrap;margin-top:16px}
+.stats b{display:block;font:600 19px var(--disp);font-variant-numeric:tabular-nums}
+.banner{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:20px;padding:12px 16px;border:1px solid var(--accent);border-radius:14px}
+#authDlg{width:min(400px,calc(100vw - 24px))}
+#authDlg .fields{grid-template-columns:minmax(0,1fr)}
+.up{color:var(--up)}.down{color:var(--down)}
+.chart{display:flex;flex-direction:column;justify-content:center;min-height:150px;color:var(--dim)}
+.chart svg{width:100%;height:150px;overflow:visible}
+.axis{display:flex;justify-content:space-between;font-size:12px;gap:8px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-block:24px 18px;align-items:center}
+.bar input{flex:1 1 200px;width:auto}.bar select{width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px}
+.card{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;gap:6px;min-width:0}
+.art{position:relative;aspect-ratio:488/680;border-radius:4.8% / 3.5%;padding:0;background:var(--raised);transition:transform .18s,box-shadow .18s}
+.art img{width:100%;height:100%;border-radius:inherit;display:block}
+.foil .art{box-shadow:0 0 0 3px #11121d,0 0 0 5px #c9a0ff,0 0 22px #8f7bff88}
+.card:hover .art{transform:translateY(-6px) rotate(-.6deg)}
+.qty{position:absolute;right:-6px;top:-8px;background:var(--fg);color:var(--bg);border-radius:99px;padding:1px 9px;font-weight:700}
+.nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.meta{color:var(--dim);font-size:13px}
+.price{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums;font-weight:700}
+.tag{background:var(--foil);color:#11121d;border-radius:5px;padding:0 6px;font-size:11px;font-weight:700}
+.empty{text-align:center;padding:50px 16px;border:1px dashed var(--line);border-radius:22px;color:var(--dim)}
+.empty h2{color:var(--fg);font-family:var(--disp);margin:0 0 6px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.center{justify-content:center}
+dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:20px;width:min(860px,calc(100vw - 24px));max-height:90vh;padding:20px}
+dialog::backdrop{background:#07070dcc;backdrop-filter:blur(4px)}
+dialog h2{font-family:var(--disp);margin:0}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin-block:10px}
+.prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:14px;margin-top:12px}
+.split{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}
+.fields input,.fields select{color:var(--fg)}
+.wide{grid-column:1/-1}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 18px;border-radius:12px;font-weight:700;width:max-content;max-width:calc(100vw - 32px);z-index:5}
+footer{margin-top:40px;color:var(--dim);font-size:12px;max-width:75ch}
+footer .row{margin-bottom:14px}
+@media(max-width:700px){.hero,.split{grid-template-columns:minmax(0,1fr)}.split .art{width:180px;margin:auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo">Spellbinder</div>
+  <nav role="tablist"><button role="tab" id="tabP" aria-selected="true">Portfolio</button><button role="tab" id="tabD" aria-selected="false">Deck builder</button></nav>
+  <button id="accBtn" hidden>Sign in</button>
+  <button class="primary" id="addBtn">Add card</button>
+</header>
+
+<main id="portfolio">
+  <div class="banner" id="banner" hidden><span id="bannerText"></span><button id="copyBtn">Copy into my account</button></div>
+  <section class="hero">
+    <div>
+      <div class="label">Collection value</div>
+      <div class="total" id="total">£0.00</div>
+      <div class="meta" id="note"></div>
+      <div class="stats">
+        <div><span class="label">Cards</span><b id="count">0</b></div>
+        <div><span class="label">Paid</span><b id="paid">–</b></div>
+        <div><span class="label">Gain / loss</span><b id="gain">–</b></div>
+      </div>
+    </div>
+    <div class="chart" id="chart"></div>
+  </section>
+  <div class="bar">
+    <input id="filter" type="search" placeholder="Filter by name, set or type" aria-label="Filter collection">
+    <select id="colour" aria-label="Colour"><option value="">All colours</option><option value="W">White</option><option value="U">Blue</option><option value="B">Black</option><option value="R">Red</option><option value="G">Green</option><option value="M">Multicolour</option><option value="C">Colourless</option></select>
+    <select id="sort" aria-label="Sort"><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="name">Name</option><option value="new">Recently added</option></select>
+    <select id="source" aria-label="Price source"><option value="eur">Cardmarket prices</option><option value="usd">TCGplayer prices</option></select>
+    <button id="refresh">Refresh prices</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty"></div>
+</main>
+
+<main id="decks" hidden>
+  <div class="empty" style="margin-top:28px"><h2>Deck builder is next</h2>Pick an archetype such as white angels and get suggestions set by set, with the cards you already own marked.</div>
+</main>
+
+<footer>
+  <div class="row"><button id="export">Download backup</button><button id="csv">Download CSV</button><button id="importBtn">Restore backup</button><input type="file" id="file" accept=".json" hidden></div>
+  <span id="where">Your collection is saved in this browser only, so download a backup now and then.</span> Card data and images from Scryfall; exchange rates from Frankfurter. Prices are market estimates and are not adjusted for condition. Unofficial fan content, not approved or endorsed by Wizards of the Coast.
+</footer>
+</div>
+
+<dialog id="addDlg"><div class="dh"><h2>Add a card</h2><button data-close>Close</button></div>
+  <input id="q" type="search" placeholder="Start typing a card name, e.g. Serra Angel" aria-label="Card name" autocomplete="off">
+  <div class="sugg" id="sugg"></div><div class="meta" id="status"></div><div class="prints" id="prints"></div>
+  <button id="more" hidden style="margin-top:14px">Show older printings</button>
+</dialog>
+
+<dialog id="editDlg"><div class="dh"><h2 id="eTitle"></h2><button data-close>Close</button></div>
+  <div class="split"><div class="art" id="eArt"></div>
+  <form class="fields" id="form">
+    <div class="wide meta" id="eMeta"></div>
+    <label>Finish<select id="finish"></select></label>
+    <label>Condition<select id="cond"><option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option><option>Heavily Played</option><option>Damaged</option></select></label>
+    <label>Quantity<input id="n" type="number" min="1" step="1" required></label>
+    <label>Paid per card (£)<input id="cost" type="number" min="0" step="0.01" placeholder="Optional"></label>
+    <div class="wide meta" id="ePrice"></div>
+    <div class="wide row"><button class="primary" id="save">Add to portfolio</button><button type="button" id="remove">Remove</button></div>
+  </form></div>
+</dialog>
+<dialog id="authDlg"><div class="dh"><h2>Your account</h2><button data-close>Close</button></div>
+  <form class="fields" id="authForm">
+    <label>Email<input id="email" type="email" autocomplete="email" required></label>
+    <label>Password<input id="pass" type="password" autocomplete="current-password" minlength="8" required></label>
+    <div class="meta" id="authMsg" role="status"></div>
+    <button class="primary" id="signIn">Sign in</button><button type="button" id="signUp">Create account</button>
+  </form>
+  <div id="signedIn" hidden><p id="who"></p><p class="meta" id="syncMsg"></p><div class="row"><button id="syncNow">Sync now</button><button id="signOut">Sign out</button></div></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const API="https://api.scryfall.com", KEY="spellbinder.v1";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const gbp=v=>v==null?"–":new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(v);
+const signed=v=>(v>0?"+":"")+gbp(v);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const blank=()=>({items:[],history:[],fx:null,source:"eur",updated:0,pending:{}});
+function read(k){try{return{...blank(),...JSON.parse(localStorage.getItem(k)||"{}")}}catch(e){return blank()}}
+/* user is null for the browser-only collection; each account has its own local cache */
+let user=null,S=read(KEY);
+const storeKey=()=>user?KEY+"."+user.id:KEY;
+function persist(){try{localStorage.setItem(storeKey(),JSON.stringify(S))}catch(e){toast("This browser blocked saving. Download a backup before closing.")}}
+let tt;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4000)}
+
+/* Scryfall asks for max 2 requests/s on search and collection, and a 30s pause after a 429 */
+let chain=Promise.resolve(),blockedUntil=0;
+function api(path,opts){
+  const run=async()=>{
+    const wait=blockedUntil-Date.now();if(wait>0)await new Promise(r=>setTimeout(r,wait));
+    try{let r;try{r=await fetch(API+path,opts)}catch(e){throw new Error("The browser couldn't connect to Scryfall. If you're viewing this in a file preview, download it and open it in Chrome, Edge, Safari or Firefox. Otherwise check your connection or ad blocker. ("+e.message+")")}
+      if(r.status===429){blockedUntil=Date.now()+30000;throw new Error("Scryfall is rate limiting. Try again in 30 seconds.")}
+      if(r.status===404)return{data:[]};
+      if(!r.ok)throw new Error("Scryfall returned an error ("+r.status+").");
+      return await r.json();
+    }finally{await new Promise(r=>setTimeout(r,550))}
+  };
+  const p=chain.then(run);chain=p.catch(()=>{});return p;
+}
+async function loadFx(){
+  if(S.fx&&Date.now()-S.fx.at<864e5)return;
+  try{const r=await fetch("https://api.frankfurter.dev/v1/latest?base=GBP&symbols=EUR,USD");const j=await r.json();
+    if(!(j.rates.EUR>0&&j.rates.USD>0))throw 0;S.fx={eur:j.rates.EUR,usd:j.rates.USD,at:Date.now()};persist();
+  }catch(e){if(!S.fx)toast("Couldn't get exchange rates, so values can't be shown in £ yet.")}
+}
+const slim=c=>({id:c.id,name:c.name,set:c.set_name,code:c.set,num:c.collector_number,rarity:c.rarity,type:c.type_line||"",
+  colors:c.colors||c.card_faces?.[0]?.colors||[],img:(c.image_uris||c.card_faces?.[0]?.image_uris||{}).normal||"",
+  finishes:c.finishes||["nonfoil"],released:c.released_at,prices:c.prices||{},at:Date.now()});
+const SUF={nonfoil:"",foil:"_foil",etched:"_etched"};
+/* Preferred market first, the other as a fallback when it has no price */
+function unit(card,finish){
+  if(!S.fx)return null;
+  for(const cur of S.source==="eur"?["eur","usd"]:["usd","eur"]){
+    const v=parseFloat(card.prices[cur+SUF[finish]]);
+    if(!isNaN(v))return{v:v/S.fx[cur],cur};
+  }
+  return null;
+}
+function calc(it){const u=unit(it.card,it.finish);const value=u?u.v*it.qty:null;const cost=it.cost==null?null:it.cost*it.qty;
+  return{value,cost,gain:value!=null&&cost!=null?value-cost:null}}
+function totals(){let value=0,cost=0,gain=0,base=0,n=0,missing=0,anyCost=false;
+  for(const it of S.items){const c=calc(it);n+=it.qty;if(c.value==null)missing+=it.qty;else value+=c.value;
+    if(c.cost!=null){cost+=c.cost;anyCost=true}if(c.gain!=null){gain+=c.gain;base+=c.cost}}
+  return{value,cost,gain,base,n,missing,anyCost}}
+function snapshot(){if(!S.fx)return;const d=new Date().toLocaleDateString("en-CA"),t=totals();
+  S.history=S.history.filter(h=>h.d!==d);if(S.items.length)S.history.push({d,v:+t.value.toFixed(2)});S.history=S.history.slice(-730)}
+function changed(){snapshot();persist();render();sync()}
+function queue(id,op){if(user)S.pending[id]={op,n:uid()}}
+
+function drawChart(){
+  const h=S.history,el=$("chart");
+  if(h.length<2){el.innerHTML="<div>Your value history starts here. A point is saved for each day you open Spellbinder, and the line appears from the second day.</div>";return}
+  const xs=h.map(p=>Date.parse(p.d)),vs=h.map(p=>p.v),lo=Math.min(...vs),hi=Math.max(...vs),W=600,H=150;
+  const pts=h.map((p,i)=>[(xs[i]-xs[0])/(xs.at(-1)-xs[0])*W,hi===lo?H/2:H-8-(p.v-lo)/(hi-lo)*(H-16)]);
+  const line=pts.map(p=>p.map(n=>n.toFixed(1)).join(",")).join(" ");
+  const day=d=>new Date(d).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+  el.innerHTML=`<div class="axis"><span>High ${gbp(hi)}</span><span>Low ${gbp(lo)}</span></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Collection value over time"><polygon points="0,${H} ${line} ${W},${H}" fill="#8f7bff" opacity=".18"/><polyline points="${line}" fill="none" stroke="#8f7bff" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg><div class="axis"><span>${day(h[0].d)}</span><span>${day(h.at(-1).d)}</span></div>`;
+}
+const cardImg=c=>c.img.startsWith("https://")?`<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">`:`<div style="padding:14px">${esc(c.name)}</div>`;
+function render(){
+  const t=totals();
+  $("total").textContent=S.fx||!S.items.length?gbp(t.value):"–";
+  $("note").textContent=t.missing&&S.fx?`${t.missing} card${t.missing>1?"s have":" has"} no market price and ${t.missing>1?"aren't":"isn't"} counted.`:S.updated?"Prices fetched "+new Date(S.updated).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}):"";
+  $("count").textContent=t.n;$("paid").textContent=t.anyCost?gbp(t.cost):"–";
+  const g=$("gain");g.textContent=t.base||t.gain?signed(t.gain)+(t.base?` (${(t.gain/t.base*100).toFixed(1)}%)`:""):"–";g.className=t.gain>0?"up":t.gain<0?"down":"";
+  drawChart();
+  const f=$("filter").value.toLowerCase(),col=$("colour").value,sort=$("sort").value;
+  const list=S.items.filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
+    .sort((a,b)=>sort==="name"?a.card.name.localeCompare(b.card.name):sort==="new"?b.added-a.added:(calc(b)[sort]??-1e12)-(calc(a)[sort]??-1e12));
+  $("grid").innerHTML=list.map(it=>{const c=calc(it);return`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}</div><div class="price"><span>${gbp(c.value)}</span>${c.gain!=null?`<span class="${c.gain>0?"up":c.gain<0?"down":""}">${signed(c.gain)}</span>`:""}</div></button>`}).join("");
+  const e=$("empty");e.hidden=!!list.length;
+  e.innerHTML=S.items.length?"No cards match those filters.":`<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
+}
+
+/* Add flow: name suggestions, then pick the exact printing */
+let timer,seq=0,nextPage=null,results=[];
+$("q").oninput=()=>{clearTimeout(timer);const q=$("q").value.trim(),my=++seq;
+  $("prints").innerHTML="";$("more").hidden=true;results=[];
+  if(q.length<2){$("sugg").innerHTML="";$("status").textContent="";return}
+  $("status").textContent="Searching…";
+  timer=setTimeout(async()=>{try{const j=await api("/cards/autocomplete?q="+encodeURIComponent(q));if(my!==seq)return;
+    $("sugg").innerHTML=j.data.slice(0,10).map(n=>`<button data-name="${esc(n)}">${esc(n)}</button>`).join("");
+    $("status").textContent=j.data.length?"Pick a name to see its printings.":"No card names match. Check the spelling.";
+  }catch(e){$("status").textContent=e.message||"Couldn't reach Scryfall."}},350)};
+async function loadPrints(path){const my=++seq;$("status").textContent="Loading printings…";$("more").hidden=true;
+  try{const j=await api(path);if(my!==seq)return;results.push(...j.data.map(slim));nextPage=j.has_more?j.next_page.replace(API,""):null;
+    $("prints").innerHTML=results.map((c,i)=>{const u=unit(c,c.finishes[0]);return`<button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released||"").slice(0,4))}</div><div class="price">${gbp(u?.v)}</div></button>`}).join("");
+    $("status").textContent=results.length?"Choose your printing.":"No paper printings found.";$("more").hidden=!nextPage;
+  }catch(e){$("status").textContent=e.message||"Couldn't reach Scryfall."}}
+$("sugg").onclick=e=>{const n=e.target.dataset.name;if(!n)return;results=[];$("sugg").innerHTML="";
+  loadPrints("/cards/search?unique=prints&order=released&include_extras=true&q="+encodeURIComponent(`!"${n}" game:paper`))};
+$("more").onclick=()=>loadPrints(nextPage);
+$("prints").onclick=e=>{const b=e.target.closest("[data-i]");if(b)openEdit({card:results[b.dataset.i]})};
+
+let cur=null;
+function openEdit(it){cur=it;const c=it.card,isNew=!it.id;
+  $("eTitle").textContent=c.name;$("eMeta").textContent=`${c.set} · #${c.num} · ${c.rarity} · ${c.type}`;$("eArt").innerHTML=cardImg(c);
+  $("finish").innerHTML=c.finishes.filter(f=>f in SUF).map(f=>`<option value="${f}">${f[0].toUpperCase()+f.slice(1)}</option>`).join("");
+  $("finish").value=it.finish||c.finishes[0];$("cond").value=it.cond||"Near Mint";$("n").value=it.qty||1;$("cost").value=it.cost??"";
+  $("save").textContent=isNew?"Add to portfolio":"Save changes";$("remove").hidden=isNew;$("remove").textContent="Remove";showPrice();$("editDlg").showModal()}
+function showPrice(){const u=unit(cur.card,$("finish").value);$("ePrice").textContent=u?`Market price: ${gbp(u.v)} each, converted from ${u.cur==="eur"?"Cardmarket (€)":"TCGplayer ($)"}`:"No market price available for this finish."}
+$("finish").onchange=showPrice;
+$("form").onsubmit=e=>{e.preventDefault();const data={finish:$("finish").value,cond:$("cond").value,qty:Math.max(1,parseInt($("n").value)||1),cost:$("cost").value===""?null:+$("cost").value};
+  /* look the entry up again: a sync may have replaced the list while the dialog was open */
+  let it=cur.id&&S.items.find(i=>i.id===cur.id);
+  if(it)Object.assign(it,data,{example:false});else{it={added:Date.now(),card:cur.card,...data,id:cur.id||uid()};S.items.push(it)}
+  queue(it.id,"put");
+  if(!S.updated)S.updated=Date.now();
+  $("editDlg").close();toast(cur.id?"Saved":`Added ${cur.card.name}`);changed()};
+$("remove").onclick=()=>{if($("remove").textContent==="Remove"){$("remove").textContent="Confirm remove";return}
+  S.items=S.items.filter(i=>i.id!==cur.id);queue(cur.id,"del");$("editDlg").close();toast("Removed");changed()};
+
+async function fetchCards(identifiers){const out=[];for(let i=0;i<identifiers.length;i+=75){
+  const j=await api("/cards/collection",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({identifiers:identifiers.slice(i,i+75)})});out.push(...j.data.map(slim))}return out}
+async function refresh(manual){
+  if(!S.items.length)return;const b=$("refresh");b.disabled=true;b.textContent="Refreshing…";
+  try{await loadFx();const ids=[...new Set(S.items.map(i=>i.card.id))];const fresh=new Map((await fetchCards(ids.map(id=>({id})))).map(c=>[c.id,c]));
+    for(const it of S.items)if(fresh.has(it.card.id))it.card=fresh.get(it.card.id);
+    S.updated=Date.now();changed();if(manual)toast("Prices refreshed")
+  }catch(e){toast(e.message||"Couldn't refresh prices. Check your connection.")}
+  finally{b.disabled=false;b.textContent="Refresh prices"}}
+async function sample(btn){btn.disabled=true;btn.textContent="Loading…";
+  try{await loadFx();const cards=await fetchCards(["Serra Angel","Lyra Dawnbringer","Giada, Font of Hope","Youthful Valkyrie","Swords to Plowshares","Sol Ring"].map(name=>({name})));
+    if(!cards.length)throw new Error("No example cards came back.");
+    cards.forEach((card,i)=>{const id=uid();S.items.push({id,added:Date.now()-i,card,finish:card.finishes[0],cond:"Near Mint",qty:1,cost:null,example:true});queue(id,"put")});
+    S.updated=Date.now();changed();toast("Examples added. Tap a card to remove it.")
+  }catch(e){toast(e.message||"Couldn't reach Scryfall.");render()}}
+
+function openAdd(){$("addDlg").showModal();$("q").focus()}
+$("addBtn").onclick=openAdd;
+$("empty").onclick=e=>{const a=e.target.dataset.act;if(a==="add")openAdd();if(a==="sample")sample(e.target)};
+$("grid").onclick=e=>{const b=e.target.closest("[data-id]");if(b)openEdit(S.items.find(i=>i.id===b.dataset.id))};
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+["filter","colour","sort"].forEach(i=>$(i).oninput=render);
+$("source").value=S.source;$("source").onchange=()=>{S.source=$("source").value;changed()};
+$("refresh").onclick=()=>refresh(true);
+function tab(d){$("decks").hidden=!d;$("portfolio").hidden=d;$("tabD").setAttribute("aria-selected",d);$("tabP").setAttribute("aria-selected",!d)}
+$("tabP").onclick=()=>tab(false);$("tabD").onclick=()=>tab(true);
+
+function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$("export").onclick=()=>download("spellbinder-backup.json",JSON.stringify({...S,pending:{}}),"application/json");
+$("csv").onclick=()=>{const q=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s))s="'"+s;return`"${s.replace(/"/g,'""')}"`};
+  download("spellbinder.csv",[["Name","Set","Number","Finish","Condition","Quantity","Paid each GBP","Value GBP"],...S.items.map(i=>[i.card.name,i.card.set,i.card.num,i.finish,i.cond,i.qty,i.cost,calc(i).value?.toFixed(2)])].map(r=>r.map(q).join(",")).join("\r\n"),"text/csv")};
+$("importBtn").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.items)||!d.items.every(i=>i.id&&i.card?.id&&typeof i.card.name==="string"&&i.card.prices&&Array.isArray(i.card.colors)&&Array.isArray(i.card.finishes)&&i.finish in SUF&&i.qty>0))throw 0;
+    const have=new Set(S.items.map(i=>i.id)),add=d.items.filter(i=>!have.has(i.id));S.items.push(...add);add.forEach(i=>queue(i.id,"put"));
+    const days=new Set(S.history.map(h=>h.d));S.history=[...S.history,...(d.history||[]).filter(h=>!days.has(h.d))].sort((a,b)=>a.d.localeCompare(b.d));
+    changed();toast(`Restored ${add.length} entries`)}catch(x){toast("That file isn't a Spellbinder backup.")}};
+
+/* Accounts and sync */
+const CFG=window.SPELLBINDER_CONFIG||{};
+const db=CFG.url&&CFG.key&&window.supabase?window.supabase.createClient(CFG.url,CFG.key):null;
+let syncing=Promise.resolve(),syncState="";
+function status(m){syncState=m;$("syncMsg").textContent=m}
+const ok=r=>{if(r.error)throw r.error;return r.data};
+async function all(table,cols,id,order){const out=[];for(let i=0;;i+=1000){const d=ok(await db.from(table).select(cols).eq("user_id",id).order(order).range(i,i+999));out.push(...d);if(d.length<1000)return out}}
+/* Send queued changes, then take the account's copy as the truth */
+function sync(){if(!db||!user)return syncing;
+  return syncing=syncing.then(async()=>{if(!user)return;const id=user.id,mine=S;status("Syncing…");
+    try{
+      const sent=Object.entries(mine.pending);
+      const puts=sent.filter(([k,p])=>p.op==="put").map(([k])=>mine.items.find(i=>i.id===k)).filter(Boolean).map(i=>({user_id:id,id:i.id,data:i}));
+      const dels=sent.filter(([k,p])=>p.op==="del").map(([k])=>k);
+      for(let i=0;i<puts.length;i+=200)ok(await db.from("cards").upsert(puts.slice(i,i+200)));
+      for(let i=0;i<dels.length;i+=100)ok(await db.from("cards").delete().eq("user_id",id).in("id",dels.slice(i,i+100)));
+      if(S!==mine)return;
+      for(const[k,p]of sent)if(S.pending[k]?.n===p.n)delete S.pending[k];
+      const rows=await all("cards","id,data",id,"id"),hist=await all("history","d,v",id,"d");
+      if(S!==mine)return;
+      const local=new Map(S.items.map(i=>[i.id,i])),next=new Map();
+      for(const r of rows){const it=r.data,l=local.get(r.id);if(l&&(l.card.at||0)>(it.card.at||0))it.card=l.card;next.set(r.id,it)}
+      for(const[k,p]of Object.entries(S.pending)){if(p.op==="del")next.delete(k);else if(local.has(k))next.set(k,local.get(k))}
+      S.items=[...next.values()];
+      const days=new Map(S.history.map(h=>[h.d,h.v]));for(const h of hist)days.set(h.d,+h.v);
+      S.history=[...days].map(([d,v])=>({d,v})).sort((a,b)=>a.d.localeCompare(b.d));
+      snapshot();persist();render();
+      if(S.history.length)ok(await db.from("history").upsert(S.history.slice(-1).map(h=>({user_id:id,d:h.d,v:h.v}))));
+      status("Synced at "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}));
+    }catch(e){status("Not synced: "+(e.message||"connection problem")+". Changes are kept here and will retry.");persist();if(!$("authDlg").open)toast("Couldn't sync. Open your account for details.")}
+  })}
+const guestCards=()=>read(KEY).items.filter(i=>!i.example);
+function account(){
+  $("accBtn").textContent=user?"Account":"Sign in";$("authForm").hidden=!!user;$("signedIn").hidden=!user;
+  $("who").textContent=user?"Signed in as "+user.email:"";$("syncMsg").textContent=syncState;
+  $("where").textContent=user?"Your collection is saved to your account.":"Your collection is saved in this browser only, so download a backup now and then.";
+  const n=user?guestCards().length:0;$("banner").hidden=!n;$("bannerText").textContent=`${n} card ${n===1?"entry is":"entries are"} saved in this browser but not in your account.`}
+async function freshen(){await loadFx();await sync();render();
+  if(S.items.length&&Date.now()-S.updated>864e5)await refresh(false);else if(S.items.length){snapshot();persist();render()}}
+function switchUser(u){if((u?.id||null)===(user?.id||null))return;
+  document.querySelectorAll("#editDlg[open]").forEach(d=>d.close());
+  const fx=S.fx;user=u;S=read(storeKey());S.fx=S.fx||fx;syncState="";$("source").value=S.source;account();render();freshen()}
+$("accBtn").hidden=!db;$("accBtn").onclick=()=>{account();$("authDlg").showModal()};
+async function auth(create){if(!$("authForm").reportValidity())return;
+  const cred={email:$("email").value.trim(),password:$("pass").value};$("authMsg").textContent=create?"Creating account…":"Signing in…";$("signIn").disabled=$("signUp").disabled=true;
+  try{const d=ok(create?await db.auth.signUp({...cred,options:{emailRedirectTo:location.origin+location.pathname}}):await db.auth.signInWithPassword(cred));
+    if(d.session){$("pass").value="";$("authMsg").textContent="";$("authDlg").close();switchUser(d.session.user)}
+    else $("authMsg").textContent="Check your email for a confirmation link, then sign in."
+  }catch(e){$("authMsg").textContent=e.message||"Couldn't reach the account service."}
+  finally{$("signIn").disabled=$("signUp").disabled=false}}
+$("authForm").onsubmit=e=>{e.preventDefault();auth(false)};$("signUp").onclick=()=>auth(true);
+$("syncNow").onclick=()=>sync();
+let leaving=false;
+$("signOut").onclick=async()=>{await sync();
+  if(Object.keys(S.pending).length&&!leaving){leaving=true;status("Some changes haven't synced. They'll stay on this device. Press Sign out again to continue.");return}
+  const key=storeKey(),clean=!Object.keys(S.pending).length;
+  const{error}=await db.auth.signOut({scope:"local"});if(error){status("Couldn't sign out: "+error.message);return}
+  leaving=false;$("authDlg").close();switchUser(null);if(clean)try{localStorage.removeItem(key)}catch(e){}};
+$("copyBtn").onclick=()=>{const g=read(KEY),have=new Set(S.items.map(i=>i.id));
+  for(const it of g.items.filter(i=>!i.example)){if(!have.has(it.id)){S.items.push(it);queue(it.id,"put")}}
+  changed();g.items=g.items.filter(i=>i.example);g.history=[];try{localStorage.setItem(KEY,JSON.stringify(g))}catch(e){}account();toast("Copied into your account")};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
+window.addEventListener("online",()=>sync());
+
+account();render();
+if(db)db.auth.onAuthStateChange((ev,session)=>setTimeout(()=>switchUser(session?.user||null),0));
+freshen();
+</script>
+</body>
+</html>
