@@ -32,6 +32,14 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:10p
 .stats{display:flex;gap:24px;flex-wrap:wrap;margin-top:16px}
 .stats b{display:block;font:600 19px var(--disp);font-variant-numeric:tabular-nums}
 .banner{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:20px;padding:12px 16px;border:1px solid var(--accent);border-radius:14px}
+#artDlg{width:min(720px,calc(100vw - 24px))}
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.stage>button{font-size:26px;line-height:1;padding:10px 14px}
+.big{display:flex;justify-content:center;min-height:200px}
+.big img{display:block;max-width:100%;max-height:68vh;height:auto;border-radius:4.8% / 3.5%;box-shadow:0 12px 40px #000a}
+.linkbtn{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-weight:500;color:var(--fg);text-decoration:none}
+.linkbtn:hover{border-color:var(--accent)}
+@media(max-width:700px){.stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stage .big{grid-column:1/-1;grid-row:1}}
 #authDlg{width:min(400px,calc(100vw - 24px))}
 #authDlg .fields{grid-template-columns:minmax(0,1fr)}
 .up{color:var(--up)}.down{color:var(--down)}
@@ -77,7 +85,7 @@ footer .row{margin-bottom:14px}
 <div class="wrap">
 <header>
   <div class="logo">Spellbinder</div>
-  <nav role="tablist"><button role="tab" id="tabP" aria-selected="true">Portfolio</button><button role="tab" id="tabD" aria-selected="false">Deck builder</button></nav>
+  <nav role="tablist"><button role="tab" id="tabP" aria-selected="true">Portfolio</button><button role="tab" id="tabD" aria-selected="false">Card Art Viewer</button></nav>
   <button id="accBtn" hidden>Sign in</button>
   <button class="primary" id="addBtn">Add card</button>
 </header>
@@ -108,8 +116,10 @@ footer .row{margin-bottom:14px}
   <div class="empty" id="empty"></div>
 </main>
 
-<main id="decks" hidden>
-  <div class="empty" style="margin-top:28px"><h2>Deck builder is next</h2>Pick an archetype such as white angels and get suggestions set by set, with the cards you already own marked.</div>
+<main id="viewer" hidden>
+  <div class="bar" style="margin-top:28px"><input id="vq" type="search" placeholder="Search your cards by name or set" aria-label="Search your cards"></div>
+  <div class="grid" id="vgrid"></div>
+  <div class="empty" id="vempty" hidden></div>
 </main>
 
 <footer>
@@ -122,6 +132,12 @@ footer .row{margin-bottom:14px}
   <input id="q" type="search" placeholder="Start typing a card name, e.g. Serra Angel" aria-label="Card name" autocomplete="off">
   <div class="sugg" id="sugg"></div><div class="meta" id="status"></div><div class="prints" id="prints"></div>
   <button id="more" hidden style="margin-top:14px">Show older printings</button>
+</dialog>
+
+<dialog id="artDlg"><div class="dh"><h2 id="aTitle"></h2><button data-close>Close</button></div>
+  <div class="stage"><button id="aPrev" aria-label="Previous card">&#8249;</button><div class="big" id="aBig"></div><button id="aNext" aria-label="Next card">&#8250;</button></div>
+  <div class="row center" style="margin-top:14px"><button id="aFlip" hidden>Flip card</button><a class="linkbtn" id="aOpen" target="_blank" rel="noopener noreferrer">Open full size</a></div>
+  <div class="meta" id="aMeta" style="text-align:center;margin-top:10px"></div>
 </dialog>
 
 <dialog id="editDlg"><div class="dh"><h2 id="eTitle"></h2><button data-close>Close</button></div>
@@ -186,7 +202,7 @@ async function loadFx(){
 }
 const slim=c=>({id:c.id,name:c.name,set:c.set_name,code:c.set,num:c.collector_number,rarity:c.rarity,type:c.type_line||"",
   colors:c.colors||c.card_faces?.[0]?.colors||[],img:(c.image_uris||c.card_faces?.[0]?.image_uris||{}).normal||"",
-  finishes:c.finishes||["nonfoil"],released:c.released_at,prices:c.prices||{},at:Date.now()});
+  back:c.image_uris?"":(c.card_faces?.[1]?.image_uris?.normal||""),finishes:c.finishes||["nonfoil"],released:c.released_at,prices:c.prices||{},at:Date.now()});
 const SUF={nonfoil:"",foil:"_foil",etched:"_etched"};
 /* Preferred market first, the other as a fallback when it has no price */
 function unit(card,finish){
@@ -224,7 +240,7 @@ function render(){
   $("note").textContent=t.missing&&S.fx?`${t.missing} card${t.missing>1?"s have":" has"} no market price and ${t.missing>1?"aren't":"isn't"} counted.`:S.updated?"Prices fetched "+new Date(S.updated).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}):"";
   $("count").textContent=t.n;$("paid").textContent=t.anyCost?gbp(t.cost):"–";
   const g=$("gain");g.textContent=t.base||t.gain?signed(t.gain)+(t.base?` (${(t.gain/t.base*100).toFixed(1)}%)`:""):"–";g.className=t.gain>0?"up":t.gain<0?"down":"";
-  drawChart();
+  drawChart();renderViewer();
   const f=$("filter").value.toLowerCase(),col=$("colour").value,sort=$("sort").value;
   const list=S.items.filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
     .sort((a,b)=>sort==="name"?a.card.name.localeCompare(b.card.name):sort==="new"?b.added-a.added:(calc(b)[sort]??-1e12)-(calc(a)[sort]??-1e12));
@@ -232,6 +248,36 @@ function render(){
   const e=$("empty");e.hidden=!!list.length;
   e.innerHTML=S.items.length?"No cards match those filters.":`<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
 }
+
+/* Card Art Viewer: Scryfall serves the full-resolution PNG at the same path as the normal image */
+const safeImg=u=>typeof u==="string"&&u.startsWith("https://cards.scryfall.io/");
+const hiRes=u=>u.replace("/normal/","/png/").replace(/\.jpg(\?.*)?$/,".png");
+let vlist=[],vi=0,vback=false;
+function renderViewer(){
+  const cur=$("artDlg").open?vlist[vi]?.id:null,seen=new Map(),q=$("vq").value.toLowerCase();
+  for(const it of S.items)if(!seen.has(it.card.id))seen.set(it.card.id,it.card);
+  vlist=[...seen.values()].filter(c=>(c.name+" "+c.set).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  $("vgrid").innerHTML=vlist.map((c,i)=>`<button class="card" data-v="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.name)}</div><div class="meta">${esc(c.set)}</div></button>`).join("");
+  const e=$("vempty");e.hidden=!!vlist.length;
+  e.innerHTML=S.items.length?"No cards match that search.":"<h2>No cards to view yet</h2><p>Add cards to your portfolio and they'll show up here at full size.</p>";
+  if(cur){const k=vlist.findIndex(c=>c.id===cur);if(k<0)$("artDlg").close();else vi=k}
+}
+function drawArt(){
+  const c=vlist[vi];if(!c)return;const src=vback?c.back:c.img;
+  $("aTitle").textContent=c.name;$("aMeta").textContent=`${c.set} · #${c.num} · ${vi+1} of ${vlist.length}`;
+  $("aFlip").hidden=!safeImg(c.back);
+  const big=$("aBig");big.textContent="";
+  if(!safeImg(src)){big.textContent="No image available for this card.";$("aOpen").hidden=true;return}
+  const hi=hiRes(src),img=new Image();img.alt=c.name;img.src=hi;
+  img.onerror=()=>{img.onerror=null;img.src=src};
+  big.append(img);$("aOpen").hidden=false;$("aOpen").href=hi;
+}
+function showArt(i){vi=(i+vlist.length)%vlist.length;vback=false;drawArt();if(!$("artDlg").open)$("artDlg").showModal()}
+$("vgrid").onclick=e=>{const b=e.target.closest("[data-v]");if(b)showArt(+b.dataset.v)};
+$("aPrev").onclick=()=>showArt(vi-1);$("aNext").onclick=()=>showArt(vi+1);
+$("aFlip").onclick=()=>{vback=!vback;drawArt()};
+$("vq").oninput=renderViewer;
+document.addEventListener("keydown",e=>{if(!$("artDlg").open)return;if(e.key==="ArrowLeft")showArt(vi-1);if(e.key==="ArrowRight")showArt(vi+1)});
 
 /* Add flow: name suggestions, then pick the exact printing */
 let timer,seq=0,nextPage=null,results=[];
@@ -295,7 +341,7 @@ document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("di
 ["filter","colour","sort"].forEach(i=>$(i).oninput=render);
 $("source").value=S.source;$("source").onchange=()=>{S.source=$("source").value;changed()};
 $("refresh").onclick=()=>refresh(true);
-function tab(d){$("decks").hidden=!d;$("portfolio").hidden=d;$("tabD").setAttribute("aria-selected",d);$("tabP").setAttribute("aria-selected",!d)}
+function tab(d){$("viewer").hidden=!d;$("portfolio").hidden=d;$("tabD").setAttribute("aria-selected",d);$("tabP").setAttribute("aria-selected",!d)}
 $("tabP").onclick=()=>tab(false);$("tabD").onclick=()=>tab(true);
 
 function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
