@@ -47,8 +47,8 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:10p
 .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 .meta{color:var(--dim);font-size:13px}
 .price{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums;font-weight:700}
-#pop{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:50}
-#pop[hidden]{display:none}
+#pop{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:none;color:inherit;overflow:visible;pointer-events:none}
+#pop:popover-open{display:grid;place-items:center}
 #pop .badge{width:112px;height:112px;border-radius:50%;background:#1b1c2ce8;box-shadow:0 0 0 2px #7ee2a8,0 18px 60px #000a,0 0 60px #7ee2a855;display:grid;place-items:center;align-content:center;animation:popin .55s cubic-bezier(.2,1.4,.4,1) both,popout .3s ease 1.15s forwards}
 #pop svg{width:60px;height:60px}
 #pop path{fill:none;stroke:#7ee2a8;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:50;stroke-dashoffset:50;animation:tick .45s ease .3s forwards}
@@ -218,7 +218,7 @@ footer .row{margin-bottom:14px}
   <div class="zoomimg" id="zImg"></div>
   <div class="zoombtns"><button type="button" id="zPrev" aria-label="Previous card">&#8249;</button><button type="button" id="zFlip" hidden>Flip</button><button type="button" id="zNext" aria-label="Next card">&#8250;</button></div>
 </dialog>
-<div id="pop" hidden aria-hidden="true"></div>
+<div id="pop" popover="manual" aria-hidden="true"></div>
 <div id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -241,7 +241,7 @@ function persist(){try{localStorage.setItem(storeKey(),JSON.stringify(S))}catch(
 let popT;function pop(label){const el=$("pop");clearTimeout(popT);
   const cols=["#7ee2a8","#8b7bff","#ffd84d","#4db8ff","#ff7ab6"];
   el.innerHTML=`<div class="badge"><svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-17"/></svg><span class="lab">${esc(label||"Added")}</span></div>`+Array.from({length:12},(_,i)=>{const a=i/12*6.283,d=70+(i%3)*14;return`<i style="--c:${cols[i%5]};--x:${Math.round(Math.cos(a)*d)}px;--y:${Math.round(Math.sin(a)*d)}px"></i>`}).join("");
-  el.hidden=false;popT=setTimeout(()=>el.hidden=true,1500)}
+  try{el.hidePopover()}catch(e){}try{el.showPopover()}catch(e){el.style.display="grid"}popT=setTimeout(()=>{try{el.hidePopover()}catch(e){}el.style.display=""},1500)}
 let tt;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4000)}
 
 /* Scryfall asks for max 2 requests/s on search and collection, and a 30s pause after a 429 */
