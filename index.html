@@ -47,6 +47,18 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:10p
 .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 .meta{color:var(--dim);font-size:13px}
 .price{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums;font-weight:700}
+#pop{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:50}
+#pop[hidden]{display:none}
+#pop .badge{width:112px;height:112px;border-radius:50%;background:#1b1c2ce8;box-shadow:0 0 0 2px #7ee2a8,0 18px 60px #000a,0 0 60px #7ee2a855;display:grid;place-items:center;align-content:center;animation:popin .55s cubic-bezier(.2,1.4,.4,1) both,popout .3s ease 1.15s forwards}
+#pop svg{width:60px;height:60px}
+#pop path{fill:none;stroke:#7ee2a8;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:50;stroke-dashoffset:50;animation:tick .45s ease .3s forwards}
+#pop .lab{font-size:12px;font-weight:700;color:#d9f7e6;margin-top:-4px}
+#pop i{position:absolute;width:8px;height:8px;border-radius:50%;background:var(--c);opacity:0;animation:spark .8s ease-out .25s forwards}
+@keyframes popin{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes popout{to{transform:scale(.9);opacity:0}}
+@keyframes tick{to{stroke-dashoffset:0}}
+@keyframes spark{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--x),var(--y))}}
+@media(prefers-reduced-motion:reduce){#pop .badge,#pop path,#pop i{animation-duration:.01s;animation-delay:0s}#pop .badge{animation:none}#pop path{stroke-dashoffset:0}}
 .chip{background:#ffffff14;border-radius:5px;padding:0 6px;font-size:11px;color:var(--muted,#9aa)}
 .tag{background:var(--foil);color:#11121d;border-radius:5px;padding:0 6px;font-size:11px;font-weight:700}
 .empty{text-align:center;padding:50px 16px;border:1px dashed var(--line);border-radius:22px;color:var(--dim)}
@@ -206,6 +218,7 @@ footer .row{margin-bottom:14px}
   <div class="zoomimg" id="zImg"></div>
   <div class="zoombtns"><button type="button" id="zPrev" aria-label="Previous card">&#8249;</button><button type="button" id="zFlip" hidden>Flip</button><button type="button" id="zNext" aria-label="Next card">&#8250;</button></div>
 </dialog>
+<div id="pop" hidden aria-hidden="true"></div>
 <div id="toast" role="status" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
@@ -225,6 +238,10 @@ function read(k){try{return{...blank(),...JSON.parse(localStorage.getItem(k)||"{
 let user=null,S=read(KEY);
 const storeKey=()=>user?KEY+"."+user.id:KEY;
 function persist(){try{localStorage.setItem(storeKey(),JSON.stringify(S))}catch(e){toast("This browser blocked saving. Download a backup before closing.")}}
+let popT;function pop(label){const el=$("pop");clearTimeout(popT);
+  const cols=["#7ee2a8","#8b7bff","#ffd84d","#4db8ff","#ff7ab6"];
+  el.innerHTML=`<div class="badge"><svg viewBox="0 0 52 52"><path d="M14 27l8 8 16-17"/></svg><span class="lab">${esc(label||"Added")}</span></div>`+Array.from({length:12},(_,i)=>{const a=i/12*6.283,d=70+(i%3)*14;return`<i style="--c:${cols[i%5]};--x:${Math.round(Math.cos(a)*d)}px;--y:${Math.round(Math.sin(a)*d)}px"></i>`}).join("");
+  el.hidden=false;popT=setTimeout(()=>el.hidden=true,1500)}
 let tt;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,4000)}
 
 /* Scryfall asks for max 2 requests/s on search and collection, and a 30s pause after a 429 */
@@ -446,15 +463,15 @@ $("form").onsubmit=e=>{e.preventDefault();const ex=cur.id&&S.items.find(i=>i.id=
   const other=!it.wish&&own().find(i=>i!==it&&i.card.id===it.card.id&&i.finish===it.finish&&i.cond===it.cond);
   if(other){mergeInto(other,it);msg=`Already in your portfolio, now ×${other.qty}`}
   if(!S.updated)S.updated=Date.now();
-  $("editDlg").close();toast(msg);changed()};
+  $("editDlg").close();toast(msg);if(!ex)pop("Added");changed()};
 $("wishBtn").onclick=()=>{const tg=parseFloat($("target").value),dupe=wishes().find(i=>i.card.id===cur.card.id&&i.finish===$("finish").value);
   if(dupe){$("editDlg").close();mode="wish";$("mode").value=mode;toast("Already on your wishlist");render();return}
   const it={id:uid(),added:Date.now(),wish:true,card:cur.card,finish:$("finish").value,cond:$("cond").value,qty:1,tags:clean($("tags").value),target:tg>0?tg:null,base:{...cur.card.prices}};
-  S.items.push(it);queue(it.id,"put");if(!S.updated)S.updated=Date.now();$("editDlg").close();toast(`Added ${cur.card.name} to your wishlist`);changed()};
+  S.items.push(it);queue(it.id,"put");if(!S.updated)S.updated=Date.now();$("editDlg").close();toast(`Added ${cur.card.name} to your wishlist`);pop("Wishlist");changed()};
 $("moveBtn").onclick=()=>{const it=S.items.find(i=>i.id===cur.id);if(!it)return;delete it.wish;delete it.target;it.qty=Math.max(1,parseInt($("n").value)||1);it.added=Date.now();it.base={...it.card.prices};
   it.finish=$("finish").value;it.cond=$("cond").value;it.tags=clean($("tags").value);queue(it.id,"put");
   const other=own().find(i=>i!==it&&i.card.id===it.card.id&&i.finish===it.finish&&i.cond===it.cond);if(other)mergeInto(other,it);
-  $("editDlg").close();toast("Moved to your collection");changed()};
+  $("editDlg").close();toast("Moved to your collection");pop("Added");changed()};
 $("remove").onclick=()=>{if($("remove").textContent==="Remove"){$("remove").textContent="Confirm remove";return}
   S.items=S.items.filter(i=>i.id!==cur.id);queue(cur.id,"del");$("editDlg").close();toast("Removed");changed()};
 
