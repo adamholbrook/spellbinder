@@ -3,7 +3,7 @@ MTG card portfolio. Static site on GitHub Pages, accounts and sync on Supabase.
 
 ## 1. Supabase (accounts and database)
 1. Sign up at supabase.com and create a free project. Pick a London or other European region.
-2. SQL Editor > New query: paste all of `setup.sql` and Run.
+2. SQL Editor > New query: paste all of `setup.sql` and Run. Then do the same with `friends.sql`.
 3. Authentication settings for the Email provider: turn **Confirm email** off. The built-in mailer only delivers to your own team, so friends would never get the confirmation.
 4. Open the project's Connect dialog, copy the Project URL and the publishable key into `config.js`.
 
@@ -18,6 +18,9 @@ MTG card portfolio. Static site on GitHub Pages, accounts and sync on Supabase.
 Create your account, and your friends create theirs. Then consider turning off **Allow new users to sign up** so strangers can't.
 
 ## Good to know
-- Free Supabase projects pause after a week without activity. Restore it from the dashboard.
+- Free Supabase projects pause after a week without activity. The `Keep Supabase awake` GitHub Action pings it twice a week to prevent that (needs `friends.sql`, which adds the ping function). If it ever does pause, restore it from the dashboard.
 - There is no "forgot password" yet, and no automatic backups on the free plan. Use Download backup.
 - To check privacy: sign in as a second account and confirm it sees none of the first account's cards.
+
+## Friends
+Open **Friends** (top bar, when signed in). Each of you saves a name, then shares with the other by name. Sharing is read-only and one-way: they can see your cards and wishlist, never change them. **Compare** shows what's on each other's wishlist that the other owns, and what you each have that the other doesn't.

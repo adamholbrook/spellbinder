@@ -59,6 +59,12 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:10p
 @keyframes tick{to{stroke-dashoffset:0}}
 @keyframes spark{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--x),var(--y))}}
 @media(prefers-reduced-motion:reduce){#pop .badge,#pop path,#pop i{animation-duration:.01s;animation-delay:0s}#pop .badge{animation:none}#pop path{stroke-dashoffset:0}}
+.frow{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}.frow label{flex:1 1 220px;display:flex;flex-direction:column;gap:6px}
+#friendDlg h3,#cmpDlg h3{font-family:var(--disp);font-size:16px;margin:18px 0 8px}
+.flist{display:flex;flex-direction:column;gap:8px}.flist>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.flist .nm{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.vs>div{border:1px solid var(--line);border-radius:14px;padding:14px}.vs .big{font-family:var(--disp);font-size:26px;font-weight:700}
+.mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}.mini .card .art{border-radius:8px}.mini .nm{font-size:13px}
 .chip{background:#ffffff14;border-radius:5px;padding:0 6px;font-size:11px;color:var(--muted,#9aa)}
 .tag{background:var(--foil);color:#11121d;border-radius:5px;padding:0 6px;font-size:11px;font-weight:700}
 .empty{text-align:center;padding:50px 16px;border:1px dashed var(--line);border-radius:22px;color:var(--dim)}
@@ -139,6 +145,7 @@ footer .row{margin-bottom:14px}
 <div class="wrap">
 <header>
   <div class="logo">Spellbinder</div>
+  <button id="friendsBtn" hidden>Friends</button>
   <button id="accBtn" hidden>Sign in</button>
   <button class="primary" id="addBtn">Add card</button>
 </header>
@@ -206,6 +213,17 @@ footer .row{margin-bottom:14px}
     <div class="wide row"><button class="primary" id="save">Add to portfolio</button><button type="button" id="wishBtn">Add to wishlist</button><button type="button" id="moveBtn" hidden>Move to collection</button><button type="button" id="remove">Remove</button></div>
   </form></div>
 </dialog>
+<dialog id="friendDlg"><div class="dh"><h2>Friends</h2><button data-close>Close</button></div>
+  <p class="meta" id="fMsg"></p>
+  <div id="fBody" hidden>
+    <form class="frow" id="nameForm"><label>Your name, so friends can find you<input id="myName" maxlength="24" minlength="2" required autocomplete="nickname"></label><button>Save name</button></form>
+    <form class="frow" id="shareForm"><label>Share your collection with<input id="shareName" maxlength="24" required placeholder="Their Spellbinder name"></label><button class="primary">Share</button></form>
+    <p class="meta">They'll be able to see your cards and wishlist but can't change anything. To see theirs, they share with you too.</p>
+    <h3>Shared with you</h3><div class="flist" id="inList"></div>
+    <h3>You share with</h3><div class="flist" id="outList"></div>
+  </div>
+</dialog>
+<dialog id="cmpDlg"><div class="dh"><h2 id="cmpTitle">Compare</h2><button data-close>Close</button></div><div id="cmpBody"></div></dialog>
 <dialog id="authDlg"><div class="dh"><h2>Your account</h2><button data-close>Close</button></div>
   <form class="fields" id="authForm">
     <label>Email<input id="email" type="email" autocomplete="email" required></label>
@@ -366,7 +384,7 @@ function render(){
   const list=pool.filter(it=>(!$("tagSel").value||(it.tags||[]).includes($("tagSel").value))).filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
     .sort((a,b)=>sort==="name"?a.card.name.localeCompare(b.card.name):sort==="new"?b.added-a.added:(calc(b)[sort]??-1e12)-(calc(a)[sort]??-1e12));
   order=list.map(i=>i.id);lastList=list;renderInsights();renderBinder();
-  $("grid").innerHTML=list.map(it=>{const c=calc(it);return`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}${(it.tags||[]).map(x=>` <span class="chip">${esc(x)}</span>`).join("")}</div>${it.wish?wishLine(it,c):`<div class="price"><span>${gbp(c.value)}</span>${c.gain!=null?`<span class="${c.gain>0?"up":c.gain<0?"down":""}">${signed(c.gain)}</span>`:""}</div>`}</button>`}).join("");
+  $("grid").innerHTML=list.map(it=>{const c=calc(it);return`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}${(it.tags||[]).map(x=>` <span class="chip">${esc(x)}</span>`).join("")}</div>${it.wish?wishLine(it,c):`<div class="price"><span>${gbp(c.value)}</span>${c.gain!=null&&Math.abs(c.gain)>=.005?`<span class="${c.gain>0?"up":"down"}" title="Change since you added it">${c.gain>0?"▲":"▼"} ${signed(c.gain)}</span>`:""}</div>`}</button>`}).join("");
   const e=$("empty");e.hidden=!!list.length;
   e.innerHTML=pool.length?"No cards match those filters.":mode==="wish"?"<h2>Your wishlist is empty</h2><p>Search for a card, then choose Add to wishlist and set a target price.</p>":`<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
 }
@@ -567,6 +585,63 @@ let syncing=Promise.resolve(),syncState="";
 function status(m){syncState=m;$("syncMsg").textContent=m}
 const ok=r=>{if(r.error)throw r.error;return r.data};
 async function all(table,cols,id,order){const out=[];for(let i=0;;i+=1000){const d=ok(await db.from(table).select(cols).eq("user_id",id).order(order).range(i,i+999));out.push(...d);if(d.length<1000)return out}}
+/* Friends: read-only sharing and comparing collections */
+const fname=t=>t.toLowerCase().split(" // ")[0].trim();
+let FR={me:"",in:[],out:[],names:{}};
+function fmsg(m){$("fMsg").textContent=m}
+async function loadFriends(){const me=user.id;
+  const sh=ok(await db.from("shares").select("owner,viewer"));
+  const ids=[...new Set([me,...sh.flatMap(x=>[x.owner,x.viewer])])];
+  const pr=ok(await db.from("profiles").select("user_id,name").in("user_id",ids));
+  FR.names=Object.fromEntries(pr.map(p=>[p.user_id,p.name]));FR.me=FR.names[me]||"";
+  FR.in=sh.filter(x=>x.viewer===me).map(x=>x.owner);FR.out=sh.filter(x=>x.owner===me).map(x=>x.viewer)}
+const nameOf=id=>FR.names[id]||"A friend with no name yet";
+function drawFriends(){$("myName").value=FR.me;
+  $("inList").innerHTML=FR.in.length?FR.in.map(id=>`<div><span class="nm">${esc(nameOf(id))}</span><span class="row"><button class="primary" data-cmp="${esc(id)}">Compare</button><button data-drop="${esc(id)}">Remove</button></span></div>`).join(""):`<p class="meta">No one yet. Ask a friend to share with "${esc(FR.me||"your name")}".</p>`;
+  $("outList").innerHTML=FR.out.length?FR.out.map(id=>`<div><span class="nm">${esc(nameOf(id))}</span><button data-stop="${esc(id)}">Stop sharing</button></div>`).join(""):`<p class="meta">You aren't sharing with anyone.</p>`}
+async function openFriends(){if(!db||!user)return;$("fBody").hidden=true;fmsg("Loading…");$("friendDlg").showModal();
+  try{await loadFriends();drawFriends();$("fBody").hidden=false;fmsg(FR.me?"":"Start by saving a name so your friend can find you.")}
+  catch(e){fmsg(/profiles|shares|schema cache|42P01|PGRST20/.test(e.message+e.code)?"Friends isn't set up yet. Run friends.sql in the Supabase SQL Editor (see the README), then try again.":e.message||"Couldn't load friends.")}}
+$("friendsBtn").onclick=openFriends;
+$("nameForm").onsubmit=async e=>{e.preventDefault();const n=$("myName").value.trim();
+  if(!/^[A-Za-z0-9 _.'-]{2,24}$/.test(n))return fmsg("Use 2 to 24 letters, numbers, spaces, or . _ ' -");
+  try{ok(await db.from("profiles").upsert({user_id:user.id,name:n}));FR.me=n;FR.names[user.id]=n;fmsg("Name saved.")}
+  catch(x){fmsg(x.code==="23505"?"Someone already has that name. Try another.":x.message||"Couldn't save your name.")}};
+$("shareForm").onsubmit=async e=>{e.preventDefault();const n=$("shareName").value.trim();
+  try{const hit=ok(await db.from("profiles").select("user_id,name").ilike("name",n.replace(/[\\%_]/g,"\\$&")).limit(1))[0];
+    if(!hit)return fmsg(`No one is called "${n}". Check they've saved a name in Friends.`);
+    if(hit.user_id===user.id)return fmsg("That's you.");
+    if(FR.out.includes(hit.user_id))return fmsg(`You already share with ${hit.name}.`);
+    ok(await db.from("shares").insert({owner:user.id,viewer:hit.user_id}));FR.names[hit.user_id]=hit.name;FR.out.push(hit.user_id);$("shareName").value="";drawFriends();fmsg(`${hit.name} can now see your collection.`)}
+  catch(x){fmsg(x.message||"Couldn't share.")}};
+$("friendDlg").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  try{if(d.stop){ok(await db.from("shares").delete().eq("owner",user.id).eq("viewer",d.stop));FR.out=FR.out.filter(x=>x!==d.stop);drawFriends();fmsg("Stopped sharing.")}
+    if(d.drop){ok(await db.from("shares").delete().eq("owner",d.drop).eq("viewer",user.id));FR.in=FR.in.filter(x=>x!==d.drop);drawFriends();fmsg("Removed. They can share again later.")}
+    if(d.cmp)compare(d.cmp)}catch(x){fmsg(x.message||"Something went wrong.")}};
+/* friend data is someone else's JSON: keep only the shape we use */
+function cleanItem(it){const c=it&&it.card;if(!c||typeof c.name!=="string")return null;
+  return{id:String(it.id||""),wish:!!it.wish,target:+it.target||0,finish:typeof it.finish==="string"?it.finish:"nonfoil",cond:COND[it.cond]!=null?it.cond:"Near Mint",qty:Math.max(1,Math.min(9999,parseInt(it.qty)||1)),base:it.base&&typeof it.base==="object"?it.base:{},
+    card:{id:String(c.id||""),name:c.name,set:String(c.set||""),code:String(c.code||""),num:String(c.num||""),colors:Array.isArray(c.colors)?c.colors:[],img:safeImg(c.img)?c.img:"",finishes:Array.isArray(c.finishes)?c.finishes:["nonfoil"],prices:c.prices&&typeof c.prices==="object"?c.prices:{}}}}
+const tile=(it,extra)=>{const c=calc(it);return`<div class="card"><div class="art">${it.card.img?`<img src="${esc(it.card.img)}" alt="${esc(it.card.name)}" loading="lazy">`:`<div style="padding:10px">${esc(it.card.name)}</div>`}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())}${it.finish!=="nonfoil"?" · "+esc(it.finish):""}</div><div class="meta">${extra||gbp(c.value)}</div></div>`};
+function byName(list){const m=new Map();for(const it of list){const k=fname(it.card.name),c=calc(it).value||0;const cur=m.get(k);if(!cur||c>(calc(cur).value||0))m.set(k,it)}return m}
+async function compare(fid){const who=nameOf(fid);$("cmpTitle").textContent=`You and ${who}`;$("cmpBody").innerHTML=`<p class="meta">Loading ${esc(who)}'s collection…</p>`;$("cmpDlg").showModal();
+  try{const theirs=(await all("cards","id,data",fid,"id")).map(r=>cleanItem(r.data)).filter(Boolean);
+    const tOwn=theirs.filter(i=>!i.wish),tWish=theirs.filter(i=>i.wish),mOwn=own(),mWish=wishes();
+    const sum=l=>l.reduce((a,i)=>a+(calc(i).value||0),0),cnt=l=>l.reduce((a,i)=>a+i.qty,0);
+    const T=byName(tOwn),M=byName(mOwn),val=i=>calc(i).value||0,sort=l=>l.sort((a,b)=>val(b)-val(a));
+    const theyWant=tWish.map(w=>({w,it:M.get(fname(w.card.name))})).filter(x=>x.it).sort((a,b)=>val(b.it)-val(a.it));
+    const youWant=mWish.map(w=>({w,it:T.get(fname(w.card.name))})).filter(x=>x.it).sort((a,b)=>val(b.it)-val(a.it));
+    const onlyThem=sort([...T].filter(([k])=>!M.has(k)).map(([,i])=>i)),both=sort([...M].filter(([k])=>T.has(k)).map(([,i])=>i)),onlyMe=sort([...M].filter(([k])=>!T.has(k)).map(([,i])=>i));
+    const sec=(title,items,make,empty)=>`<h3>${title}${items.length?` <span class="meta">(${items.length})</span>`:""}</h3>`+(items.length?`<div class="mini">${items.slice(0,24).map(make).join("")}</div>${items.length>24?`<p class="meta">Showing the 24 most valuable.</p>`:""}`:`<p class="meta">${empty}</p>`);
+    const tgt=w=>w.target>0?` · their target ${gbp(w.target)}`:"";
+    $("cmpBody").innerHTML=`<div class="vs"><div><div class="meta">You</div><div class="big">${gbp(sum(mOwn))}</div><div class="meta">${cnt(mOwn)} cards · ${M.size} different</div></div><div><div class="meta">${esc(who)}</div><div class="big">${gbp(sum(tOwn))}</div><div class="meta">${cnt(tOwn)} cards · ${T.size} different</div></div></div>
+      <p class="meta">Cards are matched by name, so different printings count as the same card. ${esc(who)}'s prices are from the last time they opened Spellbinder.</p>`+
+      sec(`On ${esc(who)}'s wishlist, and you have it`,theyWant,x=>tile(x.it,gbp(val(x.it))+tgt(x.w)),"Nothing on their wishlist that you own.")+
+      sec(`On your wishlist, and ${esc(who)} has it`,youWant,x=>tile(x.it),"None of your wishlist cards are in their collection.")+
+      sec(`${esc(who)} has, you don't`,onlyThem,i=>tile(i),"Nothing you're missing.")+
+      sec("You both have",both,i=>tile(i),"No cards in common yet.")+
+      sec(`You have, ${esc(who)} doesn't`,onlyMe,i=>tile(i),"They have everything you have.");
+  }catch(x){$("cmpBody").innerHTML=`<p class="meta">${esc(x.message||"Couldn't load their collection.")}</p>`}}
 /* Send queued changes, then take the account's copy as the truth */
 function sync(){if(!db||!user)return syncing;
   return syncing=syncing.then(async()=>{if(!user)return;const id=user.id,mine=S;status("Syncing…");
@@ -593,7 +668,7 @@ function sync(){if(!db||!user)return syncing;
   })}
 const guestCards=()=>read(KEY).items.filter(i=>!i.example);
 function account(){
-  $("accBtn").textContent=user?"Account":"Sign in";$("authForm").hidden=!!user;$("signedIn").hidden=!user;
+  $("accBtn").textContent=user?"Account":"Sign in";$("friendsBtn").hidden=!user||!db;$("authForm").hidden=!!user;$("signedIn").hidden=!user;
   $("who").textContent=user?"Signed in as "+user.email:"";$("syncMsg").textContent=syncState;
   $("where").textContent=user?"Your collection is saved to your account.":"Your collection is saved in this browser only, so download a backup now and then.";
   const n=user?guestCards().length:0;$("banner").hidden=!n;$("bannerText").textContent=`${n} card ${n===1?"entry is":"entries are"} saved in this browser but not in your account.`}
@@ -602,7 +677,7 @@ async function freshen(){await loadFx();await sync();
   render();
   if(S.items.length&&Date.now()-S.updated>864e5)await refresh(false);else if(S.items.length){snapshot();persist();render()}}
 function switchUser(u){if((u?.id||null)===(user?.id||null))return;
-  document.querySelectorAll("#editDlg[open]").forEach(d=>d.close());
+  document.querySelectorAll("#editDlg[open],#friendDlg[open],#cmpDlg[open]").forEach(d=>d.close());FR={me:"",in:[],out:[],names:{}};
   const fx=S.fx;user=u;S=read(storeKey());S.fx=S.fx||fx;syncState="";$("source").value=S.source;account();render();freshen()}
 $("accBtn").hidden=!db;$("accBtn").onclick=()=>{account();$("authDlg").showModal()};
 async function auth(create){if(!$("authForm").reportValidity())return;
