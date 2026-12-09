@@ -186,6 +186,7 @@ footer .row{margin-bottom:14px}
 
 <dialog id="addDlg"><div class="dh"><h2>Add a card</h2><button data-close>Close</button></div>
   <input id="q" type="search" placeholder="Start typing a card name, e.g. Serra Angel" aria-label="Card name" autocomplete="off">
+  <button type="button" id="backSugg" hidden style="margin-top:12px">&#8249; Back to name results</button>
   <div class="sugg" id="sugg"></div><div class="meta" id="status"></div><div class="prints" id="prints"></div>
   <button id="more" hidden style="margin-top:14px">Show older printings</button>
 </dialog>
@@ -372,7 +373,7 @@ function render(){
 
 /* Add flow: name suggestions, then pick the exact printing */
 let timer,seq=0,nextPage=null,results=[];
-$("q").oninput=()=>{clearTimeout(timer);const q=$("q").value.trim(),my=++seq;
+$("q").oninput=()=>{$("backSugg").hidden=true;$("prints").innerHTML="";results=[];clearTimeout(timer);const q=$("q").value.trim(),my=++seq;
   $("prints").innerHTML="";$("more").hidden=true;results=[];
   if(q.length<2){$("sugg").innerHTML="";$("status").textContent="";return}
   $("status").textContent="Searching…";
@@ -385,7 +386,9 @@ async function loadPrints(path){const my=++seq;$("status").textContent="Loading 
     $("prints").innerHTML=results.map((c,i)=>{const u=unit(c,c.finishes[0]);return`<button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released||"").slice(0,4))}</div><div class="price">${gbp(u?.v)}</div></button>`}).join("");
     $("status").textContent=results.length?"Choose your printing.":"No paper printings found.";$("more").hidden=!nextPage;
   }catch(e){$("status").textContent=e.message||"Couldn't reach Scryfall."}}
-$("sugg").onclick=e=>{const n=e.target.dataset.name;if(!n)return;results=[];$("sugg").innerHTML="";
+let lastSugg="";
+$("backSugg").onclick=()=>{seq++;results=[];nextPage=null;$("prints").innerHTML="";$("more").hidden=true;$("sugg").innerHTML=lastSugg;$("backSugg").hidden=true;$("status").textContent="Pick a name to see its printings.";$("sugg").querySelector("button")?.focus()};
+$("sugg").onclick=e=>{const n=e.target.dataset.name;if(!n)return;lastSugg=$("sugg").innerHTML;$("backSugg").hidden=false;results=[];$("sugg").innerHTML="";
   loadPrints("/cards/search?unique=prints&order=released&include_extras=true&q="+encodeURIComponent(`!"${n}" game:paper`))};
 $("more").onclick=()=>loadPrints(nextPage);
 $("prints").onclick=e=>{const b=e.target.closest("[data-i]");if(b)openEdit({card:results[b.dataset.i]})};
