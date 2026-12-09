@@ -122,7 +122,7 @@ footer .row{margin-bottom:14px}
 .cap{font-size:12px;margin-top:6px}
 .chartmsg{padding:30px 0;text-align:center}
 /* breakdown and movers */
-.sets{margin-top:18px}.sets #setQ{margin:4px 0 12px}
+.sets{margin-top:4px}.setbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}.setbar .sym img{width:22px;height:22px;filter:invert(1);display:block}.sets #setQ{margin:4px 0 12px}
 .setlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px 22px}
 .srow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:none;border:0;border-radius:12px;padding:8px;text-align:left;color:inherit;font:inherit;width:100%}
 .srow:hover{background:var(--raised)}
@@ -181,12 +181,6 @@ footer .row{margin-bottom:14px}
     </div>
     <div class="chart" id="chart"></div>
   </section>
-  <section class="panel2 sets" id="setsSec" hidden>
-    <div class="ihead"><h3>Set completion</h3><div class="seg" id="setSeg"><button type="button" data-s="mine">Your sets</button><button type="button" data-s="all">All sets</button></div></div>
-    <input id="setQ" type="search" placeholder="Find a set" aria-label="Find a set" hidden>
-    <div class="setlist" id="setList"></div>
-    <button type="button" id="setMore" hidden>Show more</button>
-  </section>
   <section class="insights" id="insights" hidden>
     <div class="panel2"><div class="ihead"><h3>Where the value is</h3><div class="seg" id="brkSeg"><button type="button" data-b="colour">Colour</button><button type="button" data-b="set">Set</button></div></div><div class="ringwrap" id="ring"></div></div>
     <div class="panel2"><div class="ihead"><h3>Biggest movers</h3></div><div id="movList"></div></div>
@@ -198,9 +192,16 @@ footer .row{margin-bottom:14px}
     <select id="colour" aria-label="Colour"><option value="">All colours</option><option value="W">White</option><option value="U">Blue</option><option value="B">Black</option><option value="R">Red</option><option value="G">Green</option><option value="M">Multicolour</option><option value="C">Colourless</option></select>
     <select id="sort" aria-label="Sort"><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="name">Name</option><option value="new">Recently added</option></select>
     <select id="source" aria-label="Price source"><option value="eur">Cardmarket prices</option><option value="usd">TCGplayer prices</option></select>
-    <select id="view" aria-label="View"><option value="grid">Grid view</option><option value="binder">Binder view</option></select>
+    <select id="view" aria-label="View"><option value="grid">Grid view</option><option value="binder">Binder view</option><option value="sets">Set view</option></select>
     <button id="refresh">Refresh prices</button>
   </div>
+  <section class="panel2 sets" id="setsSec" hidden>
+    <div class="ihead"><h3>Sets</h3><div class="seg" id="setSeg"><button type="button" data-s="mine">Your sets</button><button type="button" data-s="all">All sets</button></div></div>
+    <input id="setQ" type="search" placeholder="Find a set" aria-label="Find a set" hidden>
+    <div class="setlist" id="setList"></div>
+    <button type="button" id="setMore" hidden>Show more</button>
+  </section>
+  <div class="setbar" id="setBar" hidden><button type="button" id="setBack">&#8249; All sets</button><span class="sym" id="setSym"></span><strong id="setName"></strong><span class="meta" id="setPct"></span></div>
   <div class="grid" id="grid"></div>
   <div id="binder" hidden><div class="spread" id="spread"></div><div class="bnav"><button type="button" id="bPrev">&#8249; Previous</button><span id="bPage"></span><button type="button" id="bNext">Next &#8250;</button></div></div>
   <div class="empty" id="empty"></div>
@@ -337,13 +338,13 @@ function ensureBase(){let n=0;for(const it of S.items)if(!it.base){it.base={...i
 
 /* Set completion: Scryfall's set list, cached for a week */
 const SETS_KEY="spellbinder.sets",MAIN_SETS=new Set(["core","expansion","masters","draft_innovation","commander","funny"]);
-let SETS=null,setsLoading=null,setMode=lsGet("spellbinder.setMode")||"mine",setShow=8;
+let setFilter="",SETS=null,setsLoading=null,setMode=lsGet("spellbinder.setMode")||"mine",setShow=24;
 function loadSets(){if(SETS||setsLoading)return setsLoading;
   try{const c=JSON.parse(localStorage.getItem(SETS_KEY)||"null");if(c&&Date.now()-c.at<7*864e5&&Array.isArray(c.sets)){SETS=c.sets;return Promise.resolve()}}catch(e){}
   return setsLoading=api("/sets").then(j=>{SETS=j.data.filter(x=>!x.digital).map(x=>({code:x.code,name:x.name,icon:x.icon_svg_uri,size:x.printed_size||x.card_count,type:x.set_type,rel:x.released_at||""}));
-    try{localStorage.setItem(SETS_KEY,JSON.stringify({at:Date.now(),sets:SETS}))}catch(e){}renderSets()}).catch(()=>{}).finally(()=>setsLoading=null)}
+    try{localStorage.setItem(SETS_KEY,JSON.stringify({at:Date.now(),sets:SETS}))}catch(e){}renderSets();drawSetBar()}).catch(()=>{}).finally(()=>setsLoading=null)}
 const safeIcon=u=>typeof u==="string"&&/^https:\/\/svgs\.scryfall\.io\/sets\/[a-z0-9_-]+\.svg(\?\d+)?$/i.test(u);
-function renderSets(){const sec=$("setsSec"),items=own();sec.hidden=mode==="wish"||!items.length;if(sec.hidden)return;
+function renderSets(){const sec=$("setsSec"),items=own();sec.hidden=view!=="sets"||mode==="wish";if(sec.hidden)return;
   if(!SETS){loadSets();$("setList").innerHTML='<p class="meta">Loading sets…</p>';$("setMore").hidden=true;return}
   const have=new Map();for(const it of items){const k=it.card.code;if(!have.has(k))have.set(k,new Set());have.get(k).add(it.card.num)}
   const byCode=new Map(SETS.map(x=>[x.code,x]));
@@ -352,15 +353,21 @@ function renderSets(){const sec=$("setsSec"),items=own();sec.hidden=mode==="wish
     const pct=x.size?Math.min(100,got/x.size*100):0;return{x,got,pct}};
   document.querySelectorAll("#setSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===setMode));
   $("setQ").hidden=setMode!=="all";const q=$("setQ").value.trim().toLowerCase();
-  let rows=setMode==="mine"?[...have.keys()].map(k=>byCode.get(k)).filter(Boolean).map(row).sort((a,b)=>b.pct-a.pct||b.got-a.got)
-    :SETS.filter(x=>MAIN_SETS.has(x.type)&&x.size>=20&&(!q||x.name.toLowerCase().includes(q)||x.code===q)).map(row).sort((a,b)=>b.pct-a.pct||b.x.rel.localeCompare(a.x.rel));
+  let rows=setMode==="mine"?[...have.keys()].map(k=>byCode.get(k)).filter(Boolean).map(row).sort((a,b)=>b.x.rel.localeCompare(a.x.rel))
+    :SETS.filter(x=>MAIN_SETS.has(x.type)&&x.size>=20&&(!q||x.name.toLowerCase().includes(q)||x.code===q)).map(row).sort((a,b)=>b.x.rel.localeCompare(a.x.rel));
   const shown=rows.slice(0,setShow);
-  $("setList").innerHTML=shown.length?shown.map(({x,got,pct})=>`<button type="button" class="srow${pct>=100?" done":got?"":" none"}" data-set="${esc(x.name)}" title="Show your ${esc(x.name)} cards"><span class="sym">${safeIcon(x.icon)?`<img src="${esc(x.icon)}" alt="" loading="lazy">`:""}</span><span class="sn">${esc(x.name)}</span><span class="pc">${pct>0&&pct<1?"<1":Math.floor(pct)}%</span><span class="bar"><span class="track"><span class="fill" style="width:${pct.toFixed(1)}%"></span></span><span class="ct">${got} / ${x.size}</span></span></button>`).join(""):`<p class="meta">${q?"No sets match that.":"No sets yet."}</p>`;
+  $("setList").innerHTML=shown.length?shown.map(({x,got,pct})=>`<button type="button" class="srow${pct>=100?" done":got?"":" none"}" data-code="${esc(x.code)}" title="Show your ${esc(x.name)} cards"><span class="sym">${safeIcon(x.icon)?`<img src="${esc(x.icon)}" alt="" loading="lazy">`:""}</span><span class="sn">${esc(x.name)}</span><span class="pc">${pct>0&&pct<1?"<1":Math.floor(pct)}%</span><span class="bar"><span class="track"><span class="fill" style="width:${pct.toFixed(1)}%"></span></span><span class="ct">${got} / ${x.size}</span></span></button>`).join(""):`<p class="meta">${q?"No sets match that.":"No sets yet. Add some cards first."}</p>`;
   $("setMore").hidden=rows.length<=setShow;$("setMore").textContent=`Show more (${rows.length-setShow} more)`}
-$("setSeg").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;setMode=b.dataset.s;lsSet("spellbinder.setMode",setMode);setShow=8;renderSets()};
-$("setQ").oninput=()=>{setShow=8;renderSets()};
-$("setMore").onclick=()=>{setShow+=setMode==="all"?24:16;renderSets()};
-$("setList").onclick=e=>{const b=e.target.closest("[data-set]");if(!b||b.classList.contains("none"))return;$("filter").value=b.dataset.set;render();$("filter").scrollIntoView({behavior:"smooth",block:"start"})};
+$("setSeg").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;setMode=b.dataset.s;lsSet("spellbinder.setMode",setMode);setShow=24;renderSets()};
+$("setQ").oninput=()=>{setShow=24;renderSets()};
+$("setMore").onclick=()=>{setShow+=48;renderSets()};
+$("setList").onclick=e=>{const b=e.target.closest("[data-code]");if(!b||b.classList.contains("none"))return;setFilter=b.dataset.code;view="grid";$("view").value=view;bIdx=0;render();$("setBar").scrollIntoView({behavior:"smooth",block:"nearest"})};
+$("setBack").onclick=()=>{setFilter="";view="sets";$("view").value=view;lsSet("spellbinder.view",view);render()};
+function drawSetBar(){const bar=$("setBar");bar.hidden=!setFilter||view==="sets"||mode==="wish";if(bar.hidden)return;
+  const x=SETS&&SETS.find(z=>z.code===setFilter),nums=new Set(own().filter(i=>i.card.code===setFilter).map(i=>i.card.num));
+  $("setName").textContent=x?x.name:setFilter.toUpperCase();$("setSym").innerHTML=x&&safeIcon(x.icon)?`<img src="${esc(x.icon)}" alt="">`:"";
+  const got=x?[...nums].filter(n=>{const v=parseInt(n);return String(v)===n&&v>=1&&v<=x.size}).length||Math.min(nums.size,x.size):nums.size;
+  $("setPct").textContent=x?`${got} / ${x.size} · ${Math.floor(Math.min(100,got/x.size*100))}% complete`:""}
 function renderInsights(){
   const sec=$("insights"),rows=own().map(it=>({it,c:calc(it)})).filter(x=>x.c.value>0);
   sec.hidden=!rows.length||mode==="wish";if(sec.hidden)return;
@@ -382,7 +389,7 @@ function renderInsights(){
   $("movList").innerHTML=mv.length?(ups.length?'<div class="mvh">Up</div>'+ups.map(row).join(""):"")+(downs.length?'<div class="mvh">Down</div>'+downs.map(row).join(""):""):'<div class="meta">No price movement yet. Press Refresh prices on another day and your biggest risers and fallers show up here.</div>';
 }
 function renderBinder(){
-  const on=view==="binder"&&mode==="own",wrap=$("binder");$("grid").hidden=on;wrap.hidden=!on||!lastList.length;if(!on||!lastList.length)return;
+  const on=view==="binder"&&mode==="own",wrap=$("binder");$("grid").hidden=on||(view==="sets"&&mode==="own");wrap.hidden=!on||!lastList.length;if(!on||!lastList.length)return;
   const size=matchMedia("(min-width:900px)").matches?2:1,per=9*size,count=Math.max(1,Math.ceil(lastList.length/per));
   bIdx=Math.min(Math.max(bIdx,0),count-1);
   const pages=[];for(let p=0;p<size;p++){const start=bIdx*per+p*9,slots=[];
@@ -431,11 +438,11 @@ function render(){
   const f=$("filter").value.toLowerCase(),col=$("colour").value,sort=$("sort").value;
   const pool=mode==="wish"?wishes():own(),tg=$("tagSel").value,tags=[...new Set(pool.flatMap(i=>i.tags||[]))].sort();
   $("tagSel").innerHTML='<option value="">All tags</option>'+tags.map(x=>`<option>${esc(x)}</option>`).join("");$("tagSel").value=tags.includes(tg)?tg:"";$("tagSel").hidden=!tags.length;
-  const list=pool.filter(it=>(!$("tagSel").value||(it.tags||[]).includes($("tagSel").value))).filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
+  const list=pool.filter(it=>!setFilter||it.card.code===setFilter).filter(it=>(!$("tagSel").value||(it.tags||[]).includes($("tagSel").value))).filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
     .sort((a,b)=>sort==="name"?a.card.name.localeCompare(b.card.name):sort==="new"?b.added-a.added:(calc(b)[sort]??-1e12)-(calc(a)[sort]??-1e12));
-  order=list.map(i=>i.id);lastList=list;renderInsights();renderSets();renderBinder();
+  order=list.map(i=>i.id);lastList=list;renderInsights();renderSets();drawSetBar();renderBinder();
   $("grid").innerHTML=list.map(it=>{const c=calc(it);return`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}${(it.tags||[]).map(x=>` <span class="chip">${esc(x)}</span>`).join("")}</div>${it.wish?wishLine(it,c):`<div class="price"><span>${gbp(c.value)}</span>${c.gain!=null&&Math.abs(c.gain)>=.005?`<span class="${c.gain>0?"up":"down"}" title="Change since you added it">${c.gain>0?"▲":"▼"} ${signed(c.gain)}</span>`:""}</div>`}</button>`}).join("");
-  const e=$("empty");e.hidden=!!list.length;
+  const e=$("empty");e.hidden=!!list.length||(view==="sets"&&mode==="own"&&own().length>0);
   e.innerHTML=pool.length?"No cards match those filters.":mode==="wish"?"<h2>Your wishlist is empty</h2><p>Search for a card, then choose Add to wishlist and set a target price.</p>":`<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
 }
 
@@ -755,7 +762,7 @@ $("chart").onclick=e=>{const b=e.target.closest("[data-r]");if(b){range=b.datase
 $("brkSeg").onclick=e=>{const b=e.target.closest("[data-b]");if(b){brk=b.dataset.b;lsSet("spellbinder.brk",brk);renderInsights()}};
 $("movList").onclick=e=>{const b=e.target.closest("[data-id]");const it=b&&S.items.find(i=>i.id===b.dataset.id);if(it)openEdit(it)};
 $("mode").onchange=()=>{mode=$("mode").value;$("tagSel").value="";bIdx=0;render()};
-$("view").value=view;$("view").onchange=()=>{view=$("view").value;lsSet("spellbinder.view",view);bIdx=0;render()};
+$("view").value=view;$("view").onchange=()=>{view=$("view").value;if(view==="sets")setFilter="";lsSet("spellbinder.view",view);bIdx=0;render()};
 $("spread").onclick=e=>{const b=e.target.closest("[data-id]");const it=b&&S.items.find(i=>i.id===b.dataset.id);if(it)openEdit(it)};
 $("bPrev").onclick=()=>{bAnim=true;bIdx--;renderBinder()};$("bNext").onclick=()=>{bAnim=true;bIdx++;renderBinder()};
 matchMedia("(min-width:900px)").addEventListener("change",()=>renderBinder());
