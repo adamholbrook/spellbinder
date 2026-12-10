@@ -27,3 +27,6 @@ Open **Friends** (top bar, when signed in). Each of you saves a name, then share
 
 ## Play
 **Play** (top bar) has a life counter for 2–4 players and a game log with your record, head-to-head and deck win rates. Signed in, games sync to your account (needs `games.sql`), and games a friend logs with you in them show up in your log too.
+
+## Decks
+**Decks** (top bar) builds a casual deck from your own collection only: pick colours and an optional theme (angels, flying, elves…). It shows the mana curve, makeup and tips, lets you tweak it, and suggests popular cheap cards you don't own yet ("Cards worth getting") with one tap to wishlist. Saved decks live in the same `games` table as the game log, and their names appear in the game log's deck box.
