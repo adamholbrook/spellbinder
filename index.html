@@ -64,6 +64,8 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:10p
 #friendDlg h3,#cmpDlg h3{font-family:var(--disp);font-size:16px;margin:18px 0 8px}
 .flist{display:flex;flex-direction:column;gap:8px}.flist>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 .flist .nm{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.cmptabs{flex-wrap:wrap;margin:4px 0 18px;border-radius:14px;align-self:auto;width:fit-content;max-width:100%}.cmpbar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 4px}.cmpbar input{flex:1 1 200px}.cmpbar select{width:auto;flex:0 1 auto}
+.mini button.card{background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;cursor:zoom-in}.more{margin-top:12px}
 .vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.vs>div{border:1px solid var(--line);border-radius:14px;padding:14px}.vs .big{font-family:var(--disp);font-size:26px;font-weight:700}
 .mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}.mini .card .art{border-radius:8px}.mini .nm{font-size:13px}
 .chip{background:#ffffff14;border-radius:5px;padding:0 6px;font-size:11px;color:var(--muted,#9aa)}
@@ -477,7 +479,7 @@ function attachTilt(el){if(el._tilt)return;el._tilt=true;el.classList.add("tilt"
     el.style.setProperty("--px",px);el.style.setProperty("--py",py);el.classList.add("tilting");
     if(!matchMedia("(prefers-reduced-motion: reduce)").matches)el.style.transform=`perspective(900px) rotateX(${((.5-py)*12).toFixed(2)}deg) rotateY(${((px-.5)*12).toFixed(2)}deg)`});
   el.addEventListener("pointerleave",()=>{el.classList.remove("tilting");el.style.transform=""})}
-function addFx(el){for(const c of["glare","rainbow"]){const sp=document.createElement("span");sp.className="fx "+c;el.append(sp)}el.classList.toggle("isfoil",$("finish").value!=="nonfoil")}
+function addFx(el,f=$("finish").value){for(const c of["glare","rainbow"]){const sp=document.createElement("span");sp.className="fx "+c;el.append(sp)}el.classList.toggle("isfoil",f!=="nonfoil")}
 function drawEditArt(){const c=cur.card,src=eBack?c.back:c.img,box=$("eArt");box.textContent="";
   $("eFlip").hidden=!safeImg(c.back);
   const can=safeImg(src);box.classList.toggle("zoomable",can);
@@ -497,21 +499,24 @@ $("eOpen").onclick=async()=>{const btn=$("eOpen"),url=btn.dataset.url;if(!safeIm
   catch(e){window.open(url,"_blank","noopener");msg="Opened in a new tab: save it from there"}
   btn.textContent=msg;setTimeout(()=>{btn.textContent="Download image"},2500)};
 /* Click the card to see it as large as the screen allows */
-function drawZoom(){const c=cur.card,src=eBack?c.back:c.img,box=$("zImg");box.textContent="";
-  $("zTitle").textContent=c.name;$("zFlip").hidden=!safeImg(c.back);$("zPrev").hidden=$("zNext").hidden=!cur.id||order.length<2;
-  if(!safeImg(src))return;const img=new Image();img.alt=c.name;img.src=hiRes(src);img.onerror=()=>{img.onerror=null;img.src=src};const wrap=document.createElement("div");wrap.className="zwrap";wrap.append(img);box.append(wrap);attachTilt(wrap);addFx(wrap);fitZoom()}
+let zf=null,zi=0;
+function drawZoom(){const it=zf?zf[zi]:cur,c=it.card,src=eBack?c.back:c.img,box=$("zImg");box.textContent="";
+  $("zTitle").textContent=zf?`${c.name} · ${CMP?CMP.who:""}`:c.name;$("zFlip").hidden=!safeImg(c.back);$("zPrev").hidden=$("zNext").hidden=zf?zf.length<2:!cur.id||order.length<2;
+  if(!safeImg(src))return;const img=new Image();img.alt=c.name;img.src=hiRes(src);img.onerror=()=>{img.onerror=null;img.src=src};const wrap=document.createElement("div");wrap.className="zwrap";wrap.append(img);box.append(wrap);attachTilt(wrap);addFx(wrap,zf?it.finish:undefined);fitZoom()}
 /* the glare layer must match the picture, so size the wrapper to the card's own proportions */
 function fitZoom(){const w=$("zImg").firstElementChild;if(!w)return;const r=$("zImg").getBoundingClientRect();if(r.height<10)return;
   const k=745/1040;let h=r.height,ww=h*k;if(ww>r.width){ww=r.width;h=ww/k}w.style.width=ww+"px";w.style.height=h+"px"}
 window.addEventListener("resize",()=>{if($("zoomDlg").open)fitZoom()});
-function openZoom(){if(!$("eArt").classList.contains("zoomable"))return;drawZoom();$("zoomDlg").showModal();fitZoom()}
+function openZoom(){if(!$("eArt").classList.contains("zoomable"))return;zf=null;drawZoom();$("zoomDlg").showModal();fitZoom()}
 $("eArt").onclick=openZoom;
 $("eArt").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openZoom()}};
 $("zImg").onclick=()=>$("zoomDlg").close();$("zClose").onclick=()=>$("zoomDlg").close();
 $("zoomDlg").onclick=e=>{if(e.target===$("zoomDlg"))$("zoomDlg").close()};
-$("zPrev").onclick=()=>step(-1);$("zNext").onclick=()=>step(1);
-$("zFlip").onclick=()=>{eBack=!eBack;drawEditArt();drawZoom()};
-document.addEventListener("keydown",e=>{if(!$("editDlg").open||!/^Arrow(Left|Right)$/.test(e.key)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;step(e.key==="ArrowLeft"?-1:1)});
+const zStep=d=>{if(zf){zi=(zi+d+zf.length)%zf.length;eBack=false;drawZoom()}else step(d)};
+$("zPrev").onclick=()=>zStep(-1);$("zNext").onclick=()=>zStep(1);
+$("zoomDlg").addEventListener("close",()=>{if(zf){zf=null;eBack=false}});
+$("zFlip").onclick=()=>{eBack=!eBack;if(!zf)drawEditArt();drawZoom()};
+document.addEventListener("keydown",e=>{if(!/^Arrow(Left|Right)$/.test(e.key)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const d=e.key==="ArrowLeft"?-1:1;if(zf&&$("zoomDlg").open)zStep(d);else if($("editDlg").open)step(d)});
 function openEdit(it){cur=it;const c=it.card,isNew=!it.id;
   $("eTitle").textContent=c.name;$("eMeta").textContent=`${c.set} · #${c.num} · ${c.rarity} · ${c.type}`;eBack=false;$("ePrev").hidden=$("eNext").hidden=!it.id||order.length<2;
   $("finish").innerHTML=c.finishes.filter(f=>f in SUF).map(f=>`<option value="${f}">${f[0].toUpperCase()+f.slice(1)}</option>`).join("");
@@ -652,7 +657,7 @@ async function loadFriends(){const me=user.id;
   const pr=ok(await db.from("profiles").select("user_id,name").in("user_id",ids));
   FR.names=Object.fromEntries(pr.map(p=>[p.user_id,p.name]));FR.me=FR.names[me]||"";
   FR.in=sh.filter(x=>x.viewer===me).map(x=>x.owner);FR.out=sh.filter(x=>x.owner===me).map(x=>x.viewer)}
-const nameOf=id=>FR.names[id]||"A friend with no name yet";
+const nameOf=id=>FR.names[id]||"Your friend";
 function drawFriends(){$("myName").value=FR.me;
   $("inList").innerHTML=FR.in.length?FR.in.map(id=>`<div><span class="nm">${esc(nameOf(id))}</span><span class="row"><button class="primary" data-cmp="${esc(id)}">Compare</button><button data-drop="${esc(id)}">Remove</button></span></div>`).join(""):`<p class="meta">No one yet. Ask a friend to share with "${esc(FR.me||"your name")}".</p>`;
   $("outList").innerHTML=FR.out.length?FR.out.map(id=>`<div><span class="nm">${esc(nameOf(id))}</span><button data-stop="${esc(id)}">Stop sharing</button></div>`).join(""):`<p class="meta">You aren't sharing with anyone.</p>`}
@@ -678,27 +683,47 @@ $("friendDlg").onclick=async e=>{const b=e.target.closest("button");if(!b)return
 /* friend data is someone else's JSON: keep only the shape we use */
 function cleanItem(it){const c=it&&it.card;if(!c||typeof c.name!=="string")return null;
   return{id:String(it.id||""),wish:!!it.wish,target:+it.target||0,finish:typeof it.finish==="string"?it.finish:"nonfoil",cond:COND[it.cond]!=null?it.cond:"Near Mint",qty:Math.max(1,Math.min(9999,parseInt(it.qty)||1)),base:it.base&&typeof it.base==="object"?it.base:{},
-    card:{id:String(c.id||""),name:c.name,set:String(c.set||""),code:String(c.code||""),num:String(c.num||""),colors:Array.isArray(c.colors)?c.colors:[],img:safeImg(c.img)?c.img:"",finishes:Array.isArray(c.finishes)?c.finishes:["nonfoil"],prices:c.prices&&typeof c.prices==="object"?c.prices:{}}}}
-const tile=(it,extra)=>{const c=calc(it);return`<div class="card"><div class="art">${it.card.img?`<img src="${esc(it.card.img)}" alt="${esc(it.card.name)}" loading="lazy">`:`<div style="padding:10px">${esc(it.card.name)}</div>`}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())}${it.finish!=="nonfoil"?" · "+esc(it.finish):""}</div><div class="meta">${extra||gbp(c.value)}</div></div>`};
+    card:{id:String(c.id||""),name:c.name,set:String(c.set||""),code:String(c.code||""),num:String(c.num||""),colors:Array.isArray(c.colors)?c.colors:[],img:safeImg(c.img)?c.img:"",back:safeImg(c.back)?c.back:"",finishes:Array.isArray(c.finishes)?c.finishes:["nonfoil"],prices:c.prices&&typeof c.prices==="object"?c.prices:{}}}}
+let CMP=null;
+const tile=(it,k,extra)=>{const c=calc(it);return`<button type="button" class="card" data-z="${k}"><div class="art">${it.card.img?`<img src="${esc(it.card.img)}" alt="${esc(it.card.name)}" loading="lazy">`:`<div style="padding:10px">${esc(it.card.name)}</div>`}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)}${it.finish!=="nonfoil"?" · "+esc(it.finish):""}</div><div class="meta">${extra||gbp(c.value)}</div></button>`};
 function byName(list){const m=new Map();for(const it of list){const k=fname(it.card.name),c=calc(it).value||0;const cur=m.get(k);if(!cur||c>(calc(cur).value||0))m.set(k,it)}return m}
+const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 async function compare(fid){const who=nameOf(fid);$("cmpTitle").textContent=`You and ${who}`;$("cmpBody").innerHTML=`<p class="meta">Loading ${esc(who)}'s collection…</p>`;$("cmpDlg").showModal();
   try{const theirs=(await all("cards","id,data",fid,"id")).map(r=>cleanItem(r.data)).filter(Boolean);
-    const tOwn=theirs.filter(i=>!i.wish),tWish=theirs.filter(i=>i.wish),mOwn=own(),mWish=wishes();
-    const sum=l=>l.reduce((a,i)=>a+(calc(i).value||0),0),cnt=l=>l.reduce((a,i)=>a+i.qty,0);
-    const T=byName(tOwn),M=byName(mOwn),val=i=>calc(i).value||0,sort=l=>l.sort((a,b)=>val(b)-val(a));
-    const theyWant=tWish.map(w=>({w,it:M.get(fname(w.card.name))})).filter(x=>x.it).sort((a,b)=>val(b.it)-val(a.it));
-    const youWant=mWish.map(w=>({w,it:T.get(fname(w.card.name))})).filter(x=>x.it).sort((a,b)=>val(b.it)-val(a.it));
-    const onlyThem=sort([...T].filter(([k])=>!M.has(k)).map(([,i])=>i)),both=sort([...M].filter(([k])=>T.has(k)).map(([,i])=>i)),onlyMe=sort([...M].filter(([k])=>!T.has(k)).map(([,i])=>i));
-    const sec=(title,items,make,empty)=>`<h3>${title}${items.length?` <span class="meta">(${items.length})</span>`:""}</h3>`+(items.length?`<div class="mini">${items.slice(0,24).map(make).join("")}</div>${items.length>24?`<p class="meta">Showing the 24 most valuable.</p>`:""}`:`<p class="meta">${empty}</p>`);
+    CMP={who,named:!!FR.names[fid],tab:"overview",tOwn:theirs.filter(i=>!i.wish),tWish:theirs.filter(i=>i.wish),open:{},q:"",sort:"value",col:"",shown:60,lists:{}};drawCmp()}
+  catch(x){$("cmpBody").innerHTML=`<p class="meta">${esc(x.message||"Couldn't load their collection.")}</p>`}}
+function drawCmp(){const C=CMP,who=esc(C.who),val=i=>calc(i).value||0,byVal=l=>l.sort((a,b)=>val(b)-val(a));C.lists={};
+  const mOwn=own(),mWish=wishes(),T=byName(C.tOwn),M=byName(mOwn),sum=l=>l.reduce((a,i)=>a+val(i),0),cnt=l=>l.reduce((a,i)=>a+i.qty,0);
+  const tabs=`<div class="seg cmptabs"><button type="button" data-tab="overview" aria-pressed="${C.tab==="overview"}">Overview</button><button type="button" data-tab="all" aria-pressed="${C.tab==="all"}">${who}'s collection (${C.tOwn.length})</button><button type="button" data-tab="wish" aria-pressed="${C.tab==="wish"}">${who}'s wishlist (${C.tWish.length})</button></div>`;
+  const grid=(key,items,make)=>{C.lists[key]=items.map(x=>x.it||x);return`<div class="mini">${items.map((x,k)=>make(x,`${key}:${k}`)).join("")}</div>`};
+  let body="";
+  if(C.tab==="overview"){
+    const theyWant=tWishM(C.tWish,M),youWant=mWish.map(w=>({w,it:T.get(fname(w.card.name))})).filter(x=>x.it).sort((a,b)=>val(b.it)-val(a.it));
+    const onlyThem=byVal([...T].filter(([k])=>!M.has(k)).map(([,i])=>i)),both=byVal([...M].filter(([k])=>T.has(k)).map(([,i])=>i)),onlyMe=byVal([...M].filter(([k])=>!T.has(k)).map(([,i])=>i));
+    const sec=(key,title,items,make,empty)=>{const open=C.open[key],show=open?items:items.slice(0,14);return`<h3>${title}${items.length?` <span class="meta">(${items.length})</span>`:""}</h3>`+(items.length?grid(key,show,make)+(items.length>14?`<button type="button" class="more" data-open="${key}">${open?"Show fewer":`Show all ${items.length}`}</button>`:""):`<p class="meta">${empty}</p>`)};
     const tgt=w=>w.target>0?` · their target ${gbp(w.target)}`:"";
-    $("cmpBody").innerHTML=`<div class="vs"><div><div class="meta">You</div><div class="big">${gbp(sum(mOwn))}</div><div class="meta">${cnt(mOwn)} cards · ${M.size} different</div></div><div><div class="meta">${esc(who)}</div><div class="big">${gbp(sum(tOwn))}</div><div class="meta">${cnt(tOwn)} cards · ${T.size} different</div></div></div>
-      <p class="meta">Cards are matched by name, so different printings count as the same card. ${esc(who)}'s prices are from the last time they opened Spellbinder.</p>`+
-      sec(`On ${esc(who)}'s wishlist, and you have it`,theyWant,x=>tile(x.it,gbp(val(x.it))+tgt(x.w)),"Nothing on their wishlist that you own.")+
-      sec(`On your wishlist, and ${esc(who)} has it`,youWant,x=>tile(x.it),"None of your wishlist cards are in their collection.")+
-      sec(`${esc(who)} has, you don't`,onlyThem,i=>tile(i),"Nothing you're missing.")+
-      sec("You both have",both,i=>tile(i),"No cards in common yet.")+
-      sec(`You have, ${esc(who)} doesn't`,onlyMe,i=>tile(i),"They have everything you have.");
-  }catch(x){$("cmpBody").innerHTML=`<p class="meta">${esc(x.message||"Couldn't load their collection.")}</p>`}}
+    body=`<div class="vs"><div><div class="meta">You</div><div class="big">${gbp(sum(mOwn))}</div><div class="meta">${plural(cnt(mOwn),"card")} · ${M.size} different</div></div><div><div class="meta">${who}</div><div class="big">${gbp(sum(C.tOwn))}</div><div class="meta">${plural(cnt(C.tOwn),"card")} · ${T.size} different</div></div></div>
+      <p class="meta">Cards are matched by name, so different printings count as the same card. Tap any card to see it large.</p>`+
+      sec("tw",`On ${who}'s wishlist, and you have it`,theyWant,(x,k)=>tile(x.it,k,gbp(val(x.it))+tgt(x.w)),"Nothing on their wishlist that you own.")+
+      sec("yw",`On your wishlist, and ${who} has it`,youWant,(x,k)=>tile(x.it,k),"None of your wishlist cards are in their collection.")+
+      sec("ot",`${who} has, you don't`,onlyThem,(i,k)=>tile(i,k),"Nothing you're missing.")+
+      sec("bo","You both have",both,(i,k)=>tile(i,k),"No cards in common yet.")+
+      sec("om",`You have, ${who} doesn't`,onlyMe,(i,k)=>tile(i,k),"They have everything you have.")}
+  else{const src=C.tab==="all"?C.tOwn:C.tWish,q=C.q.toLowerCase();
+    let l=src.filter(i=>(!q||(i.card.name+" "+i.card.set+" "+i.card.code).toLowerCase().includes(q))&&(!C.col||(C.col==="C"?!i.card.colors.length:C.col==="M"?i.card.colors.length>1:i.card.colors.length===1&&i.card.colors[0]===C.col)));
+    const srt={value:(a,b)=>val(b)-val(a),name:(a,b)=>a.card.name.localeCompare(b.card.name),set:(a,b)=>a.card.code.localeCompare(b.card.code)||(parseInt(a.card.num)||0)-(parseInt(b.card.num)||0)}[C.sort];l=l.slice().sort(srt);
+    const mine=new Set(mOwn.map(i=>fname(i.card.name))),shown=l.slice(0,C.shown);
+    body=`<div class="cmpbar"><input type="search" id="cmpQ" placeholder="Filter ${who}'s cards" value="${esc(C.q)}" aria-label="Filter"><select id="cmpCol" aria-label="Colour"><option value="">All colours</option>${[["W","White"],["U","Blue"],["B","Black"],["R","Red"],["G","Green"],["M","Multicolour"],["C","Colourless"]].map(([v,n])=>`<option value="${v}"${C.col===v?" selected":""}>${n}</option>`).join("")}</select><select id="cmpSort" aria-label="Sort">${[["value","Highest value"],["name","Name"],["set","Set"]].map(([v,n])=>`<option value="${v}"${C.sort===v?" selected":""}>${n}</option>`).join("")}</select></div>
+      <p class="meta">${plural(l.length,"card")}${l.length?` · ${gbp(sum(l))}`:""}${C.tab==="all"?" · ✓ marks cards you own too":""}</p>`+
+      (l.length?grid("ls",shown,(i,k)=>tile(i,k,C.tab==="wish"?(i.target>0?`Target ${gbp(i.target)}`:gbp(val(i))):`${gbp(val(i))}${mine.has(fname(i.card.name))?' <span class="up">✓</span>':""}`))+(l.length>C.shown?`<button type="button" class="more" data-more>Show more (${l.length-C.shown} left)</button>`:""):`<p class="meta">Nothing matches.</p>`)}
+  $("cmpBody").innerHTML=(C.named?"":`<p class="meta">They haven't saved a name yet. Ask them to add one in Friends.</p>`)+tabs+body;
+  const q=$("cmpQ");if(q){q.oninput=()=>{const p=q.selectionStart;C.q=q.value;C.shown=60;drawCmp();const n=$("cmpQ");n.focus();n.setSelectionRange(p,p)};$("cmpCol").onchange=e=>{C.col=e.target.value;C.shown=60;drawCmp()};$("cmpSort").onchange=e=>{C.sort=e.target.value;drawCmp()}}}
+const tWishM=(tw,M)=>tw.map(w=>({w,it:M.get(fname(w.card.name))})).filter(x=>x.it).sort((a,b)=>(calc(b.it).value||0)-(calc(a.it).value||0));
+$("cmpBody").onclick=e=>{const C=CMP;if(!C)return;const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.tab){C.tab=d.tab;C.q="";C.col="";C.shown=60;drawCmp();$("cmpDlg").scrollTop=0}
+  else if(d.open){C.open[d.open]=!C.open[d.open];drawCmp()}
+  else if(d.more!=null){C.shown+=60;drawCmp()}
+  else if(d.z){const [key,k]=d.z.split(":");zf=C.lists[key];zi=+k;eBack=false;drawZoom();$("zoomDlg").showModal();fitZoom()}};
 /* Send queued changes, then take the account's copy as the truth */
 function sync(){if(!db||!user)return syncing;
   return syncing=syncing.then(async()=>{if(!user)return;const id=user.id,mine=S;status("Syncing…");
