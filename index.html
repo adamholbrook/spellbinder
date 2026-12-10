@@ -182,6 +182,7 @@ footer .row{margin-bottom:14px}
 .dsec h3{font:700 16px var(--disp);margin:18px 0 6px}.drow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .drow img,.drow .ph{width:34px;aspect-ratio:488/680;border-radius:3px;display:block;background:var(--raised)}.drow .t{min-width:0;background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit}.drow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drow .why{font-size:12px;color:var(--dim)}.qc{display:flex;align-items:center;gap:6px}.qc button{width:30px;height:30px;padding:0;border-radius:8px}.qc span{min-width:1.6em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.lsym{width:34px;height:34px;display:grid;place-items:center}.lsym .msym{width:28px;height:28px}
 .drow.warn b{color:var(--down)}.dtips p{margin:6px 0;line-height:1.5}.dhead{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.dhead input{flex:1 1 220px;font:700 18px var(--disp)}
 .dpick{background:var(--bg);border-radius:14px;padding:12px;margin-top:8px}.dpick .drow{border-color:var(--raised)}
 .says{grid-column:1/-1}.says p{margin:0 0 8px;max-width:75ch;line-height:1.55}.says .stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.says .stats span{background:var(--bg);border-radius:99px;padding:4px 12px;font-size:13px}
@@ -375,12 +376,12 @@ const kindOf=c=>{const p=c.promo_types||[],f=c.frame_effects||[],fin=c.finishes|
   if(fin.length&&!fin.includes("nonfoil"))k.push(fin.includes("etched")&&!fin.includes("foil")?"Etched only":"Foil only");
   return k.join(" · ")||"Regular"};
 const roleOf=c=>{const t=[c.oracle_text,...(c.card_faces||[]).map(f=>f.oracle_text)].filter(Boolean).join("\n"),land=/\bLand\b/.test(c.type_line||""),r=[];
-  if(/\b(destroy|exile)s? (target|each|all|up to \w+ target)[^.]*?(creature|permanent|artifact|enchantment|planeswalker)|deals? (\d+|X|that much) damage to (any target|target [^.]*creature|each creature|each other creature|target player or planeswalker)|\bfights?\b|gets -\d+\/-\d+|-X\/-X/i.test(t))r.push("removal");
+  if(/\b(destroy|exile)s? (target|each|all|up to \w+ target)[^.]*?(creature|permanent|artifact|enchantment|planeswalker)(?!s? you (control|own))|deals? (\d+|X|that much) damage to (any target|target [^.]*creature|each creature|each other creature|target player or planeswalker)|\bfights?\b|gets -\d+\/-\d+|-X\/-X/i.test(t))r.push("removal");
   if(!land&&/\badd \{[WUBRGC]|\badd (one|two|three) mana|search your library for (a|up to \w+) (basic )?(land|forest|plains|island|swamp|mountain)/i.test(t))r.push("ramp");
   if(/\bdraws? (a|an additional|two|three|four|X|that many) cards?/i.test(t))r.push("draw");
   if(/\bcounter target (spell|creature spell|noncreature spell)/i.test(t))r.push("counter");
   return r};
-const slim=c=>({id:c.id,name:c.name,kind:kindOf(c),cmc:c.cmc??0,kw:(c.keywords||[]).slice(0,12),roles:roleOf(c),set:c.set_name,code:c.set,num:c.collector_number,rarity:c.rarity,type:c.type_line||"",
+const slim=c=>({id:c.id,name:c.name,kind:kindOf(c),cmc:c.cmc??0,kw:(c.keywords||[]).slice(0,12),roles:roleOf(c),pm:(c.produced_mana||[]).filter(x=>/^[WUBRGC]$/.test(x)),set:c.set_name,code:c.set,num:c.collector_number,rarity:c.rarity,type:c.type_line||"",
   colors:c.colors||c.card_faces?.[0]?.colors||[],img:(c.image_uris||c.card_faces?.[0]?.image_uris||{}).normal||"",
   back:c.image_uris?"":(c.card_faces?.[1]?.image_uris?.normal||""),finishes:c.finishes||["nonfoil"],released:c.released_at,prices:c.prices||{},at:Date.now()});
 const SUF={nonfoil:"",foil:"_foil",etched:"_etched"};
@@ -976,6 +977,9 @@ async function delDeck(id){if(!db||!user){D.list=D.list.filter(x=>x.id!==id);lsS
 function pool(){const m=new Map();for(const it of own()){const k=fname(it.card.name),x=m.get(k);if(x){x.owned+=it.qty;if((calc(it).value||0)>(calc(x.it).value||0))x.it=it}else m.set(k,{name:it.card.name,it,owned:it.qty})}return m}
 const isLand=c=>/\bLand\b/.test(c.type),isBasic=c=>/\bBasic\b/.test(c.type)&&isLand(c);
 const fits=(c,cols)=>!cols.length||c.colors.every(x=>cols.includes(x));
+const landFits=(c,cols)=>{const pm=(c.pm||[]).filter(x=>x!=="C");return isLand(c)&&!isBasic(c)&&pm.length>0&&pm.some(x=>cols.includes(x))&&pm.every(x=>cols.includes(x))};
+const landWhy=c=>{const pm=(c.pm||[]).filter(x=>x!=="C");return pm.length>=3?`Tri-land: makes ${pm.map(x=>CNAME[x].toLowerCase()).join(", ")}`:pm.length===2?`Dual land: makes ${pm.map(x=>CNAME[x].toLowerCase()).join(" or ")}`:`Makes ${pm.map(x=>CNAME[x].toLowerCase()).join("")} mana`};
+const msym=c=>`<img class="msym" src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${CNAME[c]}">`;
 const themeHit=(c,t)=>{if(!t)return false;const w=t.toLowerCase().replace(/s$/,"");return c.type.toLowerCase().includes(w)||(c.kw||[]).some(k=>k.toLowerCase()===t.toLowerCase()||k.toLowerCase()===w)||c.name.toLowerCase().includes(w)};
 function whyOf(c,t){if(themeHit(c,t))return`${/\bCreature\b/.test(c.type)&&c.type.toLowerCase().includes(t.toLowerCase().replace(/s$/,""))?t.replace(/s?$/,"")[0].toUpperCase()+t.replace(/s?$/,"").slice(1):"Fits the "+t+" theme"}${(c.kw||[]).length?" · "+c.kw.slice(0,2).join(", ").toLowerCase():""}`;
   const r=c.roles||[];if(r.includes("removal"))return"Removal: deals with their best creature";if(r.includes("draw"))return"Card draw: keeps your hand full";if(r.includes("ramp"))return"Ramp: gets you more mana sooner";if(r.includes("counter"))return"Counterspell: stops their big play";
@@ -992,16 +996,18 @@ function buildDeck(cols,theme,size){const P=[...pool().values()].filter(x=>!isLa
     if(k&&!have)out.push({name:x.name,cid:c.id,n:k,why:whyOf(c,t)});else if(have)have.n=k};
   for(const x of cand){if(n>=spellN)break;take(x,false)}for(const x of cand){if(n>=spellN)break;take(x,true)}
   const pips={};for(const o of out){const x=P.find(p=>p.name===o.name);for(const c of x.it.card.colors)pips[c]=(pips[c]||0)+o.n}
-  const lc=cols.length?cols:Object.keys(pips).slice(0,2),tot=lc.reduce((a,c)=>a+(pips[c]||1),0)||1,lands={W:0,U:0,B:0,R:0,G:0};let left=landN;
-  lc.forEach((c,i)=>{const k=i===lc.length-1?left:Math.round(landN*(pips[c]||1)/tot);lands[c]=k;left-=k});if(!lc.length)lands.G=landN;
+  const lc=cols.length?cols:Object.keys(pips).slice(0,2);let nb=0;
+  if(lc.length>1)for(const x of [...pool().values()].filter(x=>landFits(x.it.card,lc)).sort((a,b)=>(b.it.card.pm.length-a.it.card.pm.length))){const k=Math.min(per,x.owned,Math.floor(landN/2)-nb);if(k<=0)break;out.push({name:x.name,cid:x.it.card.id,n:k,why:landWhy(x.it.card)});nb+=k}
+  const tot=lc.reduce((a,c)=>a+(pips[c]||1),0)||1,lands={W:0,U:0,B:0,R:0,G:0};let left=landN-nb;const basicN=left;
+  lc.forEach((c,i)=>{const k=i===lc.length-1?left:Math.round(basicN*(pips[c]||1)/tot);lands[c]=k;left-=k});if(!lc.length)lands.G=landN;
   const nm=t?`${lc.map(c=>CNAME[c]).join("-")} ${t[0].toUpperCase()+t.slice(1)}`:`${lc.map(c=>CNAME[c]).join("-")||"Colourless"} deck`;
   return{id:"deck:"+uid(),kind:"deck",name:nm.trim().slice(0,40),cols:lc,theme:t,size,lands,cards:out,updated:0,fresh:true}}
 function deckInfo(d){const P=pool(),rows=d.cards.map(o=>{const x=P.get(fname(o.name));return{...o,x,c:x?x.it.card:null}});
-  const spells=rows.reduce((a,r)=>a+r.n,0),lands=Object.values(d.lands).reduce((a,b)=>a+b,0),curve=[0,0,0,0,0,0,0],cc={},types={Creatures:0,"Instants & sorceries":0,Other:0};let rem=0,draw=0,ramp=0,cmcSum=0;
-  for(const r of rows){if(!r.c)continue;const c=r.c;curve[Math.min(6,Math.round(c.cmc||0))]+=r.n;cmcSum+=(c.cmc||0)*r.n;for(const k of c.colors)cc[k]=(cc[k]||0)+r.n;
+  const lrows=rows.filter(r=>r.c&&isLand(r.c)),spells=rows.filter(r=>!(r.c&&isLand(r.c))).reduce((a,r)=>a+r.n,0),lands=Object.values(d.lands).reduce((a,b)=>a+b,0)+lrows.reduce((a,r)=>a+r.n,0),curve=[0,0,0,0,0,0,0],cc={},types={Creatures:0,"Instants & sorceries":0,Other:0};let rem=0,draw=0,ramp=0,cmcSum=0;
+  for(const r of rows){if(!r.c||isLand(r.c))continue;const c=r.c;curve[Math.min(6,Math.round(c.cmc||0))]+=r.n;cmcSum+=(c.cmc||0)*r.n;for(const k of c.colors)cc[k]=(cc[k]||0)+r.n;
     if(/\bCreature\b/.test(c.type))types.Creatures+=r.n;else if(/\b(Instant|Sorcery)\b/.test(c.type))types["Instants & sorceries"]+=r.n;else types.Other+=r.n;
     const ro=c.roles||[];if(ro.includes("removal"))rem+=r.n;if(ro.includes("draw"))draw+=r.n;if(ro.includes("ramp"))ramp+=r.n}
-  return{rows,spells,lands,total:spells+lands,curve,cc,types,rem,draw,ramp,avg:spells?cmcSum/spells:0}}
+  return{rows,lrows,spells,lands,total:spells+lands,curve,cc,types,rem,draw,ramp,avg:spells?cmcSum/spells:0}}
 function deckTips(d,I){const t=[],target=d.size===40?23:36;
   if(I.spells<target)t.push(`Only ${I.spells} of your cards fit, short of the ${target} spells a ${d.size}-card deck wants. "Cards worth getting" below shows what would fill it out, or loosen the colours or theme.`);
   if(I.rem<(d.size===40?3:5))t.push(`${I.rem} removal spell${I.rem===1?"":"s"}. Aim for ${d.size===40?"3–5":"5–8"} so you can deal with your opponent's best creature.`);
@@ -1024,19 +1030,20 @@ function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck"
     $("dkGo").onclick=()=>{DK=buildDeck(dkForm.cols,dkForm.theme.replace(/[^A-Za-z' -]/g,"").trim(),dkForm.size);DK.dirty=true;drawDeck();v.scrollTop=0};return}
   const I=deckInfo(d),mx=Math.max(1,...I.curve),saved=D.list.some(x=>x.id===d.id),tips=deckTips(d,I),P=pool();
   const sec=(title,rows)=>rows.length?`<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a,r)=>a+r.n,0)})</span></h3>${rows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.x&&r.n<r.x.owned?"":" disabled"}>+</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}</div>`:"";
-  const cre=I.rows.filter(r=>r.c&&/\bCreature\b/.test(r.c.type)),sp=I.rows.filter(r=>!(r.c&&/\bCreature\b/.test(r.c.type)));
-  const inDeck=new Set(d.cards.map(c=>fname(c.name))),spare=[...P.values()].filter(x=>!isLand(x.it.card)&&!inDeck.has(fname(x.name))&&fits(x.it.card,d.cols)).sort((a,b)=>(themeHit(b.it.card,d.theme)-themeHit(a.it.card,d.theme))||((b.it.card.roles||[]).length-(a.it.card.roles||[]).length));
+  const cre=I.rows.filter(r=>r.c&&/\bCreature\b/.test(r.c.type)&&!isLand(r.c)),sp=I.rows.filter(r=>!(r.c&&(/\bCreature\b/.test(r.c.type)||isLand(r.c))));
+  const inDeck=new Set(d.cards.map(c=>fname(c.name))),spare=[...P.values()].filter(x=>!inDeck.has(fname(x.name))&&(isLand(x.it.card)?landFits(x.it.card,d.cols):fits(x.it.card,d.cols))).sort((a,b)=>(themeHit(b.it.card,d.theme)-themeHit(a.it.card,d.theme))||((b.it.card.roles||[]).length-(a.it.card.roles||[]).length));
   v.innerHTML=`<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name"><button type="button" id="dkBack">‹ All decks</button>${saved?`<button type="button" id="dkDel">Delete</button>`:`<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
     <p class="meta">${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total!==d.size?` (aim for ${d.size})`:""}${saved?" · saved, changes save automatically":" · not saved yet"}</p>
     <div class="dstats"><div><div class="meta">Mana curve</div><div class="curve">${I.curve.map((k,i)=>`<div><span>${k||""}</span><i style="height:${k/mx*70}px"></i>${i===6?"6+":i}</div>`).join("")}</div></div>
       <div><div class="meta">Makeup</div><table style="width:100%;font-size:14px">${Object.entries(I.types).filter(([,k])=>k).map(([t,k])=>`<tr><td>${t}</td><td style="text-align:right">${k}</td></tr>`).join("")}<tr><td>Removal</td><td style="text-align:right">${I.rem}</td></tr><tr><td>Card draw</td><td style="text-align:right">${I.draw}</td></tr><tr><td>Ramp</td><td style="text-align:right">${I.ramp}</td></tr><tr><td>Average mana value</td><td style="text-align:right">${I.avg.toFixed(1)}</td></tr></table></div>
       <div class="dtips"><div class="meta">Tips</div>${tips.map(x=>`<p>${esc(x)}</p>`).join("")}</div></div>
     ${sec("Creatures",cre)}${sec("Spells",sp)}
-    <div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${"WUBRG".split("").filter(c=>d.cols.includes(c)||d.lands[c]).map(c=>`<div class="drow"><span class="ph pip ${c}" style="width:34px;height:34px;opacity:1;border-radius:50%"></span><span class="t"><b>${BASIC[c]}</b><span class="why">Basic land for ${CNAME[c].toLowerCase()} mana</span></span><span class="qc"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c]}</span><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>
+    <div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${I.lrows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.x&&r.n<r.x.owned?"":" disabled"}>+</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}${"WUBRG".split("").filter(c=>d.cols.includes(c)||d.lands[c]).map(c=>`<div class="drow"><span class="lsym ${c}">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">Basic land for ${CNAME[c].toLowerCase()} mana</span></span><span class="qc"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c]}</span><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>
     <div class="dsec"><h3>Add from your collection</h3><input id="dkFind" type="search" placeholder="Search your ${d.cols.map(c=>CNAME[c].toLowerCase()).join("/")||""} cards not in this deck" aria-label="Search your cards"><div class="dpick" id="dkPick"></div></div>
-    <div class="dsec"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Add any to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>`;
+    <div class="dsec"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>
+    ${d.cols.length>1?`<div class="dsec"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length>2?" and tri":""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands"><p class="meta">Looking on Scryfall…</p></div></div>`:""}`;
   const pick=()=>{const q=$("dkFind").value.trim().toLowerCase(),l=spare.filter(x=>!q||(x.name+" "+x.it.card.type).toLowerCase().includes(q)).slice(0,q?30:8);
-    $("dkPick").innerHTML=l.length?l.map(x=>dRow({name:x.name,x,c:x.it.card,n:0,why:whyOf(x.it.card,d.theme)+` · you own ${x.owned}`},`<button type="button" data-da="${esc(x.name)}">Add</button>`,"p:"+spare.indexOf(x))).join(""):'<p class="meta">Nothing else in these colours.</p>'};
+    $("dkPick").innerHTML=l.length?l.map(x=>dRow({name:x.name,x,c:x.it.card,n:0,why:(isLand(x.it.card)?landWhy(x.it.card):whyOf(x.it.card,d.theme))+` · you own ${x.owned}`},`<button type="button" data-da="${esc(x.name)}">Add</button>`,"p:"+spare.indexOf(x))).join(""):'<p class="meta">Nothing else in these colours.</p>'};
   pick();$("dkFind").oninput=pick;D.spare=spare;
   $("dkName").onchange=e=>{d.name=e.target.value.trim().slice(0,40)||"Untitled deck";autosave()};
   $("dkBack").onclick=()=>{DK=null;drawDeck()};
@@ -1050,21 +1057,27 @@ $("deckView").addEventListener("click",e=>{const b=e.target.closest("button");if
   if(!d)return;
   if(ds.dq){const c=d.cards.find(x=>x.name===ds.dq);if(!c)return;c.n+=+ds.d;if(c.n<=0)d.cards=d.cards.filter(x=>x!==c);drawKeep()}
   else if(ds.dl){d.lands[ds.dl]=Math.max(0,d.lands[ds.dl]+ +ds.d);drawKeep()}
-  else if(ds.da){const x=pool().get(fname(ds.da));if(x){d.cards.push({name:x.name,cid:x.it.card.id,n:1,why:whyOf(x.it.card,d.theme)});drawKeep()}}
+  else if(ds.da){const x=pool().get(fname(ds.da));if(x){const lnd=isLand(x.it.card);d.cards.push({name:x.name,cid:x.it.card.id,n:1,why:lnd?landWhy(x.it.card):whyOf(x.it.card,d.theme)});if(lnd){const c=d.cols.slice().sort((a,b)=>d.lands[b]-d.lands[a])[0];if(c&&d.lands[c]>0)d.lands[c]--}drawKeep()}}
   else if(ds.dz){const [kind,k]=ds.dz.split(":"),P=pool();let list,idx=+k;
     if(kind==="d"){list=d.cards.map(c=>P.get(fname(c.name))?.it).filter(Boolean);idx=list.indexOf(P.get(fname(d.cards[+k]?.name))?.it)}else list=(D.spare||[]).map(x=>x.it);
     if(idx>=0&&list.length){zf=list;zi=idx;zWho="";eBack=false;drawZoom();$("zoomDlg").showModal();fitZoom()}}
+  else if(ds.wv){const c=WORTH.get(ds.wvk)?.find(x=>x.id===ds.wv);if(c)openEdit({card:c})}
   else if(ds.wish){const c=WORTH.get(ds.wishk)?.find(x=>x.id===ds.wish);if(!c)return;if(wishes().some(i=>i.card.id===c.id)){toast("Already on your wishlist");return}
     const it={id:uid(),added:Date.now(),wish:true,card:c,finish:c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0],cond:"Near Mint",qty:1,tags:[d.name.slice(0,24)],target:null,base:{...c.prices}};S.items.push(it);queue(it.id,"put");changed();toast(`Added ${c.name} to your wishlist`);pop("Wishlist");b.disabled=true;b.textContent="On wishlist"}});
 function drawKeep(){const y=$("deckView").scrollTop;drawDeck();$("deckView").scrollTop=y;autosave()}
+const worthRow=(c,key,wished,why)=>`<div class="drow">${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<button type="button" class="t" data-wv="${esc(c.id)}" data-wvk="${esc(key)}"><b>${esc(c.name)}</b><span class="why">${esc(why)} · ${gbp(unit(c,c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0])?.v)} · tap to read</span></button><button type="button" data-wish="${esc(c.id)}" data-wishk="${esc(key)}"${wished.has(c.id)?" disabled":""}>${wished.has(c.id)?"On wishlist":"Wishlist"}</button></div>`;
+async function sfList(qs){for(const q of qs){const key=q;let list=WORTH.get(key);if(list)return{key,list};try{const j=await api("/cards/search?order=edhrec&unique=cards&q="+encodeURIComponent(q));list=(j.data||[]).slice(0,40).map(slim);WORTH.set(key,list);if(list.length)return{key,list}}catch(e){}}return{key:qs[0],list:[]}}
 async function loadWorth(d){const box=$("dkWorth"),ci=(d.cols.join("")||"c").toLowerCase(),t=d.theme.toLowerCase().replace(/[^a-z' -]/g,"").trim(),w=t.replace(/s$/,"");
-  const I=deckInfo(d),needRem=I.rem<(d.size===40?3:5);
-  const q=`id<=${ci} -t:basic game:paper usd<=4 `+(t?`(t:"${w}" or kw:"${t}" or o:"${w}")`:needRem?`(o:"destroy target creature" or o:"exile target creature" or o:"damage to any target")`:`t:creature`),key=q+"|"+d.cols;
-  try{let list=WORTH.get(key);if(!list){const j=await api("/cards/search?order=edhrec&unique=cards&q="+encodeURIComponent(q));list=(j.data||[]).slice(0,40).map(slim);WORTH.set(key,list)}
-    if(DK!==d)return;const ownd=new Set(own().map(i=>fname(i.card.name))),wished=new Set(wishes().map(i=>i.card.id));
-    const l=list.filter(c=>!ownd.has(fname(c.name))).slice(0,12).sort((a,b)=>(unit(a,"nonfoil")?.v||99)-(unit(b,"nonfoil")?.v||99));
-    box.innerHTML=l.length?l.map(c=>`<div class="drow">${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${esc(whyOf(c,d.theme))} · ${gbp(unit(c,c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0])?.v)}</span></span><button type="button" data-wish="${esc(c.id)}" data-wishk="${esc(key)}"${wished.has(c.id)?" disabled":""}>${wished.has(c.id)?"On wishlist":"Wishlist"}</button></div>`).join(""):'<p class="meta">Nothing obvious to add. You already own the popular picks.</p>'}
-  catch(e){if(DK===d)box.innerHTML=`<p class="meta">${/404|not_found|didn't match/i.test(e.message||"")?"Scryfall found nothing for that theme.":"Couldn't reach Scryfall right now."}</p>`}}
+  const I=deckInfo(d),needRem=I.rem<(d.size===40?3:5),base=`id<=${ci} -t:land game:paper usd<=4 `;
+  const qs=t?[base+`(t:"${w}" or kw:"${t}" or o:"${w}")`]:needRem?[base+"otag:removal",base+`(o:"destroy target creature" or o:"exile target creature" or o:"damage to any target")`]:[base+"t:creature"];
+  const ownd=new Set(own().map(i=>fname(i.card.name))),wished=new Set(wishes().map(i=>i.card.id));
+  try{const {key,list}=await sfList(qs);if(DK!==d)return;const l=list.filter(c=>!ownd.has(fname(c.name))).slice(0,12).sort((a,b)=>(unit(a,"nonfoil")?.v||99)-(unit(b,"nonfoil")?.v||99));
+    box.innerHTML=l.length?l.map(c=>worthRow(c,key,wished,whyOf(c,d.theme))).join(""):'<p class="meta">Nothing obvious to add. You already own the popular picks.</p>'}
+  catch(e){if(DK===d)box.innerHTML='<p class="meta">Couldn\'t reach Scryfall right now.</p>'}
+  if(d.cols.length>1){const lb=$("dkLands");try{const {key,list}=await sfList([`id<=${ci} -id:c t:land -t:basic game:paper usd<=3`]);if(DK!==d)return;
+    const l=list.filter(c=>!ownd.has(fname(c.name))&&landFits(c,d.cols)).slice(0,10).sort((a,b)=>(unit(a,"nonfoil")?.v||99)-(unit(b,"nonfoil")?.v||99));
+    lb.innerHTML=l.length?l.map(c=>worthRow(c,key,wished,landWhy(c))).join(""):'<p class="meta">Nothing obvious to add.</p>'}catch(e){if(DK===d)lb.innerHTML='<p class="meta">Couldn\'t reach Scryfall right now.</p>'}}}
+$("editDlg").addEventListener("close",()=>{if($("deckDlg").open&&DK){const y=$("deckView").scrollTop;drawDeck();$("deckView").scrollTop=y}});
 $("deckBtn").onclick=async()=>{DK=null;$("deckDlg").showModal();drawDeck();await loadDecks();if($("deckDlg").open&&!DK)drawDeck()};
 
 /* Send queued changes, then take the account's copy as the truth */
@@ -1100,7 +1113,7 @@ function account(){
 async function freshen(){await loadFx();await sync();
   const m=dedupe(),b=ensureBase();if(m||b)changed();if(m)toast(`Merged ${m} duplicate entr${m>1?"ies":"y"}`)
   render();
-  if(S.items.length&&(Date.now()-S.updated>864e5||S.items.some(i=>!i.card.roles)))await refresh(false);else if(S.items.length){snapshot();persist();render()}}
+  if(S.items.length&&(Date.now()-S.updated>864e5||S.items.some(i=>!i.card.roles||!i.card.pm)))await refresh(false);else if(S.items.length){snapshot();persist();render()}}
 function switchUser(u){if((u?.id||null)===(user?.id||null))return;
   document.querySelectorAll("#editDlg[open],#friendDlg[open],#cmpDlg[open],#playDlg[open],#deckDlg[open]").forEach(d=>d.close());D={list:[],loaded:false};DK=null;G={mine:[],friends:[],loaded:false,err:""};GF=null;FR={me:"",in:[],out:[],names:{}};
   const fx=S.fx;user=u;S=read(storeKey());S.fx=S.fx||fx;syncState="";$("source").value=S.source;account();render();freshen()}
