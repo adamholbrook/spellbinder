@@ -146,6 +146,33 @@ footer .row{margin-bottom:14px}
 .srow.done .fill{background:var(--foil)}
 .srow .ct{font-size:12px;color:var(--dim);white-space:nowrap}
 #setMore{margin-top:12px}
+#playDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:12px max(12px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom))}
+#playDlg[open]{display:flex;flex-direction:column;gap:12px}.ptop{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:env(safe-area-inset-top)}.ptop .seg{align-self:auto}
+#lifeView{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}#logView{flex:1;min-height:0;overflow:auto;max-width:1100px;width:100%;margin:0 auto}
+.lset{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lset select{width:auto}.lset .sp{flex:1}
+.lgrid{flex:1;min-height:0;display:grid;gap:10px;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+.lp{position:relative;border-radius:22px;background:var(--pc);color:#11121d;display:grid;place-items:center;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation;min-height:0}
+.lp.flip{transform:rotate(180deg)}.lp.dead{filter:grayscale(.85) brightness(.6)}
+.lp .tap{position:absolute;top:0;bottom:0;width:50%;background:none;border:0;border-radius:0;color:#11121d80;font:700 34px var(--disp);display:flex;align-items:center;padding:0 6%}
+.lp .tap:active{background:#0000000f}.lp .tap.m{left:0;justify-content:flex-start}.lp .tap.p{right:0;justify-content:flex-end}
+.lp .mid{position:relative;pointer-events:none;text-align:center;display:flex;flex-direction:column;align-items:center}
+.lp .nm{pointer-events:auto;font-weight:700;font-size:16px;background:#ffffff59;border:0;border-radius:99px;padding:3px 12px;color:#11121d;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp .n{font:800 clamp(56px,13vmin,150px)/1 var(--disp);font-variant-numeric:tabular-nums;margin:4px 0}
+.lp .dl{position:absolute;top:-6px;right:-46px;font:700 22px var(--disp);opacity:0;transition:opacity .3s}.lp .dl.on{opacity:.75}
+.lp .row2{pointer-events:auto;display:flex;gap:6px}.lp .row2 button{background:#ffffff59;border:0;color:#11121d;border-radius:99px;padding:3px 10px;font-weight:700;font-size:13px}
+.winpick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:12px 0}.gstats>div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.gstats .big{font:700 28px var(--disp)}.gstats table{width:100%;border-collapse:collapse;font-size:14px}.gstats td{padding:4px 0;border-bottom:1px solid var(--line)}.gstats td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.glist{display:flex;flex-direction:column;gap:8px;margin-top:10px}.game{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}
+.game .who{display:flex;flex-wrap:wrap;gap:6px 14px}.game .w{color:var(--up);font-weight:700}.game .acts{display:flex;gap:6px;align-items:start}.game .acts button{padding:4px 10px;font-size:13px}
+.gform{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;display:flex;flex-direction:column;gap:10px}
+.gform .pl{display:grid;grid-template-columns:auto minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px;align-items:center}.gform .pl label{display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap}
+.gform .top{display:flex;flex-wrap:wrap;gap:8px}.gform .top>*{flex:1 1 150px}
+@media(max-width:560px){.gform .pl{grid-template-columns:auto minmax(0,1fr) auto}.gform .pl .deck{grid-column:2/4}}
+.says{grid-column:1/-1}.says p{margin:0 0 8px;max-width:75ch;line-height:1.55}.says .stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.says .stats span{background:var(--bg);border-radius:99px;padding:4px 12px;font-size:13px}
+.rules{border-top:1px solid var(--line);padding-top:14px;margin-top:4px}.rules h4{margin:0 0 8px;font:700 15px var(--disp)}.rules .ot{white-space:pre-line;line-height:1.55;margin:0 0 10px}.rules .face{font-weight:700;margin-top:8px}
+.ms{width:1.05em;height:1.05em;vertical-align:-.15em;margin:0 1px}.kws{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.kws button{padding:4px 10px;border-radius:99px;font-size:13px}.kws button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,var(--raised))}
+.kwx{background:var(--bg);border-radius:12px;padding:10px 12px;margin:6px 0 10px;line-height:1.5}.rules details{margin-top:6px}.rules summary{cursor:pointer;color:var(--dim)}.rules li{margin:8px 0;line-height:1.5}
 .insights{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
 .panel2{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:20px;min-width:0}
 .ihead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.ihead h3{margin:0;font:700 17px var(--disp)}
@@ -172,6 +199,7 @@ footer .row{margin-bottom:14px}
 <div class="wrap">
 <header>
   <div class="logo">Spellbinder</div>
+  <button id="playBtn">Play</button>
   <button id="friendsBtn" hidden>Friends</button>
   <button id="accBtn" hidden>Sign in</button>
   <button class="primary" id="addBtn">Add card</button>
@@ -194,6 +222,7 @@ footer .row{margin-bottom:14px}
   <section class="insights" id="insights" hidden>
     <div class="panel2"><div class="ihead"><h3>Where the value is</h3><div class="seg" id="brkSeg"><button type="button" data-b="colour">Colour</button><button type="button" data-b="set">Set</button></div></div><div class="ringwrap" id="ring"></div></div>
     <div class="panel2"><div class="ihead"><h3>Biggest movers</h3></div><div id="movList"></div></div>
+    <div class="panel2 says" id="says"></div>
   </section>
   <div class="bar">
     <input id="filter" type="search" placeholder="Filter by name, set or type" aria-label="Filter collection">
@@ -245,6 +274,7 @@ footer .row{margin-bottom:14px}
     <label class="wide">Tags<input id="tags" type="text" maxlength="200" placeholder="e.g. trade binder, angels deck"></label>
     <div class="wide meta" id="ePrice"></div>
     <div class="wide row"><button class="primary" id="save">Add to portfolio</button><button type="button" id="wishBtn">Add to wishlist</button><button type="button" id="moveBtn" hidden>Move to collection</button><button type="button" id="remove">Remove</button></div>
+    <div class="wide rules" id="eRules"></div>
   </form></div>
 </dialog>
 <dialog id="friendDlg"><div class="dh"><h2>Friends</h2><button data-close>Close</button></div>
@@ -256,6 +286,9 @@ footer .row{margin-bottom:14px}
     <h3>Shared with you</h3><div class="flist" id="inList"></div>
     <h3>You share with</h3><div class="flist" id="outList"></div>
   </div>
+</dialog>
+<dialog id="playDlg" aria-label="Play"><div class="ptop"><div class="seg" id="playTabs"><button type="button" data-pt="life">Life counter</button><button type="button" data-pt="log">Game log</button></div><button type="button" data-close>Close</button></div>
+  <div id="lifeView"></div><div id="logView" hidden></div>
 </dialog>
 <dialog id="cmpDlg"><div class="dh"><h2 id="cmpTitle">Compare</h2><button data-close>Close</button></div><div id="cmpBody"></div></dialog>
 <dialog id="authDlg"><div class="dh"><h2>Your account</h2><button data-close>Close</button></div>
@@ -324,7 +357,13 @@ const kindOf=c=>{const p=c.promo_types||[],f=c.frame_effects||[],fin=c.finishes|
   if(p.includes("stamped"))k.push("Planeswalker stamp");if(p.includes("datestamped"))k.push("Date stamped");
   if(fin.length&&!fin.includes("nonfoil"))k.push(fin.includes("etched")&&!fin.includes("foil")?"Etched only":"Foil only");
   return k.join(" · ")||"Regular"};
-const slim=c=>({id:c.id,name:c.name,kind:kindOf(c),set:c.set_name,code:c.set,num:c.collector_number,rarity:c.rarity,type:c.type_line||"",
+const roleOf=c=>{const t=[c.oracle_text,...(c.card_faces||[]).map(f=>f.oracle_text)].filter(Boolean).join("\n"),land=/\bLand\b/.test(c.type_line||""),r=[];
+  if(/\b(destroy|exile)s? (target|each|all|up to \w+ target)[^.]*?(creature|permanent|artifact|enchantment|planeswalker)|deals? (\d+|X|that much) damage to (any target|target [^.]*creature|each creature|each other creature|target player or planeswalker)|\bfights?\b|gets -\d+\/-\d+|-X\/-X/i.test(t))r.push("removal");
+  if(!land&&/\badd \{[WUBRGC]|\badd (one|two|three) mana|search your library for (a|up to \w+) (basic )?(land|forest|plains|island|swamp|mountain)/i.test(t))r.push("ramp");
+  if(/\bdraws? (a|an additional|two|three|four|X|that many) cards?/i.test(t))r.push("draw");
+  if(/\bcounter target (spell|creature spell|noncreature spell)/i.test(t))r.push("counter");
+  return r};
+const slim=c=>({id:c.id,name:c.name,kind:kindOf(c),cmc:c.cmc??0,kw:(c.keywords||[]).slice(0,12),roles:roleOf(c),set:c.set_name,code:c.set,num:c.collector_number,rarity:c.rarity,type:c.type_line||"",
   colors:c.colors||c.card_faces?.[0]?.colors||[],img:(c.image_uris||c.card_faces?.[0]?.image_uris||{}).normal||"",
   back:c.image_uris?"":(c.card_faces?.[1]?.image_uris?.normal||""),finishes:c.finishes||["nonfoil"],released:c.released_at,prices:c.prices||{},at:Date.now()});
 const SUF={nonfoil:"",foil:"_foil",etched:"_etched"};
@@ -385,6 +424,61 @@ function drawSetBar(){const bar=$("setBar");bar.hidden=!setFilter||view==="sets"
   $("setName").textContent=x?x.name:setFilter.toUpperCase();$("setSym").innerHTML=x&&safeIcon(x.icon)?`<img src="${esc(x.icon)}" alt="">`:"";
   const got=x?[...nums].filter(n=>{const v=parseInt(n);return String(v)===n&&v>=1&&v<=x.size}).length||Math.min(nums.size,x.size):nums.size;
   $("setPct").textContent=x?`${got} / ${x.size} · ${Math.floor(Math.min(100,got/x.size*100))}% complete`:""}
+
+/* Card explanations: rules text, keywords in plain English, official rulings */
+const GLOSS={flying:"Can only be blocked by creatures with flying or reach.",reach:"Can block creatures with flying.",vigilance:"Attacking doesn't tap this creature, so it can still block on your opponent's turn.",haste:"Can attack (and use tap abilities) the turn it comes into play, instead of waiting a turn.",trample:"If it deals more damage than needed to kill its blockers, the extra goes through to the player.",deathtouch:"Any amount of damage it deals to a creature is enough to destroy that creature.",lifelink:"Damage it deals also gains you that much life.",
+"first strike":"Deals its combat damage before creatures without first strike, so it can kill a blocker before being hit back.","double strike":"Deals combat damage twice: once in the first-strike step, then again normally.",menace:"Can't be blocked except by two or more creatures.",defender:"Can't attack.",hexproof:"Your opponents can't target it with spells or abilities. You still can.",shroud:"Nobody can target it, not even you.",indestructible:"Damage and 'destroy' effects don't kill it. It can still be exiled, sacrificed or shrunk to 0 toughness.",flash:"You can cast it at any time you could cast an instant, even on your opponent's turn.",
+ward:"Whenever an opponent targets it, they must pay the ward cost or their spell or ability is countered.",protection:"Can't be blocked, targeted, damaged or enchanted by anything with the named quality.",prowess:"Gets +1/+1 until end of turn whenever you cast a spell that isn't a creature.",equip:"Pay the cost to attach this Equipment to a creature you control. Only when you could cast a sorcery.",enchant:"Says what this Aura can be attached to.",scry:"Look at that many cards from the top of your library, then put any of them on the bottom and the rest back on top in any order.",surveil:"Look at that many cards from the top of your library, then put any into your graveyard and the rest back on top in any order.",
+mill:"Put that many cards from the top of a library into its owner's graveyard.",fight:"Each creature deals damage equal to its power to the other.",flashback:"You can cast it again from your graveyard by paying the flashback cost, then it's exiled.",kicker:"An optional extra cost you can pay when casting for a bonus effect.",cycling:"Pay the cycling cost and discard this card to draw a card.",landfall:"Triggers whenever a land enters the battlefield under your control.",convoke:"Your creatures can help cast this: tap one to pay for {1} or one mana of its colour.",
+cascade:"When you cast it, reveal cards from the top of your library until you hit a cheaper nonland card. You may cast that card for free.",adapt:"If it has no +1/+1 counters, put that many +1/+1 counters on it.",explore:"Reveal the top card of your library. If it's a land, put it in your hand. Otherwise put a +1/+1 counter on this creature, and you may put the card in your graveyard.",
+treasure:"A Treasure is a token you can sacrifice to add one mana of any colour.",food:"A Food is a token you can pay {2}, tap and sacrifice to gain 3 life.",investigate:"Create a Clue token. You can pay {2} and sacrifice it to draw a card.",proliferate:"Choose any number of things that have counters, and give each one more of a counter it already has.",transform:"Turn this double-faced card over to its other side.",
+"partner":"In Commander, you can have two commanders if both have partner.",escape:"You can cast it from your graveyard by paying the escape cost and exiling other cards from your graveyard.",affinity:"Costs {1} less for each of the named thing you control.",delve:"Each card you exile from your graveyard while casting it pays for {1}.",crew:"Tap creatures with that much total power to turn this Vehicle into a creature until end of turn.",
+"mana value":"The total amount of mana in a card's cost. {2}{G} has mana value 3.",storm:"When you cast it, copy it for each other spell cast before it this turn.",infect:"Deals damage to creatures as -1/-1 counters and to players as poison counters. Ten poison counters and a player loses.",toxic:"Players dealt combat damage by it also get that many poison counters. Ten poison counters and a player loses.",
+"split second":"While it's on the stack, nobody can cast spells or use most abilities.",ninjutsu:"Return an unblocked attacker you control to your hand and put this onto the battlefield tapped and attacking.",teamwork:"An extra cost: tap creatures you control with the listed total power for a bonus.",
+"power-up":"An ability you can only activate once. It costs less on the turn this creature entered.",backup:"When it enters, put that many +1/+1 counters on target creature. If that's another creature, it also gains this creature's abilities this turn.",
+"ascend":"If you control ten or more permanents, you get the city's blessing for the rest of the game.",bargain:"You may sacrifice an artifact, enchantment or token as you cast this for a bonus.","living weapon":"When this Equipment enters, create a 0/0 Germ token and attach this to it.",
+"start your engines!":"You get a speed of 1 if you have none. Once each turn, when an opponent loses life, your speed goes up, to a maximum of 4.",offspring:"Pay the offspring cost as you cast it to also get a 1/1 token copy.",
+"exhaust":"An ability you can activate only once.",gift:"You may promise an opponent a gift as you cast this. If you do, they get it and you get a bonus.",
+};
+const sym=t=>esc(t).replace(/\{([^}]{1,6})\}/g,(m,x)=>{const f=x.replace(/\//g,"").toUpperCase();return/^[0-9A-Z½∞]{1,4}$/.test(f)?`<img class="ms" src="https://svgs.scryfall.io/card-symbols/${f}.svg" alt="{${esc(x)}}" title="{${esc(x)}}">`:m});
+const ORC=new Map();let rulesTok=0;
+async function drawRules(){const box=$("eRules"),c=cur&&cur.card,tok=++rulesTok;if(!box)return;box.innerHTML="";if(!c||!/^[0-9a-f-]{36}$/i.test(c.id))return;
+  box.innerHTML='<p class="meta">Loading what it does…</p>';
+  try{let d=ORC.get(c.id);if(!d){const j=await api("/cards/"+c.id);d={faces:j.card_faces&&!j.oracle_text?j.card_faces.map(f=>({n:f.name,t:f.oracle_text||"",pt:f.power!=null?f.power+"/"+f.toughness:f.loyalty?"Loyalty "+f.loyalty:""})):[{n:"",t:j.oracle_text||"",pt:j.power!=null?j.power+"/"+j.toughness:j.loyalty?"Loyalty "+j.loyalty:""}],kw:j.keywords||[],cost:j.mana_cost||j.card_faces?.[0]?.mana_cost||"",cmc:j.cmc,rulings:j.rulings_uri?null:[]};ORC.set(c.id,d)}
+    if(tok!==rulesTok)return;
+    const kws=d.kw.map(k=>k.toLowerCase());
+    box.innerHTML=`<h4>What it does</h4>${d.cost?`<p class="meta">Costs ${sym(d.cost)} · mana value ${+d.cmc||0}</p>`:""}`+d.faces.map(f=>`${f.n&&d.faces.length>1?`<div class="face">${esc(f.n)}</div>`:""}<p class="ot">${sym(f.t)||'<span class="meta">No rules text.</span>'}${f.pt?`\n<span class="meta">${esc(f.pt)}</span>`:""}</p>`).join("")+
+      (kws.length?`<div class="meta">Tap a keyword to see what it means:</div><div class="kws">${kws.map(k=>`<button type="button" data-kw="${esc(k)}" aria-pressed="false">${esc(k[0].toUpperCase()+k.slice(1))}</button>`).join("")}</div><div class="kwx" id="kwx" hidden></div>`:"")+
+      `<details id="rulD"><summary>Official rulings</summary><div id="rulL" class="meta">Loading…</div></details>`;
+    $("rulD").ontoggle=async()=>{if(!$("rulD").open||d.rulings)return showRul(d);try{const j=await api("/cards/"+c.id+"/rulings");d.rulings=(j.data||[]).map(r=>({d:r.published_at,t:r.comment}))}catch(e){d.rulings=[]}if(tok===rulesTok)showRul(d)}}
+  catch(e){if(tok===rulesTok)box.innerHTML='<p class="meta">Couldn\'t load the rules text right now.</p>'}}
+function showRul(d){$("rulL").innerHTML=d.rulings&&d.rulings.length?`<ul>${d.rulings.map(r=>`<li>${sym(r.t)} <span class="meta">(${esc(r.d)})</span></li>`).join("")}</ul>`:"No official rulings for this card."}
+$("eRules").onclick=e=>{const b=e.target.closest("[data-kw]");if(!b)return;const on=b.getAttribute("aria-pressed")!=="true";$("eRules").querySelectorAll("[data-kw]").forEach(x=>x.setAttribute("aria-pressed","false"));
+  const x=$("kwx");if(!on){x.hidden=true;return}b.setAttribute("aria-pressed","true");const k=b.dataset.kw;x.hidden=false;x.innerHTML=`<b>${esc(k[0].toUpperCase()+k.slice(1))}:</b> ${sym(GLOSS[k]||"No simple explanation for this one yet. The rulings below, or the card's own text, explain how it works.")}`};
+
+/* "Your collection says…": a plain-English read of what you own */
+let saysOpen=lsGet("spellbinder.says")==="1";
+function renderSays(){const el=$("says"),items=own().filter(i=>i.card.roles);if(!el)return;if(items.length<5){el.hidden=true;return}el.hidden=false;
+  const n=items.reduce((a,i)=>a+i.qty,0),cnt=f=>items.filter(f).reduce((a,i)=>a+i.qty,0),T=t=>i=>new RegExp("\\b"+t+"\\b").test(i.card.type);
+  const lands=cnt(T("Land")),spells=n-lands,creat=cnt(T("Creature")),inst=cnt(i=>/\b(Instant|Sorcery)\b/.test(i.card.type)),role=r=>cnt(i=>i.card.roles.includes(r));
+  const nl=items.filter(i=>!/\bLand\b/.test(i.card.type)),avg=nl.length?nl.reduce((a,i)=>a+(i.card.cmc||0)*i.qty,0)/Math.max(1,spells):0;
+  const NAMES={W:"white",U:"blue",B:"black",R:"red",G:"green"},cc={};for(const i of nl)for(const c of i.card.colors)cc[c]=(cc[c]||0)+i.qty;
+  const top=Object.entries(cc).sort((a,b)=>b[1]-a[1]),two=top.slice(0,2),pair=two.length===2?two.map(([c])=>NAMES[c]).join("-"):two.length?NAMES[two[0][0]]:"";
+  const share=spells?Math.round(nl.filter(i=>!i.card.colors.length||i.card.colors.every(c=>two.some(([t])=>t===c))).reduce((a,i)=>a+i.qty,0)/spells*100):0;
+  const kw={};for(const i of nl)for(const k of i.card.kw||[])kw[k]=(kw[k]||0)+i.qty;const topKw=Object.entries(kw).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>k.toLowerCase());
+  const rem=role("removal"),ramp=role("ramp"),draw=role("draw"),pc=x=>spells?x/spells:0;
+  const tips=[];
+  if(pair&&share>=50)tips.push(`A ${pair} deck could use ${share}% of your non-land cards, so that's the natural deck to build first.`);
+  if(pc(rem)<.08)tips.push(`You're light on removal (${rem} card${rem===1?"":"s"} that can kill or exile a creature). Most decks want 6 to 8. Look for cards that say "destroy target creature", "exile target creature" or "deals damage to any target".`);
+  else tips.push(`You've got ${rem} removal spells, which is a healthy number for answering your opponent's best creature.`);
+  if(avg>3.6)tips.push(`Your spells are on the expensive side (average mana value ${avg.toFixed(1)}). Cheaper cards (1 to 3 mana) let you do things in the early turns, so a deck needs plenty of them.`);
+  if(ramp<4&&avg>3.2)tips.push("A few ramp cards (ones that add mana or fetch extra lands) would help you cast your big stuff sooner.");
+  if(draw<3)tips.push("Card draw keeps you from running out of things to do. Cards that say \"draw a card\" are worth holding on to.");
+  if(lands<n*.1&&n>=40)tips.push("A 60-card deck usually runs about 24 lands, so you'll want basic lands to go with these. Those are free at most shops.");
+  const short=pair?`Mostly ${pair}, ${creat} creatures${topKw.length?`, lots of ${topKw.slice(0,2).join(" and ")}`:""}.`:`${creat} creatures across all colours.`;
+  el.innerHTML=`<div class="ihead"><h3>Your collection says…</h3><button type="button" id="saysBtn" aria-expanded="${saysOpen}">${saysOpen?"Less":"More"}</button></div><p>${esc(short)} ${esc(tips[0]||"")}</p>`+
+    (saysOpen?`<div class="stats"><span>${creat} creatures</span><span>${inst} instants &amp; sorceries</span><span>${lands} lands</span><span>Avg mana value ${avg.toFixed(1)}</span><span>${rem} removal</span><span>${ramp} ramp</span><span>${draw} card draw</span>${top.map(([c,v])=>`<span>${v} ${NAMES[c]}</span>`).join("")}</div>${tips.slice(1).map(t=>`<p>${esc(t)}</p>`).join("")}<p class="meta">Worked out from card types and rules text, so treat it as a rough guide.</p>`:"");
+  $("saysBtn").onclick=()=>{saysOpen=!saysOpen;lsSet("spellbinder.says",saysOpen?"1":"0");renderSays()}}
 function renderInsights(){
   const sec=$("insights"),rows=own().map(it=>({it,c:calc(it)})).filter(x=>x.c.value>0);
   sec.hidden=!rows.length||mode==="wish";if(sec.hidden)return;
@@ -457,7 +551,7 @@ function render(){
   $("tagSel").innerHTML='<option value="">All tags</option>'+tags.map(x=>`<option>${esc(x)}</option>`).join("");$("tagSel").value=tags.includes(tg)?tg:"";$("tagSel").hidden=!tags.length;
   const list=pool.filter(it=>!setFilter||it.card.code===setFilter).filter(it=>(!$("tagSel").value||(it.tags||[]).includes($("tagSel").value))).filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
     .sort((a,b)=>sort==="name"?a.card.name.localeCompare(b.card.name):sort==="new"?b.added-a.added:(calc(b)[sort]??-1e12)-(calc(a)[sort]??-1e12));
-  order=list.map(i=>i.id);lastList=list;renderInsights();renderSets();drawSetBar();renderBinder();
+  order=list.map(i=>i.id);lastList=list;renderInsights();renderSays();renderSets();drawSetBar();renderBinder();
   $("grid").innerHTML=list.map(it=>{const c=calc(it);return`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}${(it.tags||[]).map(x=>` <span class="chip">${esc(x)}</span>`).join("")}</div>${it.wish?wishLine(it,c):`<div class="price"><span>${gbp(c.value)}</span>${c.gain!=null&&Math.abs(c.gain)>=.005?`<span class="${c.gain>0?"up":"down"}" title="Change since you added it">${c.gain>0?"▲":"▼"} ${signed(c.gain)}</span>`:""}</div>`}</button>`}).join("");
   const e=$("empty");e.hidden=!!list.length||(view==="sets"&&mode==="own"&&own().length>0);
   e.innerHTML=pool.length?"No cards match those filters.":mode==="wish"?"<h2>Your wishlist is empty</h2><p>Search for a card, then choose Add to wishlist and set a target price.</p>":`<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
@@ -535,7 +629,7 @@ document.addEventListener("keydown",e=>{if(!/^Arrow(Left|Right)$/.test(e.key)||/
 function openEdit(it){cur=it;const c=it.card,isNew=!it.id;
   $("eTitle").textContent=c.name;$("eMeta").textContent=`${c.set} · #${c.num} · ${c.rarity} · ${c.type}${c.kind&&c.kind!=="Regular"?" · "+c.kind:""}`;eBack=false;$("ePrev").hidden=$("eNext").hidden=!it.id||order.length<2;
   $("finish").innerHTML=c.finishes.filter(f=>f in SUF).map(f=>`<option value="${f}">${f[0].toUpperCase()+f.slice(1)}</option>`).join("");
-  $("finish").value=it.finish||c.finishes[0];drawEditArt();$("cond").value=it.cond||"Near Mint";$("n").value=it.qty||1;
+  $("finish").value=it.finish||c.finishes[0];drawEditArt();drawRules();$("cond").value=it.cond||"Near Mint";$("n").value=it.qty||1;
   $("tags").value=(it.tags||[]).join(", ");$("target").value=it.target>0?it.target:"";const w=!!it.wish;$("qLab").hidden=w;$("n").required=!w;$("tLab").hidden=!(w||isNew);$("wishBtn").hidden=!isNew;$("moveBtn").hidden=!w||isNew;
   $("save").textContent=isNew?"Add to portfolio":w?"Save wishlist card":"Save changes";$("remove").hidden=isNew;$("remove").textContent="Remove";showPrice();if(!$("editDlg").open)$("editDlg").showModal()}
 function showPrice(){const u=unit(cur.card,$("finish").value),cond=$("cond").value,m=COND[cond]??1;
@@ -757,6 +851,97 @@ $("cmpBody").onclick=e=>{const C=CMP;if(!C)return;const b=e.target.closest("butt
   else if(d.open){C.open[d.open]=!C.open[d.open];drawCmp()}
   else if(d.more!=null){C.shown+=60;drawCmp()}
   else if(d.z){const [key,k]=d.z.split(":");zf=C.lists[key];zi=+k;eBack=false;drawZoom();$("zoomDlg").showModal();fitZoom()}};
+
+/* Play: life counter and game log */
+const LCOL=["#8f7bff","#4fd69c","#ffb86b","#5ab0ff","#ff7a85","#e6d36b"];
+const myName=()=>FR.me||"You";
+let L=(()=>{try{const x=JSON.parse(lsGet("spellbinder.life")||"null");if(x&&Array.isArray(x.p))return x}catch(e){}return null})()||{start:20,p:[{name:"You",life:20,poison:0},{name:"Opponent",life:20,poison:0}]};
+const saveL=()=>lsSet("spellbinder.life",JSON.stringify(L));let dlT={};
+function drawLife(){const v=$("lifeView"),n=L.p.length,narrow=innerWidth<innerHeight;
+  const cols=n===2?(narrow?1:2):2;v.innerHTML=`<div class="lset"><select id="lN" aria-label="Players">${[2,3,4].map(k=>`<option value="${k}"${k===n?" selected":""}>${k} players</option>`).join("")}</select><select id="lS" aria-label="Starting life">${[20,30,40].map(k=>`<option value="${k}"${k===L.start?" selected":""}>Start on ${k}${k===40?" (Commander)":""}</option>`).join("")}</select><span class="sp"></span><button type="button" id="lReset">New game</button><button type="button" class="primary" id="lEnd">Game over</button></div>
+    <div id="lWin" hidden></div><div class="lgrid" style="--cols:${cols}">${L.p.map((p,i)=>`<div class="lp${(n===2&&narrow&&i===0)||(n>2&&i<Math.ceil(n/2)&&narrow)?" flip":""}${p.life<=0||p.poison>=10?" dead":""}" style="--pc:${LCOL[i]}" data-i="${i}"><button type="button" class="tap m" data-d="-1" aria-label="${esc(p.name)} lose 1 life">−</button><button type="button" class="tap p" data-d="1" aria-label="${esc(p.name)} gain 1 life">+</button>
+      <div class="mid"><button type="button" class="nm" data-rn="${i}" title="Rename">${esc(p.name)}</button><div class="n" aria-live="polite">${p.life}<span class="dl" id="dl${i}"></span></div><div class="row2"><button type="button" data-d="-5">−5</button><button type="button" data-d="5">+5</button><button type="button" data-po="1" title="Poison counters">☠ ${p.poison}</button></div></div></div>`).join("")}</div>`;
+  $("lN").onchange=e=>{const k=+e.target.value;while(L.p.length<k)L.p.push({name:"Player "+(L.p.length+1),life:L.start,poison:0});L.p.length=k;saveL();drawLife()};
+  $("lS").onchange=e=>{L.start=+e.target.value;L.p.forEach(p=>{p.life=L.start;p.poison=0});saveL();drawLife()};
+  $("lReset").onclick=()=>{L.p.forEach(p=>{p.life=L.start;p.poison=0});L.dl={};saveL();drawLife()};
+  $("lEnd").onclick=()=>{const w=$("lWin"),alive=L.p.map((p,i)=>i).filter(i=>L.p[i].life>0&&L.p[i].poison<10);w.hidden=false;
+    w.innerHTML=`<div class="winpick"><b>Who won?</b>${L.p.map((p,i)=>`<button type="button" data-win="${i}"${alive.length===1&&alive[0]===i?' class="primary"':""}>${esc(p.name)}</button>`).join("")}<button type="button" data-win="-1">Draw</button><button type="button" data-win="x">Cancel</button></div>`}}
+$("lifeView").onclick=e=>{const b=e.target.closest("button");if(!b)return;const lp=b.closest(".lp");
+  if(b.dataset.win!=null){if(b.dataset.win==="x"){$("lWin").hidden=true;return}const w=+b.dataset.win;
+    GF={date:today(),format:L.start===40?"Commander":"Casual",players:L.p.map((p,i)=>({name:p.name,deck:"",won:i===w})),note:""};setPT("log");return}
+  if(b.dataset.rn!=null){renameP(+b.dataset.rn);return}
+  if(!lp)return;const i=+lp.dataset.i,p=L.p[i];
+  if(b.dataset.po){p.poison=(p.poison+1)%11}else{const d=+b.dataset.d;p.life+=d;L.dl=L.dl||{};L.dl[i]=(dlT[i]?L.dl[i]||0:0)+d;clearTimeout(dlT[i]);dlT[i]=setTimeout(()=>{dlT[i]=0;L.dl[i]=0;const x=$("dl"+i);if(x)x.classList.remove("on")},1400)}
+  saveL();const n=lp.querySelector(".n");n.firstChild.textContent=p.life;const x=$("dl"+i);if(x&&L.dl&&L.dl[i]){x.textContent=(L.dl[i]>0?"+":"")+L.dl[i];x.classList.add("on")}
+  lp.querySelector("[data-po]").textContent="☠ "+p.poison;lp.classList.toggle("dead",p.life<=0||p.poison>=10)};
+function renameP(i){const lp=document.querySelector(`.lp[data-i="${i}"] .nm`);if(!lp)return;const inp=document.createElement("input");inp.value=L.p[i].name;inp.maxLength=24;inp.setAttribute("list","gNames");inp.className="nm";inp.style.color="#11121d";inp.style.width="12em";
+  lp.replaceWith(inp);inp.focus();inp.select();const done=()=>{L.p[i].name=inp.value.trim().slice(0,24)||"Player "+(i+1);saveL();drawLife()};inp.onblur=done;inp.onkeydown=e=>{if(e.key==="Enter")inp.blur()}}
+addEventListener("resize",()=>{if($("playDlg").open&&!$("lifeView").hidden&&!document.activeElement?.closest?.(".lp"))drawLife()});
+
+/* Game log: signed in → Supabase "games" table; otherwise this browser only */
+const today=()=>new Date().toLocaleDateString("en-CA");
+let G={mine:[],friends:[],loaded:false,err:""},GF=null,GKEY="spellbinder.games";
+const pkey=p=>p.uid?"u:"+p.uid:"n:"+String(p.name||"").trim().toLowerCase();
+function cleanGame(g){if(!g||!Array.isArray(g.players))return null;return{id:String(g.id||""),date:/^\d{4}-\d{2}-\d{2}$/.test(g.date)?g.date:"",format:String(g.format||"").slice(0,30),note:String(g.note||"").slice(0,300),
+  players:g.players.slice(0,6).map(p=>({name:String(p.name||"?").slice(0,24),uid:typeof p.uid==="string"&&/^[\w-]{1,64}$/.test(p.uid)?p.uid:"",deck:String(p.deck||"").slice(0,40),won:!!p.won}))}}
+async function loadGames(){G.err="";
+  if(!db||!user){try{G.mine=(JSON.parse(lsGet(GKEY)||"[]")||[]).map(cleanGame).filter(Boolean)}catch(e){G.mine=[]}G.friends=[];G.loaded=true;return}
+  try{if(!FR.names[user.id])await loadFriends().catch(()=>{});
+    G.mine=(await all("games","id,data",user.id,"id")).map(r=>cleanGame(r.data)).filter(Boolean);G.friends=[];
+    for(const f of new Set([...FR.in])){try{const rows=await all("games","id,data",f,"id");for(const r of rows){const g=cleanGame(r.data);if(g&&g.players.some(p=>p.uid===user.id)){g.by=f;G.friends.push(g)}}}catch(e){}}
+  }catch(e){G.err=/games|schema cache|42P01|PGRST20/.test((e.message||"")+(e.code||""))?"setup":"load"}G.loaded=true}
+async function saveGame(g){if(!db||!user){const l=G.mine.filter(x=>x.id!==g.id);l.push(g);G.mine=l;lsSet(GKEY,JSON.stringify(l));return}
+  ok(await db.from("games").upsert({user_id:user.id,id:g.id,data:g}));G.mine=G.mine.filter(x=>x.id!==g.id).concat(g)}
+async function delGame(id){if(!db||!user){G.mine=G.mine.filter(x=>x.id!==id);lsSet(GKEY,JSON.stringify(G.mine));return}ok(await db.from("games").delete().eq("user_id",user.id).eq("id",id));G.mine=G.mine.filter(x=>x.id!==id)}
+function meKey(){return user?"u:"+user.id:"n:"+myName().toLowerCase()}
+function linkPlayer(p){const nm=p.name.trim(),lc=nm.toLowerCase();p.name=nm;
+  if(user&&(lc==="you"||lc==="me"||lc===(FR.me||"").toLowerCase())){p.uid=user.id;p.name=FR.me||"You";return p}
+  if(user){const hit=Object.entries(FR.names).find(([id,n])=>n.toLowerCase()===lc);if(hit)p.uid=hit[0]}return p}
+function gameStats(games){const me=meKey(),mine=games.filter(g=>g.players.some(p=>pkey(p)===me)).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  const res=g=>{const p=g.players.find(p=>pkey(p)===me);return g.players.some(x=>x.won)?(p.won?"W":"L"):"D"};
+  const w=mine.filter(g=>res(g)==="W").length,l=mine.filter(g=>res(g)==="L").length;let st=0,sk="";for(let i=mine.length-1;i>=0;i--){const r=res(mine[i]);if(!sk)sk=r;if(r!==sk)break;st++}
+  const h2h=new Map(),decks=new Map();
+  for(const g of mine){const r=res(g),p=g.players.find(p=>pkey(p)===me);
+    for(const o of g.players)if(pkey(o)!==me){const k=pkey(o),x=h2h.get(k)||{name:o.uid&&FR.names[o.uid]||o.name,w:0,l:0,d:0};x[r==="W"?"w":r==="L"?"l":"d"]++;h2h.set(k,x)}
+    if(p.deck){const k=p.deck.toLowerCase(),x=decks.get(k)||{name:p.deck,n:0,w:0};x.n++;if(r==="W")x.w++;decks.set(k,x)}}
+  return{n:mine.length,w,l,streak:st?`${st} ${sk==="W"?"win":sk==="L"?"loss":"draw"}${st>1?(sk==="L"?"es":"s"):""}`:"",h2h:[...h2h.values()].sort((a,b)=>(b.w+b.l+b.d)-(a.w+a.l+a.d)),decks:[...decks.values()].sort((a,b)=>b.n-a.n)}}
+function nameList(){const s=new Set([myName()]);Object.values(FR.names).forEach(n=>s.add(n));[...G.mine,...G.friends].forEach(g=>g.players.forEach(p=>s.add(p.name)));L.p.forEach(p=>s.add(p.name));return[...s].filter(Boolean).slice(0,60)}
+function deckList(){const s=new Set();[...G.mine,...G.friends].forEach(g=>g.players.forEach(p=>p.deck&&s.add(p.deck)));own().forEach(i=>(i.tags||[]).forEach(t=>/deck/i.test(t)&&s.add(t)));return[...s].slice(0,80)}
+async function drawLog(){const v=$("logView");if(!G.loaded){v.innerHTML='<p class="meta">Loading your games…</p>';await loadGames()}
+  if(G.err==="setup"){v.innerHTML='<p class="meta">The game log isn\'t set up yet. Run games.sql in the Supabase SQL Editor (it\'s in the repo), then reopen this.</p>';return}
+  const all_=[...G.mine,...G.friends].sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)),st=gameStats(all_),pct=st.n?Math.round(st.w/st.n*100):0;
+  const form=GF?`<form class="gform" id="gForm"><div class="top"><label>Date<input type="date" id="gDate" value="${esc(GF.date)}" required></label><label>Format<input id="gFmt" list="gFmts" value="${esc(GF.format)}" maxlength="30"></label></div>
+    <div class="meta">Players: type a name, pick who won. Use your friends' Spellbinder names so the game shows up for them too.</div>
+    ${GF.players.map((p,i)=>`<div class="pl"><label><input type="radio" name="gWon" value="${i}"${p.won?" checked":""}> Won</label><input class="pn" data-i="${i}" list="gNames" placeholder="Player name" value="${esc(p.name)}" maxlength="24" required><input class="deck" data-i="${i}" list="gDecks" placeholder="Deck (optional)" value="${esc(p.deck)}" maxlength="40"><button type="button" data-rmp="${i}"${GF.players.length<=2?" disabled":""} aria-label="Remove player">✕</button></div>`).join("")}
+    <div class="row"><button type="button" id="gAddP"${GF.players.length>=6?" disabled":""}>Add player</button><label style="display:flex;align-items:center;gap:6px"><input type="radio" name="gWon" value="-1"${GF.players.every(p=>!p.won)?" checked":""} style="width:auto"> Draw</label></div>
+    <label>Note<input id="gNote" maxlength="300" value="${esc(GF.note)}" placeholder="e.g. Lyra carried, Ben forgot his trigger"></label>
+    <div class="row"><button class="primary">${GF.id?"Save changes":"Save game"}</button><button type="button" id="gCancel">Cancel</button></div></form>`:"";
+  const res=g=>{const p=g.players.find(p=>pkey(p)===meKey());return!p?"":g.players.some(x=>x.won)?(p.won?"W":"L"):"D"};
+  v.innerHTML=`<datalist id="gNames">${nameList().map(n=>`<option value="${esc(n)}">`).join("")}</datalist><datalist id="gDecks">${deckList().map(n=>`<option value="${esc(n)}">`).join("")}</datalist><datalist id="gFmts"><option value="Casual"><option value="Commander"><option value="Draft"><option value="Sealed"></datalist>
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0;font-family:var(--disp)">Game log</h2>${GF?"":'<button type="button" class="primary" id="gNew">Log a game</button>'}</div>
+    ${!user||!db?'<p class="meta">Not signed in, so games are saved in this browser only.</p>':""}${G.err==="load"?'<p class="meta">Couldn\'t load games from your account. Check your connection.</p>':""}${form}
+    ${st.n?`<div class="gstats"><div><div class="meta">Your record</div><div class="big">${st.w}–${st.l}${st.n-st.w-st.l?`–${st.n-st.w-st.l}`:""}</div><div class="meta">${st.n} game${st.n===1?"":"s"} · ${pct}% wins${st.streak?` · on a ${st.streak} streak`:""}</div></div>
+      <div><div class="meta">Head to head</div><table>${st.h2h.slice(0,8).map(h=>`<tr><td>${esc(h.name)}</td><td>${h.w}–${h.l}${h.d?"–"+h.d:""}</td></tr>`).join("")}</table></div>
+      ${st.decks.length?`<div><div class="meta">Your decks</div><table>${st.decks.slice(0,8).map(d=>`<tr><td>${esc(d.name)}</td><td>${d.w}/${d.n} won · ${Math.round(d.w/d.n*100)}%</td></tr>`).join("")}</table></div>`:""}</div>`:(GF?"":'<p class="meta">No games yet. Log one here, or finish a game in the Life counter and pick the winner.</p>')}
+    <div class="glist">${all_.map(g=>`<div class="game"><div><div class="meta">${esc(g.date)}${g.format?" · "+esc(g.format):""}${res(g)?` · <b class="${res(g)==="W"?"up":res(g)==="L"?"down":""}">${{W:"Win",L:"Loss",D:"Draw"}[res(g)]}</b>`:""}${g.by?` · logged by ${esc(FR.names[g.by]||"a friend")}`:""}</div>
+      <div class="who">${g.players.map(p=>`<span class="${p.won?"w":""}">${p.won?"🏆 ":""}${esc(p.uid&&FR.names[p.uid]||p.name)}${p.deck?` <span class="meta">(${esc(p.deck)})</span>`:""}</span>`).join("")}</div>${g.note?`<div class="meta">${esc(g.note)}</div>`:""}</div>
+      ${g.by?"":`<div class="acts"><button type="button" data-ge="${esc(g.id)}">Edit</button><button type="button" data-gd="${esc(g.id)}">Delete</button></div>`}</div>`).join("")}</div>`;
+  const f=$("gForm");if(f){const sync_=()=>{GF.date=$("gDate").value;GF.format=$("gFmt").value;GF.note=$("gNote").value;f.querySelectorAll(".pn").forEach(x=>GF.players[+x.dataset.i].name=x.value);f.querySelectorAll(".deck").forEach(x=>GF.players[+x.dataset.i].deck=x.value);const w=f.querySelector("[name=gWon]:checked");GF.players.forEach((p,i)=>p.won=w&&+w.value===i)};
+    $("gAddP").onclick=()=>{sync_();GF.players.push({name:"",deck:"",won:false});drawLog()};$("gCancel").onclick=()=>{GF=null;drawLog()};
+    f.querySelectorAll("[data-rmp]").forEach(b=>b.onclick=()=>{sync_();GF.players.splice(+b.dataset.rmp,1);drawLog()});
+    f.onsubmit=async e=>{e.preventDefault();sync_();const g=cleanGame({...GF,id:GF.id||uid()});g.players=g.players.filter(p=>p.name.trim()).map(linkPlayer);
+      if(g.players.length<2)return toast("A game needs at least two players.");const b=f.querySelector(".primary");b.disabled=true;
+      try{await saveGame(g);GF=null;toast("Game saved");pop("Logged");drawLog()}catch(x){b.disabled=false;toast(x.message||"Couldn't save the game.")}}}
+  const nb=$("gNew");if(nb)nb.onclick=()=>{GF={date:today(),format:"Casual",players:[{name:myName(),deck:"",won:false},{name:"",deck:"",won:false}],note:""};drawLog()}}
+let gDelArm="";
+$("logView").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.ge){const g=G.mine.find(x=>x.id===b.dataset.ge);if(g){GF=JSON.parse(JSON.stringify(g));drawLog();$("logView").scrollTop=0}}
+  if(b.dataset.gd){if(gDelArm!==b.dataset.gd){gDelArm=b.dataset.gd;b.textContent="Tap again to delete";setTimeout(()=>{if(gDelArm===b.dataset.gd){gDelArm="";b.textContent="Delete"}},3000);return}
+    gDelArm="";try{await delGame(b.dataset.gd);toast("Game deleted");drawLog()}catch(x){toast(x.message||"Couldn't delete.")}}});
+function setPT(t){document.querySelectorAll("#playTabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.pt===t));$("lifeView").hidden=t!=="life";$("logView").hidden=t!=="log";lsSet("spellbinder.playTab",t);t==="life"?drawLife():drawLog()}
+$("playTabs").onclick=e=>{const b=e.target.closest("[data-pt]");if(b)setPT(b.dataset.pt)};
+$("playBtn").onclick=()=>{G.loaded=false;if(L.p[0]&&L.p[0].name==="You"&&FR.me)L.p[0].name=FR.me;$("playDlg").showModal();setPT(lsGet("spellbinder.playTab")||"life")};
+
 /* Send queued changes, then take the account's copy as the truth */
 function sync(){if(!db||!user)return syncing;
   return syncing=syncing.then(async()=>{if(!user)return;const id=user.id,mine=S;status("Syncing…");
@@ -790,9 +975,9 @@ function account(){
 async function freshen(){await loadFx();await sync();
   const m=dedupe(),b=ensureBase();if(m||b)changed();if(m)toast(`Merged ${m} duplicate entr${m>1?"ies":"y"}`)
   render();
-  if(S.items.length&&Date.now()-S.updated>864e5)await refresh(false);else if(S.items.length){snapshot();persist();render()}}
+  if(S.items.length&&(Date.now()-S.updated>864e5||S.items.some(i=>!i.card.roles)))await refresh(false);else if(S.items.length){snapshot();persist();render()}}
 function switchUser(u){if((u?.id||null)===(user?.id||null))return;
-  document.querySelectorAll("#editDlg[open],#friendDlg[open],#cmpDlg[open]").forEach(d=>d.close());FR={me:"",in:[],out:[],names:{}};
+  document.querySelectorAll("#editDlg[open],#friendDlg[open],#cmpDlg[open],#playDlg[open]").forEach(d=>d.close());G={mine:[],friends:[],loaded:false,err:""};GF=null;FR={me:"",in:[],out:[],names:{}};
   const fx=S.fx;user=u;S=read(storeKey());S.fx=S.fx||fx;syncState="";$("source").value=S.source;account();render();freshen()}
 $("accBtn").hidden=!db;$("accBtn").onclick=()=>{account();$("authDlg").showModal()};
 async function auth(create){if(!$("authForm").reportValidity())return;
