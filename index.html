@@ -706,6 +706,10 @@ $("addBtn").onclick=openAdd;
 $("empty").onclick=e=>{const a=e.target.dataset.act;if(a==="add")openAdd();if(a==="sample")sample(e.target)};
 $("grid").onclick=e=>{const b=e.target.closest("[data-id]");if(b)openEdit(S.items.find(i=>i.id===b.dataset.id))};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+/* tap the dimmed backdrop to close a popup (not the full-screen ones) */
+for(const id of ["addDlg","editDlg","friendDlg","cmpDlg","authDlg"]){const d=$(id);let downOut=false;
+  const out=e=>{if(e.target!==d)return false;const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
+  d.addEventListener("pointerdown",e=>downOut=out(e));d.addEventListener("click",e=>{if(downOut&&out(e))d.close();downOut=false})}
 ["filter","colour","sort"].forEach(i=>$(i).oninput=render);
 $("source").value=S.source;$("source").onchange=()=>{S.source=$("source").value;changed()};
 $("refresh").onclick=()=>refresh(true);
@@ -1032,6 +1036,7 @@ function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck"
   const sec=(title,rows)=>rows.length?`<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a,r)=>a+r.n,0)})</span></h3>${rows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.x&&r.n<r.x.owned?"":" disabled"}>+</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}</div>`:"";
   const cre=I.rows.filter(r=>r.c&&/\bCreature\b/.test(r.c.type)&&!isLand(r.c)),sp=I.rows.filter(r=>!(r.c&&(/\bCreature\b/.test(r.c.type)||isLand(r.c))));
   const inDeck=new Set(d.cards.map(c=>fname(c.name))),spare=[...P.values()].filter(x=>!inDeck.has(fname(x.name))&&(isLand(x.it.card)?landFits(x.it.card,d.cols):fits(x.it.card,d.cols))).sort((a,b)=>(themeHit(b.it.card,d.theme)-themeHit(a.it.card,d.theme))||((b.it.card.roles||[]).length-(a.it.card.roles||[]).length));
+  const keepW=DK&&$("dkWorth")&&v.dataset.deck===d.id?$("dkWorth").innerHTML:"",keepL=$("dkLands")&&v.dataset.deck===d.id?$("dkLands").innerHTML:"";v.dataset.deck=d.id;dkSig=ownSig();
   v.innerHTML=`<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name"><button type="button" id="dkBack">‹ All decks</button>${saved?`<button type="button" id="dkDel">Delete</button>`:`<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
     <p class="meta">${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total!==d.size?` (aim for ${d.size})`:""}${saved?" · saved, changes save automatically":" · not saved yet"}</p>
     <div class="dstats"><div><div class="meta">Mana curve</div><div class="curve">${I.curve.map((k,i)=>`<div><span>${k||""}</span><i style="height:${k/mx*70}px"></i>${i===6?"6+":i}</div>`).join("")}</div></div>
@@ -1050,6 +1055,7 @@ function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck"
   if($("dkSave"))$("dkSave").onclick=async()=>{try{d.name=$("dkName").value.trim()||d.name;await saveDeck(cleanDeck(d));DK=D.list.find(x=>x.id===d.id);toast("Deck saved");pop("Saved");drawDeck()}catch(x){toast(x.message||"Couldn't save the deck.")}};
   if($("dkDel"))$("dkDel").onclick=async e=>{const b=e.target;if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Tap again to delete";setTimeout(()=>{b.dataset.arm="";b.textContent="Delete"},3000);return}
     try{await delDeck(d.id);DK=null;toast("Deck deleted");drawDeck()}catch(x){toast(x.message||"Couldn't delete.")}};
+  if(keepW)$("dkWorth").innerHTML=keepW;if(keepL&&$("dkLands"))$("dkLands").innerHTML=keepL;
   loadWorth(d)}
 let saveT;function autosave(){if(!DK||!D.list.some(x=>x.id===DK.id))return;clearTimeout(saveT);saveT=setTimeout(()=>saveDeck(cleanDeck(DK)).then(()=>{const i=D.list.findIndex(x=>x.id===DK.id);if(i>=0)D.list[i]=Object.assign(DK,D.list[i])}).catch(()=>toast("Couldn't save your deck changes.")),600)}
 $("deckView").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=DK,ds=b.dataset;
@@ -1077,7 +1083,8 @@ async function loadWorth(d){const box=$("dkWorth"),ci=(d.cols.join("")||"c").toL
   if(d.cols.length>1){const lb=$("dkLands");try{const {key,list}=await sfList([`id<=${ci} -id:c t:land -t:basic game:paper usd<=3`]);if(DK!==d)return;
     const l=list.filter(c=>!ownd.has(fname(c.name))&&landFits(c,d.cols)).slice(0,10).sort((a,b)=>(unit(a,"nonfoil")?.v||99)-(unit(b,"nonfoil")?.v||99));
     lb.innerHTML=l.length?l.map(c=>worthRow(c,key,wished,landWhy(c))).join(""):'<p class="meta">Nothing obvious to add.</p>'}catch(e){if(DK===d)lb.innerHTML='<p class="meta">Couldn\'t reach Scryfall right now.</p>'}}}
-$("editDlg").addEventListener("close",()=>{if($("deckDlg").open&&DK){const y=$("deckView").scrollTop;drawDeck();$("deckView").scrollTop=y}});
+const ownSig=()=>own().map(i=>i.card.name+i.qty).join("|");let dkSig="";
+$("editDlg").addEventListener("close",()=>{if(!$("deckDlg").open||!DK||ownSig()===dkSig)return;const v=$("deckView"),y=v.scrollTop;drawDeck();v.scrollTop=y;requestAnimationFrame(()=>v.scrollTop=y)});
 $("deckBtn").onclick=async()=>{DK=null;$("deckDlg").showModal();drawDeck();await loadDecks();if($("deckDlg").open&&!DK)drawDeck()};
 
 /* Send queued changes, then take the account's copy as the truth */
