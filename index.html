@@ -206,6 +206,11 @@ footer .row{margin-bottom:14px}
 .pknet{font:700 22px var(--disp)}.pkfin{padding:4px 10px;font-size:12px;border-radius:99px}.pkfin[aria-pressed=true]{background:linear-gradient(120deg,#ffd6f2,#c9f1ff,#fff3b8);color:#11121d;border-color:transparent}
 .pklist{display:flex;flex-direction:column;gap:10px;margin-top:12px}.pkrow{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:center}
 .pkrow .sym img{width:28px;height:28px;filter:invert(1)}.pkrow .thumbs{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap}.pkrow .thumbs img{width:44px;aspect-ratio:488/680;border-radius:4px}
+#preDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:12px max(12px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom))}
+#preDlg[open]{display:flex;flex-direction:column;gap:12px}#preView{flex:1;min-height:0;overflow:auto;max-width:1000px;width:100%;margin:0 auto}
+.prlist{display:flex;flex-direction:column;gap:8px;margin-top:10px}.prrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);text-align:left;color:inherit;font:inherit;width:100%}
+.prrow b{display:block}.prrow .sym img{width:26px;height:26px;filter:invert(1)}.prrow>span:first-child{display:flex;align-items:center;gap:12px;min-width:0}
+#prPaste{width:100%;min-height:180px;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px}
 .since{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,var(--panel)),var(--panel));border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:16px;position:relative;animation:sinceIn .5s ease both}
 .since h3{margin:0 0 8px;font:700 16px var(--disp)}.since ul{margin:0;padding-left:18px;line-height:1.7}.since .x{position:absolute;top:10px;right:10px;padding:4px 10px}
 @keyframes sinceIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
@@ -319,7 +324,7 @@ footer .row{margin-bottom:14px}
 </footer>
 </div>
 
-<dialog id="addDlg"><div class="dh"><h2>Add a card</h2><span class="row"><button type="button" id="packBtn">📦 Log a pack</button><button data-close>Close</button></span></div>
+<dialog id="addDlg"><div class="dh"><h2>Add a card</h2><span class="row"><button type="button" id="preBtn">🎁 Pre-made deck</button><button type="button" id="packBtn">📦 Log a pack</button><button data-close>Close</button></span></div>
   <input id="q" type="search" placeholder="Start typing a card name, e.g. Serra Angel" aria-label="Card name" autocomplete="off">
   <button type="button" id="backSugg" hidden style="margin-top:12px">&#8249; Back to name results</button>
   <div class="sugg" id="sugg"></div><div class="meta" id="status"></div><div class="prints" id="prints"></div>
@@ -362,6 +367,7 @@ footer .row{margin-bottom:14px}
 <dialog id="packDlg" aria-label="Packs"><div class="ptop"><h2 id="pkTitle" style="margin:0;font-family:var(--disp)">Packs</h2><button type="button" data-close>Close</button></div><div id="packView"></div></dialog>
 <dialog id="badgeDlg" aria-label="Badges"><div class="dh"><div><h2 style="margin:0">Badges</h2><div class="meta" id="bdgCount"></div></div><button data-close>Close</button></div><div id="bdgView"></div></dialog>
 <div id="bdgPop" popover="manual" aria-live="polite"></div>
+<dialog id="preDlg" aria-label="Pre-made decks"><div class="ptop"><h2 id="prTitle" style="margin:0;font-family:var(--disp)">Pre-made decks</h2><button type="button" data-close>Close</button></div><div id="preView"></div></dialog>
 <dialog id="cmpDlg"><div class="dh"><h2 id="cmpTitle">Compare</h2><button data-close>Close</button></div><div id="cmpBody"></div></dialog>
 <dialog id="authDlg"><div class="dh"><h2>Your account</h2><button data-close>Close</button></div>
   <form class="fields" id="authForm">
@@ -1028,9 +1034,9 @@ $("playBtn").onclick=()=>{G.loaded=false;if(!D.loaded)loadDecks().catch(()=>{});
 const CNAME={W:"White",U:"Blue",B:"Black",R:"Red",G:"Green"},BASIC={W:"Plains",U:"Island",B:"Swamp",R:"Mountain",G:"Forest"};
 let D={list:[],loaded:false},DK=null,dkForm={cols:[],theme:"",size:60},WORTH=new Map(),zWho="";
 const DKEY="spellbinder.decks";
-function cleanDeck(d){if(!d||d.kind!=="deck"||!Array.isArray(d.cards))return null;const L={};for(const c of "WUBRG")L[c]=Math.max(0,Math.min(60,parseInt(d.lands?.[c])||0));
-  return{id:String(d.id||"").slice(0,64),kind:"deck",name:String(d.name||"Untitled deck").slice(0,40),cols:(d.cols||[]).filter(c=>CNAME[c]),theme:String(d.theme||"").slice(0,30),size:d.size===40?40:60,lands:L,updated:+d.updated||0,
-    cards:d.cards.slice(0,80).map(c=>({name:String(c.name||"").slice(0,80),cid:String(c.cid||"").slice(0,64),n:Math.max(1,Math.min(99,parseInt(c.n)||1)),why:String(c.why||"").slice(0,80)})).filter(c=>c.name)}}
+function cleanDeck(d){if(!d||d.kind!=="deck"||!Array.isArray(d.cards))return null;const L={};for(const c of "WUBRG")L[c]=Math.max(0,Math.min(99,parseInt(d.lands?.[c])||0));
+  return{id:String(d.id||"").slice(0,64),kind:"deck",name:String(d.name||"Untitled deck").slice(0,40),cols:(d.cols||[]).filter(c=>CNAME[c]),theme:String(d.theme||"").slice(0,30),size:d.size===40?40:d.size===100?100:60,lands:L,updated:+d.updated||0,
+    cards:d.cards.slice(0,110).map(c=>({name:String(c.name||"").slice(0,80),cid:String(c.cid||"").slice(0,64),n:Math.max(1,Math.min(99,parseInt(c.n)||1)),why:String(c.why||"").slice(0,80)})).filter(c=>c.name)}}
 async function loadDecks(){if(!db||!user){try{D.list=(JSON.parse(lsGet(DKEY)||"[]")||[]).map(cleanDeck).filter(Boolean)}catch(e){D.list=[]}D.loaded=true;return}
   try{D.list=(await all("games","id,data",user.id,"id")).filter(r=>r.id.startsWith("deck:")).map(r=>cleanDeck(r.data)).filter(Boolean);D.err=""}catch(e){D.err=/games|schema cache|42P01|PGRST20/.test((e.message||"")+(e.code||""))?"setup":"load";D.list=[]}D.loaded=true}
 async function saveDeck(d){setTimeout(queueBadges,50);d.updated=Date.now();if(!db||!user){D.list=D.list.filter(x=>x.id!==d.id).concat(d);lsSet(DKEY,JSON.stringify(D.list));return}
@@ -1071,7 +1077,7 @@ function deckInfo(d){const P=pool(),rows=d.cards.map(o=>{const x=P.get(fname(o.n
     if(/\bCreature\b/.test(c.type))types.Creatures+=r.n;else if(/\b(Instant|Sorcery)\b/.test(c.type))types["Instants & sorceries"]+=r.n;else types.Other+=r.n;
     const ro=c.roles||[];if(ro.includes("removal"))rem+=r.n;if(ro.includes("draw"))draw+=r.n;if(ro.includes("ramp"))ramp+=r.n}
   return{rows,lrows,spells,lands,total:spells+lands,curve,cc,types,rem,draw,ramp,avg:spells?cmcSum/spells:0}}
-function deckTips(d,I){const t=[],target=d.size===40?23:36;
+function deckTips(d,I){const t=[],target=d.size===40?23:d.size===100?62:36;
   if(I.spells<target)t.push(`Only ${I.spells} of your cards fit, short of the ${target} spells a ${d.size}-card deck wants. "Cards worth getting" below shows what would fill it out, or loosen the colours or theme.`);
   if(I.rem<(d.size===40?3:5))t.push(`${I.rem} removal spell${I.rem===1?"":"s"}. Aim for ${d.size===40?"3–5":"5–8"} so you can deal with your opponent's best creature.`);
   if(I.types.Creatures<(d.size===40?13:16))t.push(`${I.types.Creatures} creatures is on the low side for a casual deck. Around ${d.size===40?"15":"18–22"} keeps you attacking.`);
@@ -1386,6 +1392,82 @@ let afterTok=0;async function afterFresh(){const t=++afterTok;$("since").hidden=
   try{if(db&&user)await loadFriends().catch(()=>{});await loadDecks().catch(()=>{});await loadGames().catch(()=>{});await loadPacks().catch(()=>{});if(!SETS)await loadSets()?.catch?.(()=>{});await loadBadgeStore()}catch(e){}
   if(t!==afterTok)return;badgesReady=true;checkBadges();await sinceCheck().catch(()=>{})}
 
+
+/* ---------- Pre-made decks: add a whole boxed deck, and take it back out again ---------- */
+let PRE={idx:null,idxErr:"",added:[],loaded:false},PV=null;const PREKEY="spellbinder.precons";
+function cleanBatch(b){if(!b||b.kind!=="precon"||!Array.isArray(b.cards))return null;return{id:String(b.id||"").slice(0,64),kind:"precon",name:String(b.name||"Pre-made deck").slice(0,60),src:String(b.src||"").slice(0,90),date:/^\d{4}-\d{2}-\d{2}$/.test(b.date)?b.date:today(),deck:String(b.deck||"").slice(0,64),
+  cards:b.cards.slice(0,400).map(c=>({cid:String(c.cid||"").slice(0,64),name:String(c.name||"").slice(0,80),finish:["foil","etched"].includes(c.finish)?c.finish:"nonfoil",n:Math.max(1,Math.min(99,parseInt(c.n)||1))})).filter(c=>c.cid)}}
+async function loadPre(){if(PRE.idx===null&&!PRE.idxErr){try{const r=await fetch("precons/index.json",{cache:"no-cache"});if(!r.ok)throw 0;const j=await r.json();PRE.idx=Array.isArray(j)?j.filter(x=>x&&typeof x.id==="string"&&/^[a-z0-9-]{1,90}$/.test(x.id)):[]}catch(e){PRE.idx=[];PRE.idxErr="none"}}
+  if(!PRE.loaded){try{PRE.added=await xLoad("precon:",PREKEY,cleanBatch)}catch(e){PRE.added=[]}PRE.loaded=true}}
+async function savePreBatch(b){if(!db||!user){PRE.added=PRE.added.filter(x=>x.id!==b.id).concat(b);lsSet(PREKEY,JSON.stringify(PRE.added));return}ok(await db.from("games").upsert({user_id:user.id,id:b.id,data:b}));PRE.added=PRE.added.filter(x=>x.id!==b.id).concat(b)}
+async function delPreBatch(id){if(!db||!user){PRE.added=PRE.added.filter(x=>x.id!==id);lsSet(PREKEY,JSON.stringify(PRE.added));return}ok(await db.from("games").delete().eq("user_id",user.id).eq("id",id));PRE.added=PRE.added.filter(x=>x.id!==id)}
+async function drawPre(){const v=$("preView");$("prTitle").textContent=PV?"Add a pre-made deck":"Pre-made decks";if(PV)return drawPreview();
+  if(!PRE.loaded||PRE.idx===null){v.innerHTML='<p class="meta">Loading…</p>';await loadPre()}
+  const q=(PV===null&&$("prQ")?$("prQ").value:PRE.q||"").trim().toLowerCase(),words=q.split(/\s+/).filter(Boolean);
+  const hits=PRE.idx.filter(x=>words.every(w=>(x.name+" "+x.type+" "+x.code).toLowerCase().includes(w))).slice(0,60);
+  v.innerHTML=`${PRE.added.length?`<h3 style="font:700 16px var(--disp);margin:0 0 6px">Added to your collection</h3><div class="prlist">${PRE.added.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(b=>`<div class="prrow"><span><span><b>${esc(b.name)}</b><span class="meta">${b.cards.reduce((a,c)=>a+c.n,0)} cards · added ${esc(b.date)}</span></span></span><button type="button" data-prdel="${esc(b.id)}">Remove deck</button></div>`).join("")}</div><p class="meta">Removing a deck takes back out exactly the cards it added, never below zero. Its tag and saved deck go too.</p>`:""}
+    <h3 style="font:700 16px var(--disp);margin:18px 0 6px">Find an official deck</h3>
+    ${PRE.idx.length?`<input id="prQ" type="search" placeholder="e.g. Warhammer, Final Fantasy, starter kit" value="${esc(PRE.q||"")}" autocomplete="off"><div class="prlist">${words.length?hits.length?hits.map(x=>{const st=SETS&&SETS.find(z=>z.code===x.code);return`<button type="button" class="prrow" data-pr="${esc(x.id)}"><span><span class="sym">${st&&safeIcon(st.icon)?`<img src="${esc(st.icon)}" alt="">`:"🎁"}</span><span><b>${esc(x.name)}</b><span class="meta">${esc(x.type||"Deck")} · ${esc((x.date||"").slice(0,4))} · ${+x.n||0} cards</span></span></span><span class="meta">Preview ›</span></button>`}).join(""):'<p class="meta">No decks match that. Try fewer words, or paste the list below.</p>':'<p class="meta">Type part of the deck or product name.</p>'}</div>`
+      :'<p class="meta">The official deck list isn\'t available on this site yet. You can still paste a decklist below.</p>'}
+    <h3 style="font:700 16px var(--disp);margin:22px 0 6px">Or paste a decklist</h3><p class="meta" style="margin-top:0">One card per line, like "1 Abaddon the Despoiler (40K) 2" or "4 Lightning Bolt". Lists copied from Moxfield, Arena or the Wizards site work.</p>
+    <label>Deck name<input id="prName" maxlength="60" placeholder="e.g. The Ruinous Powers"></label><textarea id="prPaste" spellcheck="false" placeholder="1 Abaddon the Despoiler (40K) 2&#10;1 Sol Ring&#10;10 Mountain"></textarea><div class="row" style="margin-top:8px"><button type="button" class="primary" id="prGoPaste">Preview</button></div>`;
+  const qi=$("prQ");if(qi)qi.oninput=()=>{const p=qi.selectionStart;PRE.q=qi.value;drawPre().then(()=>{const z=$("prQ");if(z){z.focus();z.setSelectionRange(p,p)}})};
+  $("prGoPaste").onclick=()=>{const t=$("prPaste").value,nm=$("prName").value.trim();if(!t.trim())return toast("Paste a decklist first.");previewPaste(t,nm||"Pasted deck")}}
+function parseList(t){const out=[];let board="m";for(let line of t.split(/\r?\n/)){line=line.trim();if(!line||line.startsWith("//")||line.startsWith("#"))continue;
+    if(/^(sideboard|maybeboard|tokens?)\b:?$/i.test(line)){board="s";continue}if(/^(commander|deck|main ?deck|mainboard|companion|about|name .*)\b:?$/i.test(line)){board=/^commander/i.test(line)?"c":"m";continue}
+    const m=line.match(/^(\d+)\s*x?\s+(.+?)\s*$/i)||[null,"1",line];let n=Math.min(99,parseInt(m[1])||1),rest=m[2],foil=/\*F\*|\*E\*|\(F\)/i.test(rest);rest=rest.replace(/\*[FE]\*|\(F\)|\*[^*]*\*/gi,"").trim();
+    let set="",num="";const sm=rest.match(/^(.*?)\s*[\(\[]([A-Za-z0-9]{2,8})[\)\]]\s*([A-Za-z0-9★†-]+)?\s*$/);if(sm){rest=sm[1].trim();set=sm[2].toLowerCase();num=sm[3]||""}
+    if(rest.length<2||rest.length>150)continue;out.push({name:rest,set,num,n,foil,board})}return out}
+async function lookupIdents(rows){const key=r=>r.sid?{id:r.sid}:r.set&&r.num?{set:r.set,collector_number:r.num}:r.set?{name:r.name.split(" // ")[0],set:r.set}:{name:r.name.split(" // ")[0]};
+  const uniq=[...new Map(rows.map(r=>[JSON.stringify(key(r)),key(r)])).values()],found=new Map();
+  for(let i=0;i<uniq.length;i+=75){const part=uniq.slice(i,i+75);if(PV)PV.status=`Looking up cards ${Math.min(i+75,uniq.length)}/${uniq.length}…`,drawPreview();
+    const j=await api("/cards/collection",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({identifiers:part})}),cs=(j.data||[]).map(slim);
+    for(const id of part){const c=cs.find(c=>id.id?c.id===id.id:id.collector_number?c.code===id.set&&c.num===id.collector_number:fname(c.name)===fname(id.name)&&(!id.set||c.code===id.set));if(c)found.set(JSON.stringify(id),c)}}
+  return rows.map(r=>({...r,card:found.get(JSON.stringify(key(r)))||null}))}
+async function previewOfficial(id){PV={name:"",src:id,rows:[],status:"Loading the decklist…",side:false};drawPre();
+  try{const r=await fetch("precons/"+id+".json");if(!r.ok)throw new Error("Couldn't load that deck.");const d=await r.json();PV.name=String(d.name||"Pre-made deck").slice(0,60);
+    const rows=(d.cards||[]).filter(x=>Array.isArray(x)&&/^[0-9a-f-]{36}$/i.test(x[0])).map(x=>({sid:x[0],n:Math.max(1,Math.min(99,+x[1]||1)),foil:!!x[2],board:["c","m","s"].includes(x[3])?x[3]:"m",name:String(x[4]||"")}));
+    PV.rows=await lookupIdents(rows);PV.status="";drawPreview()}catch(e){if(PV){PV.status=e.message||"Couldn't load that deck.";drawPreview()}}}
+async function previewPaste(t,name){const rows=parseList(t);if(!rows.length)return toast("Couldn't read any cards from that list.");PV={name,src:"paste",rows:[],status:"Looking up cards…",side:false};drawPre();
+  try{PV.rows=await lookupIdents(rows);PV.status="";drawPreview()}catch(e){if(PV){PV.status=e.message||"Couldn't reach Scryfall.";drawPreview()}}}
+const finFor=(c,foil)=>foil?(c.finishes.includes("foil")?"foil":c.finishes.includes("etched")?"etched":c.finishes[0]):(c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0]);
+function drawPreview(){const v=$("preView"),p=PV;if(!p)return;const use=p.rows.filter(r=>r.card&&(p.side||r.board!=="s")),miss=p.rows.filter(r=>!r.card),side=p.rows.filter(r=>r.board==="s"&&r.card);
+  const n=use.reduce((a,r)=>a+r.n,0),val=use.reduce((a,r)=>a+(unit(r.card,finFor(r.card,r.foil))?.v||0)*r.n,0);
+  const grp=(t,l)=>l.length?`<div class="dsec"><h3>${t} <span class="meta">(${l.reduce((a,r)=>a+r.n,0)})</span></h3>${l.map(r=>`<div class="drow"><img src="${esc(r.card.img||"")}" alt="" loading="lazy"><button type="button" class="t" data-pv="${esc(r.card.id)}"><b>${esc(r.card.name)}</b><span class="why">${esc(r.card.set)} #${esc(r.card.num)}${r.foil?" · foil":""} · ${gbp(unit(r.card,finFor(r.card,r.foil))?.v)}</span></button><span class="qc"><span>×${r.n}</span></span></div>`).join("")}</div>`:"";
+  v.innerHTML=`<div class="dhead"><input id="pvName" maxlength="60" value="${esc(p.name)}" aria-label="Deck name"><button type="button" id="pvBack">‹ Back</button></div>
+    ${p.status?`<p class="meta">${esc(p.status)}</p>`:`<p class="meta">${n} cards · worth ${gbp(val)} · added as Near Mint, tagged "${esc(p.name)}" and saved in Decks.</p>
+    ${side.length?`<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="pvSide" style="width:auto"${p.side?" checked":""}> Also add the ${side.reduce((a,r)=>a+r.n,0)} sideboard / extra cards</label>`:""}
+    ${miss.length?`<p class="meta">Couldn't find ${miss.length} card${miss.length===1?"":"s"} on Scryfall: ${esc(miss.slice(0,5).map(r=>r.name).join(", "))}${miss.length>5?"…":""}. They'll be skipped.</p>`:""}
+    <div class="row"><button type="button" class="primary" id="pvAdd"${n?"":" disabled"}>Add ${n} cards to my collection</button></div>
+    ${grp("Commander",use.filter(r=>r.board==="c"))}${grp("Creatures",use.filter(r=>r.board!=="c"&&/\bCreature\b/.test(r.card.type)&&!/\bLand\b/.test(r.card.type)))}${grp("Spells",use.filter(r=>r.board!=="c"&&!/\b(Creature|Land)\b/.test(r.card.type)))}${grp("Lands",use.filter(r=>r.board!=="c"&&/\bLand\b/.test(r.card.type)))}`}`;
+  $("pvBack").onclick=()=>{PV=null;drawPre()};$("pvName").oninput=e=>p.name=e.target.value.trim().slice(0,60)||"Pre-made deck";
+  if($("pvSide"))$("pvSide").onchange=e=>{p.side=e.target.checked;drawPreview()};if($("pvAdd"))$("pvAdd").onclick=()=>addPrecon(use)}
+async function addPrecon(use){const p=PV,b=$("pvAdd");if(!p||!use.length)return;b.disabled=true;const name=p.name||"Pre-made deck",tag=name.slice(0,24);
+  const agg=new Map();for(const r of use){const fin=finFor(r.card,r.foil),k=r.card.id+"|"+fin,x=agg.get(k);if(x)x.n+=r.n;else agg.set(k,{card:r.card,fin,n:r.n})}
+  const batch=cleanBatch({id:"precon:"+uid(),kind:"precon",name,src:p.src,date:today(),cards:[...agg.values()].map(x=>({cid:x.card.id,name:x.card.name,finish:x.fin,n:x.n}))});
+  /* also save it as a deck: basics go in the land counts, everything else as cards */
+  const BAS={Plains:"W",Island:"U",Swamp:"B",Mountain:"R",Forest:"G"},lands={W:0,U:0,B:0,R:0,G:0},dc=new Map(),cols=new Set();
+  for(const x of agg.values()){const bn=x.card.name;if(BAS[bn]&&/\bBasic\b/.test(x.card.type)){lands[BAS[bn]]+=x.n;continue}x.card.colors.forEach(c=>cols.add(c));const e=dc.get(fname(bn));if(e)e.n+=x.n;else dc.set(fname(bn),{name:bn,cid:x.card.id,n:x.n,why:"From the box"})}
+  const total=[...agg.values()].reduce((a,x)=>a+x.n,0),deck=cleanDeck({id:"deck:"+uid(),kind:"deck",name,cols:"WUBRG".split("").filter(c=>cols.has(c)),theme:"",size:total>=90?100:total<=45?40:60,lands,cards:[...dc.values()]});
+  batch.deck=deck.id;
+  try{await savePreBatch(batch);try{await saveDeck(deck)}catch(e){}}catch(x){b.disabled=false;toast(x.message||"Couldn't save. Check your connection.");return}
+  for(const x of agg.values()){const ex=own().find(i=>i.card.id===x.card.id&&i.finish===x.fin&&i.cond==="Near Mint");
+    if(ex){ex.qty+=x.n;ex.tags=clean([...(ex.tags||[]),tag].join(","));queue(ex.id,"put")}else{const it={id:uid(),added:Date.now(),card:x.card,finish:x.fin,cond:"Near Mint",qty:x.n,tags:[tag],base:{...x.card.prices}};S.items.push(it);queue(it.id,"put")}}
+  changed();PV=null;toast(`Added ${total} cards from ${name}`);pop("Deck added");drawPre()}
+async function removePrecon(id){const b=PRE.added.find(x=>x.id===id);if(!b)return;const tag=b.name.slice(0,24);let removed=0;
+  for(const c of b.cards){let left=c.n;const its=own().filter(i=>i.card.id===c.cid&&i.finish===c.finish).sort((a,b)=>(b.cond==="Near Mint")-(a.cond==="Near Mint"));
+    for(const it of its){if(left<=0)break;const take=Math.min(it.qty,left);it.qty-=take;left-=take;removed+=take;
+      if(it.qty<=0){S.items=S.items.filter(i=>i!==it);queue(it.id,"del")}else{it.tags=(it.tags||[]).filter(t=>t!==tag);queue(it.id,"put")}}}
+  for(const it of own())if((it.tags||[]).includes(tag)&&!PRE.added.some(x=>x.id!==id&&x.name.slice(0,24)===tag)){it.tags=it.tags.filter(t=>t!==tag);queue(it.id,"put")}
+  try{if(b.deck){await delDeck(b.deck).catch(()=>{})}await delPreBatch(id)}catch(x){toast(x.message||"Couldn't remove the deck record.")}
+  changed();toast(`Removed ${removed} card${removed===1?"":"s"} from ${b.name}`);drawPre()}
+$("preView").addEventListener("click",e=>{const btn=e.target.closest("button");if(!btn)return;const d=btn.dataset;
+  if(d.pr)previewOfficial(d.pr);
+  else if(d.prdel){if(btn.dataset.arm!=="1"){btn.dataset.arm="1";btn.textContent="Tap again to remove";setTimeout(()=>{btn.dataset.arm="";btn.textContent="Remove deck"},3000);return}btn.disabled=true;removePrecon(d.prdel)}
+  else if(d.pv){const r=PV&&PV.rows.find(x=>x.card&&x.card.id===d.pv);if(r){zf=[{card:r.card,finish:finFor(r.card,r.foil)}];zi=0;zWho="";eBack=false;drawZoom();$("zoomDlg").showModal();fitZoom()}}});
+$("preBtn").onclick=()=>{if($("addDlg").open)$("addDlg").close();PV=null;$("preDlg").showModal();if(!SETS)loadSets();drawPre()};
+$("preDlg").addEventListener("close",()=>{PV=null});
+
 /* Send queued changes, then take the account's copy as the truth */
 function sync(){if(!db||!user)return syncing;
   return syncing=syncing.then(async()=>{if(!user)return;const id=user.id,mine=S;status("Syncing…");
@@ -1422,7 +1504,7 @@ async function freshen(){await loadFx();await sync();
   if(S.items.length&&(Date.now()-S.updated>864e5||S.items.some(i=>!i.card.roles||!i.card.pm)))await refresh(false);else if(S.items.length){snapshot();persist();render()}
   afterFresh()}
 function switchUser(u){if((u?.id||null)===(user?.id||null))return;
-  document.querySelectorAll("#editDlg[open],#friendDlg[open],#cmpDlg[open],#playDlg[open],#deckDlg[open],#setDlg[open],#packDlg[open],#badgeDlg[open]").forEach(d=>d.close());D={list:[],loaded:false};DK=null;G={mine:[],friends:[],loaded:false,err:""};GF=null;PK={list:[],friends:[],loaded:false};PN=null;BG=null;badgesReady=false;bdgQ=[];$("since").hidden=true;FR={me:"",in:[],out:[],names:{}};
+  document.querySelectorAll("#editDlg[open],#friendDlg[open],#cmpDlg[open],#playDlg[open],#deckDlg[open],#setDlg[open],#packDlg[open],#badgeDlg[open],#preDlg[open]").forEach(d=>d.close());D={list:[],loaded:false};DK=null;G={mine:[],friends:[],loaded:false,err:""};GF=null;PK={list:[],friends:[],loaded:false};PN=null;PRE={idx:null,idxErr:"",added:[],loaded:false};PV=null;BG=null;badgesReady=false;bdgQ=[];$("since").hidden=true;FR={me:"",in:[],out:[],names:{}};
   const fx=S.fx;user=u;S=read(storeKey());S.fx=S.fx||fx;syncState="";$("source").value=S.source;account();render();freshen()}
 $("accBtn").hidden=!db;$("accBtn").onclick=()=>{account();$("authDlg").showModal()};
 async function auth(create){if(!$("authForm").reportValidity())return;
