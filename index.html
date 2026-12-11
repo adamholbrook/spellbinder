@@ -85,7 +85,7 @@ select::-ms-expand{display:none}
 .center{justify-content:center}
 dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:20px;overflow:auto;width:min(900px,calc(100vw - 24px));max-height:90vh;padding:20px}
 #editDlg{margin-top:max(12px,4vh);margin-bottom:auto}
-dialog::backdrop{background:#07070dcc;backdrop-filter:blur(4px)}
+dialog::backdrop{background:#07070de6}
 dialog h2{font-family:var(--disp);margin:0}
 .dh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .sugg{display:flex;flex-wrap:wrap;gap:6px;margin-block:10px}
@@ -140,7 +140,7 @@ footer .row{margin-bottom:14px}
 .srow:hover{background:var(--raised)}
 .srow .sym{grid-row:span 2;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--bg)}
 .srow .sym img{width:22px;height:22px;filter:invert(1);opacity:.85}
-.srow.none{opacity:.55}.srow.done .sym{background:linear-gradient(135deg,#ffe29a,#c9a24a)}.srow.done .sym img{filter:none;opacity:1}
+.srow.none{opacity:.7}.srow.none:hover{opacity:1}.srow.soon .sn::after{content:" · upcoming";font-weight:600;font-size:12px;color:var(--accent)}.srow.done .sym{background:linear-gradient(135deg,#ffe29a,#c9a24a)}.srow.done .sym img{filter:none;opacity:1}
 .srow .sn{font-weight:700;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srow .pc{font-family:var(--disp);font-weight:700}
 .srow .bar{grid-column:2/4;display:flex;align-items:center;gap:10px}
@@ -468,7 +468,7 @@ function ensureBase(){let n=0;for(const it of S.items)if(!it.base){it.base={...i
 const SETS_KEY="spellbinder.sets",MAIN_SETS=new Set(["core","expansion","masters","draft_innovation","commander","funny"]);
 let setFilter="",SETS=null,setsLoading=null,setMode=lsGet("spellbinder.setMode")||"mine",setShow=24;
 function loadSets(){if(SETS||setsLoading)return setsLoading;
-  try{const c=JSON.parse(localStorage.getItem(SETS_KEY)||"null");if(c&&Date.now()-c.at<7*864e5&&Array.isArray(c.sets)){SETS=c.sets;return Promise.resolve()}}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem(SETS_KEY)||"null");if(c&&Date.now()-c.at<864e5&&Array.isArray(c.sets)){SETS=c.sets;return Promise.resolve()}}catch(e){}
   return setsLoading=api("/sets").then(j=>{SETS=j.data.filter(x=>!x.digital).map(x=>({code:x.code,name:x.name,icon:x.icon_svg_uri,size:x.printed_size||x.card_count,type:x.set_type,rel:x.released_at||""}));
     try{localStorage.setItem(SETS_KEY,JSON.stringify({at:Date.now(),sets:SETS}))}catch(e){}renderSets();drawSetBar()}).catch(()=>{}).finally(()=>setsLoading=null)}
 const safeIcon=u=>typeof u==="string"&&/^https:\/\/svgs\.scryfall\.io\/sets\/[a-z0-9_-]+\.svg(\?\d+)?$/i.test(u);
@@ -482,14 +482,14 @@ function renderSets(){const sec=$("setsSec"),items=own();sec.hidden=view!=="sets
   document.querySelectorAll("#setSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===setMode));
   $("setQ").hidden=setMode!=="all";const q=$("setQ").value.trim().toLowerCase();
   let rows=setMode==="mine"?[...have.keys()].map(k=>byCode.get(k)).filter(Boolean).map(row).sort((a,b)=>b.x.rel.localeCompare(a.x.rel))
-    :SETS.filter(x=>MAIN_SETS.has(x.type)&&x.size>=20&&(!q||x.name.toLowerCase().includes(q)||x.code===q)).map(row).sort((a,b)=>b.x.rel.localeCompare(a.x.rel));
+    :SETS.filter(x=>MAIN_SETS.has(x.type)&&(x.size>=20||x.rel>today())&&(!q||x.name.toLowerCase().includes(q)||x.code===q)).map(row).sort((a,b)=>b.x.rel.localeCompare(a.x.rel));
   const shown=rows.slice(0,setShow);
-  $("setList").innerHTML=shown.length?shown.map(({x,got,pct})=>`<button type="button" class="srow${pct>=100?" done":got?"":" none"}" data-code="${esc(x.code)}" title="Show your ${esc(x.name)} cards"><span class="sym">${safeIcon(x.icon)?`<img src="${esc(x.icon)}" alt="" loading="lazy">`:""}</span><span class="sn">${esc(x.name)}</span><span class="pc">${pct>0&&pct<1?"<1":Math.floor(pct)}%</span><span class="bar"><span class="track"><span class="fill" style="width:${pct.toFixed(1)}%"></span></span><span class="ct">${got} / ${x.size}</span></span></button>`).join(""):`<p class="meta">${q?"No sets match that.":"No sets yet. Add some cards first."}</p>`;
+  $("setList").innerHTML=shown.length?shown.map(({x,got,pct})=>`<button type="button" class="srow${pct>=100?" done":got?"":" none"}${x.rel>today()?" soon":""}" data-code="${esc(x.code)}" data-sn="${esc(x.name)}" title="${got?`Show your ${esc(x.name)} cards`:`See every card in ${esc(x.name)}`}"><span class="sym">${safeIcon(x.icon)?`<img src="${esc(x.icon)}" alt="" loading="lazy">`:""}</span><span class="sn">${esc(x.name)}</span><span class="pc">${pct>0&&pct<1?"<1":Math.floor(pct)}%</span><span class="bar"><span class="track"><span class="fill" style="width:${pct.toFixed(1)}%"></span></span><span class="ct">${x.rel>today()?`Out ${new Date(x.rel+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}`:`${got} / ${x.size}`}</span></span></button>`).join(""):`<p class="meta">${q?"No sets match that.":"No sets yet. Add some cards first."}</p>`;
   $("setMore").hidden=rows.length<=setShow;$("setMore").textContent=`Show more (${rows.length-setShow} more)`}
 $("setSeg").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;setMode=b.dataset.s;lsSet("spellbinder.setMode",setMode);setShow=24;renderSets()};
 $("setQ").oninput=()=>{setShow=24;renderSets()};
 $("setMore").onclick=()=>{setShow+=48;renderSets()};
-$("setList").onclick=e=>{const b=e.target.closest("[data-code]");if(!b||b.classList.contains("none"))return;setFilter=b.dataset.code;view="grid";$("view").value=view;bIdx=0;render();$("setBar").scrollIntoView({behavior:"smooth",block:"nearest"})};
+$("setList").onclick=e=>{const b=e.target.closest("[data-code]");if(!b)return;if(b.classList.contains("none")){openSet(b.dataset.code,b.dataset.sn);return}setFilter=b.dataset.code;view="grid";$("view").value=view;bIdx=0;render();$("setBar").scrollIntoView({behavior:"smooth",block:"nearest"})};
 $("setBack").onclick=()=>{setFilter="";view="sets";$("view").value=view;lsSet("spellbinder.view",view);render()};
 function drawSetBar(){const bar=$("setBar");bar.hidden=!setFilter||view==="sets"||mode==="wish";if(bar.hidden)return;
   const x=SETS&&SETS.find(z=>z.code===setFilter),nums=new Set(own().filter(i=>i.card.code===setFilter).map(i=>i.card.num));
@@ -1347,19 +1347,21 @@ function nextBadgePop(){const el=$("bdgPop"),b=bdgQ[0];if(!b){try{el.hidePopover
 function doneBadgePop(){clearTimeout(bdgT);bdgQ.shift();if(bdgQ.length)nextBadgePop();else try{$("bdgPop").hidePopover()}catch(e){}}
 $("bdgPop").onclick=doneBadgePop;
 let bdgF="all";
-function drawBadges(){const c=badgeCtx(),n=BG?Object.keys(BG).length:0,tot=BLIST.length,pct=b=>{const [cur,t]=b.p(c);return Math.min(1,cur/t)};
+function drawBadges(){const v=$("bdgView"),y=$("badgeDlg").scrollTop;drawBadges_();$("badgeDlg").scrollTop=y}
+function drawBadges_(){const c=badgeCtx(),n=BG?Object.keys(BG).length:0,tot=BLIST.length,pct=b=>{const [cur,t]=b.p(c);return Math.min(1,cur/t)};
   $("bdgCount").textContent=`${n} of ${tot} unlocked`;
   const next=BLIST.filter(b=>!(BG&&BG[b.id])&&!b.sec&&b.p(c)[1]>1).sort((a,b)=>pct(b)-pct(a)).slice(0,3);
   const tile=b=>{const at=BG&&BG[b.id],[cur,t]=b.p(c),money=/value|top|gain|pulled/.test(b.p.toString());
     if(!at&&b.sec)return`<div class="bdg lock sec"><div class="medal">❔</div><b>Secret badge</b><div class="meta">Keep playing to discover it</div></div>`;
     return`<div class="bdg t${b.t}${at?"":" lock"}"><div class="medal">${esc(b.ic)}</div><b>${esc(b.n)}</b><div class="meta">${esc(b.d)}</div><div class="tier">${TIERS[b.t]}</div>${at?`<div class="meta">Unlocked ${new Date(at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}</div>`:t>1?`<div class="bp"><i style="width:${pct(b)*100}%"></i></div><div class="meta">${money?`${gbp(Math.max(0,Math.min(cur,t)))} / ${gbp(t)}`:`${Math.max(0,Math.min(cur,t))} / ${t}`}</div>`:""}</div>`};
   const keep=b=>bdgF==="all"||(bdgF==="got"?!!(BG&&BG[b.id]):!(BG&&BG[b.id]));
-  $("bdgView").innerHTML=`<div class="bdghead"><div class="bp big"><i style="width:${n/tot*100}%"></i></div><div class="seg" id="bdgSeg">${[["all","All"],["got","Unlocked"],["lock","Locked"]].map(([k,l])=>`<button type="button" data-bf="${k}" aria-pressed="${bdgF===k}">${l}</button>`).join("")}</div>
+  const html=`<div class="bdghead"><div class="bp big"><i style="width:${n/tot*100}%"></i></div><div class="seg" id="bdgSeg">${[["all","All"],["got","Unlocked"],["lock","Locked"]].map(([k,l])=>`<button type="button" data-bf="${k}" aria-pressed="${bdgF===k}">${l}</button>`).join("")}</div>
       <div class="tiers">${[1,2,3,4].map(t=>`<span class="tchip t${t}">${TIERS[t]} ${BLIST.filter(b=>b.t===t&&BG&&BG[b.id]).length}/${BLIST.filter(b=>b.t===t).length}</span>`).join("")}</div></div>
     ${next.length&&bdgF!=="got"?`<h3>Closest to unlocking</h3>${next.map(tile).join("")}`:""}`+
     BADGES.map(([cat,l])=>{const f=l.filter(keep);return f.length?`<h3>${esc(cat)} <span class="meta">${l.filter(b=>BG&&BG[b.id]).length}/${l.length}</span></h3>`+f.map(tile).join(""):""}).join("");
+  if($("bdgView")._h!==html){$("bdgView").innerHTML=html;$("bdgView")._h=html}
   $("bdgSeg").onclick=e=>{const b=e.target.closest("[data-bf]");if(b){bdgF=b.dataset.bf;drawBadges()}}}
-$("badgeBtn").onclick=async()=>{$("badgeDlg").showModal();if(!BG&&!badgesReady)$("bdgView").innerHTML='<p class="meta">Loading…</p>';drawBadges()};
+$("badgeBtn").onclick=async()=>{$("badgeDlg").showModal();if(!BG&&!badgesReady){$("bdgView").innerHTML='<p class="meta">Loading…</p>';$("bdgView")._h=''}drawBadges()};
 
 /* ---------- Since you were last here ---------- */
 const sKey=()=>"spellbinder.since."+(user?user.id:"guest");
