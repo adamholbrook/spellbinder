@@ -4,7 +4,7 @@
 
 [![Tests](https://github.com/adamholbrook/spellbinder/actions/workflows/tests.yml/badge.svg)](https://github.com/adamholbrook/spellbinder/actions/workflows/tests.yml)
 
-**Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/) · **Tests:** [43 automated checks](tests/README.md) on every push
+**Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/) · **Tests:** [45 automated checks](tests/README.md) on every push
 
 ![Collection value, chart, value breakdown and plain-English collection summary](docs/portfolio.jpg)
 
@@ -27,7 +27,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 - **Where the value is:** a breakdown donut by colour or set, plus a **Biggest movers** panel.
 - **Grid, Binder and Set views.** Binder view shows 3×3 pages laid out as a two-page spread. Set view shows completion per set, with set symbols and progress bars.
 - **Foil cards tilt and shimmer** under your cursor or finger. Click any card to see a full-resolution version and download it.
-- **"Your collection says…":** a plain-English read of what you own ("mostly green-red, light on removal, a G/R deck would use 70% of your cards").
+- **"Your collection says…":** a plain-English read that adapts to collection size. A new player hears how close they are to a first deck and what would help most next. A big collection gets its best decks to build, tribes with enough cards, possible Commander decks and spare copies to trade, each with a one-tap "Build it".
 - **"Since you were last here":** a summary of value changes, price spikes, wishlist bargains, cards your friends added, and new badges.
 
 ### ➕ Adding cards, fast
@@ -77,7 +77,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 I work in quality engineering, so testing was part of every change rather than an afterthought. The suite lives in [`tests/`](tests/README.md) and runs in GitHub Actions on every push:
 
 - **6 database security tests** run the real SQL in an in-memory Postgres (PGlite). They prove a friend can read but never edit or delete, a share can't be forged, and signed-out visitors see nothing. The rules are tested where they live, in about a second (shift-left).
-- **37 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
+- **39 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
 - **Every bug found in real use became a regression test:** the foil effect showing on the wrong card, duplicate entries, scroll flicker, and the "don't go below zero" edge case.
 - **The tests are themselves tested.** Old bugs were put back on purpose to confirm the right test goes red. That's how a weak test was found and fixed.
 

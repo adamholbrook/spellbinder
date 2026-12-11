@@ -236,7 +236,7 @@ footer .row{margin-bottom:14px}
 @keyframes bpShine{from{transform:translateX(-60%)}to{transform:translateX(60%)}}@keyframes bpRing{from{transform:scale(.8);opacity:1}to{transform:scale(2.1);opacity:0}}
 @keyframes bpConf{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
 @media(prefers-reduced-motion:reduce){.bpw,.bpw .medal,.bpw .medal::after,.bpw .ring,.bpw i,.since{animation:none}}
-.says{grid-column:1/-1}.says p{margin:0 0 8px;max-width:75ch;line-height:1.55}.says .stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.says .stats span{background:var(--bg);border-radius:99px;padding:4px 12px;font-size:13px}
+.says{grid-column:1/-1}.says .sayb{padding:2px 10px;font-size:12px;border-radius:99px;margin-left:4px;vertical-align:1px}.says p{margin:0 0 8px;max-width:75ch;line-height:1.55}.says .stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.says .stats span{background:var(--bg);border-radius:99px;padding:4px 12px;font-size:13px}
 .rules{border-top:1px solid var(--line);padding-top:14px;margin-top:4px}.rules h4{margin:0 0 8px;font:700 15px var(--disp)}.rules .ot{white-space:pre-line;line-height:1.55;margin:0 0 10px}.rules .face{font-weight:700;margin-top:8px}
 .ms{width:1.05em;height:1.05em;vertical-align:-.15em;margin:0 1px}.kws{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.kws button{padding:4px 10px;border-radius:99px;font-size:13px}.kws button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,var(--raised))}
 .kwx{background:var(--bg);border-radius:12px;padding:10px 12px;margin:6px 0 10px;line-height:1.5}.rules details{margin-top:6px}.rules summary{cursor:pointer;color:var(--dim)}.rules li{margin:8px 0;line-height:1.5}
@@ -536,27 +536,52 @@ $("eRules").onclick=e=>{const b=e.target.closest("[data-kw]");if(!b)return;const
 
 /* "Your collection says…": a plain-English read of what you own */
 let saysOpen=lsGet("spellbinder.says")==="1";
-function renderSays(){const el=$("says"),items=own().filter(i=>i.card.roles);if(!el)return;if(items.length<5){el.hidden=true;return}el.hidden=false;
-  const n=items.reduce((a,i)=>a+i.qty,0),cnt=f=>items.filter(f).reduce((a,i)=>a+i.qty,0),T=t=>i=>new RegExp("\\b"+t+"\\b").test(i.card.type);
-  const lands=cnt(T("Land")),spells=n-lands,creat=cnt(T("Creature")),inst=cnt(i=>/\b(Instant|Sorcery)\b/.test(i.card.type)),role=r=>cnt(i=>i.card.roles.includes(r));
-  const nl=items.filter(i=>!/\bLand\b/.test(i.card.type)),avg=nl.length?nl.reduce((a,i)=>a+(i.card.cmc||0)*i.qty,0)/Math.max(1,spells):0;
-  const NAMES={W:"white",U:"blue",B:"black",R:"red",G:"green"},cc={};for(const i of nl)for(const c of i.card.colors)cc[c]=(cc[c]||0)+i.qty;
-  const top=Object.entries(cc).sort((a,b)=>b[1]-a[1]),two=top.slice(0,2),pair=two.length===2?two.map(([c])=>NAMES[c]).join("-"):two.length?NAMES[two[0][0]]:"";
-  const share=spells?Math.round(nl.filter(i=>!i.card.colors.length||i.card.colors.every(c=>two.some(([t])=>t===c))).reduce((a,i)=>a+i.qty,0)/spells*100):0;
-  const kw={};for(const i of nl)for(const k of i.card.kw||[])kw[k]=(kw[k]||0)+i.qty;const topKw=Object.entries(kw).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>k.toLowerCase());
-  const rem=role("removal"),ramp=role("ramp"),draw=role("draw"),pc=x=>spells?x/spells:0;
-  const tips=[];
-  if(pair&&share>=50)tips.push(`A ${pair} deck could use ${share}% of your non-land cards, so that's the natural deck to build first.`);
-  if(pc(rem)<.08)tips.push(`You're light on removal (${rem} card${rem===1?"":"s"} that can kill or exile a creature). Most decks want 6 to 8. Look for cards that say "destroy target creature", "exile target creature" or "deals damage to any target".`);
-  else tips.push(`You've got ${rem} removal spells, which is a healthy number for answering your opponent's best creature.`);
-  if(avg>3.6)tips.push(`Your spells are on the expensive side (average mana value ${avg.toFixed(1)}). Cheaper cards (1 to 3 mana) let you do things in the early turns, so a deck needs plenty of them.`);
-  if(ramp<4&&avg>3.2)tips.push("A few ramp cards (ones that add mana or fetch extra lands) would help you cast your big stuff sooner.");
-  if(draw<3)tips.push("Card draw keeps you from running out of things to do. Cards that say \"draw a card\" are worth holding on to.");
-  if(lands<n*.1&&n>=40)tips.push("A 60-card deck usually runs about 24 lands, so you'll want basic lands to go with these. Those are free at most shops.");
-  const short=pair?`Mostly ${pair}, ${creat} creatures${topKw.length?`, lots of ${topKw.slice(0,2).join(" and ")}`:""}.`:`${creat} creatures across all colours.`;
-  el.innerHTML=`<div class="ihead"><h3>Your collection says…</h3><button type="button" id="saysBtn" aria-expanded="${saysOpen}">${saysOpen?"Less":"More"}</button></div><p>${esc(short)} ${esc(tips[0]||"")}</p>`+
-    (saysOpen?`<div class="stats"><span>${creat} creatures</span><span>${inst} instants &amp; sorceries</span><span>${lands} lands</span><span>Avg mana value ${avg.toFixed(1)}</span><span>${rem} removal</span><span>${ramp} ramp</span><span>${draw} card draw</span>${top.map(([c,v])=>`<span>${v} ${NAMES[c]}</span>`).join("")}</div>${tips.slice(1).map(t=>`<p>${esc(t)}</p>`).join("")}<p class="meta">Worked out from card types and rules text, so treat it as a rough guide.</p>`:"");
-  $("saysBtn").onclick=()=>{saysOpen=!saysOpen;lsSet("spellbinder.says",saysOpen?"1":"0");renderSays()}}
+/* "Your collection says…": a plain-English read that adapts to how big the collection is.
+   Starting out: can you make a deck yet, and what would help most. Growing: your best decks.
+   Big: best decks, tribes, possible Commander decks and spare copies to trade. */
+const PAIRS=["WU","WB","WR","WG","UB","UR","UG","BR","BG","RG"],PNAME=p=>p.split("").map(c=>CNAME[c]).join("-");
+function collectionRead(){const o=own().filter(i=>i.card.roles),nonland=o.filter(i=>!/\bLand\b/.test(i.card.type)),total=o.reduce((a,i)=>a+i.qty,0);
+  const by=new Map();for(const i of nonland){const k=fname(i.card.name),x=by.get(k);if(x)x.q+=i.qty;else by.set(k,{c:i.card,q:i.qty})}const U=[...by.values()];
+  const fitsIn=(c,cols)=>c.colors.every(x=>cols.includes(x));
+  const pool=cols=>{const l=U.filter(u=>fitsIn(u.c,cols)&&(u.c.colors.length||cols.length)),cap=l.reduce((a,u)=>a+Math.min(4,u.q),0);
+    return{cols,cards:l.length,spells:cap,rem:l.filter(u=>u.c.roles.includes("removal")).reduce((a,u)=>a+Math.min(4,u.q),0),cre:l.filter(u=>/\bCreature\b/.test(u.c.type)).reduce((a,u)=>a+Math.min(4,u.q),0),early:l.filter(u=>(u.c.cmc||0)<=2).reduce((a,u)=>a+Math.min(4,u.q),0)}};
+  /* a two-colour suggestion only counts if both colours really contribute cards */
+  const each=(cols,c)=>U.filter(u=>fitsIn(u.c,cols)&&u.c.colors.includes(c)).length;
+  const decks=PAIRS.map(p=>pool(p.split(""))).filter(d=>d.cols.every(c=>each(d.cols,c)>=Math.max(3,d.cards*.15))).concat("WUBRG".split("").map(c=>pool([c])).filter(d=>each(d.cols,d.cols[0])>0));
+  const score=d=>Math.min(d.spells,36)*3+Math.min(d.rem,8)*4+Math.min(d.cre,20)*2+Math.min(d.early,12)*2-(d.cols.length===1?6:0);
+  const ranked=decks.slice().sort((a,b)=>score(b)-score(a)),buildable=ranked.filter(d=>d.spells>=36&&d.cre>=14);
+  const tribes={};for(const u of U)if(/\bCreature\b/.test(u.c.type)){const sub=(u.c.type.split("—")[1]||"").trim();for(const t of new Set(sub.split(/\s+/).filter(w=>w.length>2)))tribes[t]=(tribes[t]||0)+1}
+  const topTribes=Object.entries(tribes).filter(([,k])=>k>=12).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const legends=U.filter(u=>/\bLegendary\b/.test(u.c.type)&&/\bCreature\b/.test(u.c.type)&&u.c.colors.length).map(u=>({name:u.c.name,cols:u.c.colors,n:U.filter(v=>v!==u&&v.c.colors.every(x=>u.c.colors.includes(x))).length})).filter(x=>x.n>=60).sort((a,b)=>b.n-a.n).slice(0,3);
+  const spare=U.filter(u=>u.q>4).reduce((a,u)=>a+u.q-4,0),spareKinds=U.filter(u=>u.q>4).length;
+  return{o,total,unique:U.length,lands:o.filter(i=>/\bLand\b/.test(i.card.type)).reduce((a,i)=>a+i.qty,0),ranked,buildable,topTribes,legends,spare,spareKinds,
+    tier:total<150?"new":total<600?"growing":"big",avg:nonland.length?nonland.reduce((a,i)=>a+(i.card.cmc||0)*i.qty,0)/nonland.reduce((a,i)=>a+i.qty,0):0}}
+function renderSays(){const el=$("says");if(!el)return;const R=collectionRead();if(R.o.length<5){el.hidden=true;return}el.hidden=false;
+  const best=R.ranked[0],fmt=x=>x.toLocaleString("en-GB"),btn=(cols,theme,label)=>`<button type="button" class="sayb" data-bc="${cols.join("")}" data-bt="${esc(theme||"")}">${label||"Build it"}</button>`;
+  let head="",more=[];
+  if(R.tier==="new"){
+    const need=Math.max(0,36-best.spells);
+    head=need?`You've got ${fmt(R.total)} cards. Your strongest colours are ${PNAME(best.cols.join(""))}, with ${best.spells} playable cards towards a 60-card deck (which wants about 36 plus 24 lands). ${need} more and it's a full deck.${best.spells>=23?" A 40-card quick-play deck works already.":""}`
+             :`You've got ${fmt(R.total)} cards, enough for a full ${PNAME(best.cols.join(""))} deck. ${btn(best.cols,"","Build it")}`;
+    if(best.rem<5)more.push(`What would help most: removal (cards that destroy, exile or damage a creature). Your ${PNAME(best.cols.join(""))} cards have ${best.rem}; a deck wants 5–8. Cheap ones are easy to pick up.`);
+    if(best.early<10)more.push(`Next: cheap cards. Only ${best.early} of them cost 1 or 2 mana, and you want about 10 so you can do something on your first turns.`);
+    if(best.cre<14)more.push(`More creatures would help too: ${best.cre} so far, and most casual decks want 16 or more.`);
+    if(R.lands<24)more.push(`Basic lands (Plains, Islands and so on) are free at most shops and games nights, so you don't need to collect them.`);
+    if(!more.length)more.push("Your best colours have a good mix of creatures, removal and cheap plays. Time to build and play!");
+  }else{
+    head=`${fmt(R.total)} cards, ${fmt(R.unique)} different spells. ${R.buildable.length?`You can build ${R.buildable.length===1?"one full deck":`${R.buildable.length} different full decks`} from it; the strongest is ${PNAME(best.cols.join(""))}.`:`Your deepest colours are ${PNAME(best.cols.join(""))}, nearly enough for a full deck.`}`;
+    const show=(R.buildable.length?R.buildable:R.ranked).slice(0,R.tier==="big"?3:2);
+    more.push(`<b>Best decks to build:</b> ${show.map(d=>`${PNAME(d.cols.join(""))} (${d.spells} playable, ${d.rem} removal, ${d.cre} creatures) ${btn(d.cols)}`).join(" · ")}`);
+    if(R.topTribes.length)more.push(`<b>Tribes with enough for a deck:</b> ${R.topTribes.map(([t,k])=>`${esc(t)} (${k} different) ${btn([],t.toLowerCase())}`).join(" · ")}`);
+    if(R.tier==="big"&&R.legends.length)more.push(`<b>Possible Commander decks:</b> ${R.legends.map(l=>`${esc(l.name)} (${l.n} of your cards share its colours)`).join(" · ")}. A Commander deck is 100 cards with one copy of each, led by a legendary creature.`);
+    if(R.spareKinds)more.push(`<b>Spare copies:</b> ${fmt(R.spare)} cards beyond a playset of 4, across ${R.spareKinds} different cards. Good trade fodder. Tag them "trade binder" so they show up when you Compare.`);
+    if(R.avg>3.6)more.push(`Your spells average ${R.avg.toFixed(1)} mana, on the expensive side, so cheap 1–2 mana cards are what decks from this collection will miss first.`);
+  }
+  el.innerHTML=`<div class="ihead"><h3>Your collection says…</h3><button type="button" id="saysBtn" aria-expanded="${saysOpen}">${saysOpen?"Less":"More"}</button></div><p>${head}</p>`+
+    (saysOpen?more.map(x=>`<p>${x}</p>`).join("")+'<p class="meta">Worked out from card types and rules text, so treat it as a rough guide. "Playable" counts up to 4 copies of each card.</p>':"");
+  $("saysBtn").onclick=()=>{saysOpen=!saysOpen;lsSet("spellbinder.says",saysOpen?"1":"0");renderSays()};
+  el.querySelectorAll("[data-bc]").forEach(b=>b.onclick=()=>{dkForm.cols=b.dataset.bc?b.dataset.bc.split(""):[];dkForm.theme=b.dataset.bt||"";dkForm.size=60;DK=null;$("deckDlg").showModal();if(!D.loaded)loadDecks().catch(()=>{});
+    DK=buildDeck(dkForm.cols,dkForm.theme,60);DK.dirty=true;drawDeck();$("deckView").scrollTop=0})}
 function renderInsights(){
   const sec=$("insights"),rows=own().map(it=>({it,c:calc(it)})).filter(x=>x.c.value>0);
   sec.hidden=!rows.length||mode==="wish";if(sec.hidden)return;
