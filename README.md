@@ -30,3 +30,6 @@ Open **Friends** (top bar, when signed in). Each of you saves a name, then share
 
 ## Decks
 **Decks** (top bar) builds a casual deck from your own collection only: pick colours and an optional theme (angels, flying, elves…). It shows the mana curve, makeup and tips, lets you tweak it, and suggests popular cheap cards you don't own yet ("Cards worth getting") with one tap to wishlist. Saved decks live in the same `games` table as the game log, and their names appear in the game log's deck box.
+
+## Packs, badges and "since you were last here"
+**Log a pack** (in Add a card) records what you paid and pulled, adds the cards to your collection, and keeps score of whether your packs pay for themselves (your friends' scores show too). **🏆 Badges** in the top bar unlock as you collect, play and build, with an animation when you earn one. When you come back after a few hours, a card at the top sums up what changed: collection value, big price moves, wishlist cards under target, cards your friends added and new badges. Packs and badges are saved in the same `games` table as decks.
