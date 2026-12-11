@@ -1,0 +1,25 @@
+# Copies the list of official pre-made decks from MTGJSON into precons/ once a week.
+name: Update pre-made decks
+on:
+  schedule:
+    - cron: "41 5 * * 2"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download MTGJSON decks
+        run: |
+          curl -fsSL -o decks.zip https://mtgjson.com/api/v5/AllDeckFiles.zip
+          mkdir -p raw && unzip -q -o decks.zip -d raw
+          SRC=$(dirname "$(find raw -name '*.json' | head -1)")
+          rm -rf precons && python3 scripts/build_precons.py "$SRC" precons
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add precons
+          git diff --cached --quiet || (git commit -m "Update pre-made decks from MTGJSON" && git push)
