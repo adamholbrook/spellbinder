@@ -212,6 +212,12 @@ footer .row{margin-bottom:14px}
 #bdgView{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}#bdgView h3{grid-column:1/-1;margin:10px 0 0;font:700 15px var(--disp);color:var(--dim)}
 .bdg{border:1px solid var(--line);border-radius:16px;padding:14px 10px;text-align:center;background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:6px}
 .medal{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:30px;background:conic-gradient(from 210deg,#ffe29a,#f7b955,#fff0c2,#d99a2b,#ffe29a);box-shadow:0 0 0 3px #00000040 inset,0 6px 18px #f7b95540}
+.bdg.t1 .medal,.bpw.t1 .medal{background:conic-gradient(from 210deg,#f0b58a,#b9703f,#f6cfa8,#8d5024,#f0b58a)}.bdg.t2 .medal,.bpw.t2 .medal{background:conic-gradient(from 210deg,#f2f4f8,#a9b0bd,#ffffff,#7d8494,#f2f4f8)}
+.bdg.t4 .medal,.bpw.t4 .medal{background:conic-gradient(from 0deg,#ff7ab6,#8f7bff,#5ab0ff,#4fd69c,#ffe29a,#ff7ab6);box-shadow:0 0 0 3px #00000040 inset,0 0 24px #8f7bff99}
+.bdg .tier{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:700}.bdg.t4:not(.lock){border-color:#8f7bff88;box-shadow:0 0 18px #8f7bff33}
+.bdghead{grid-column:1/-1;display:flex;flex-direction:column;gap:10px}.bdghead .seg{align-self:flex-start}.bdghead .bp{height:9px;border-radius:9px;background:var(--raised);overflow:hidden}.bdghead .bp i{display:block;height:100%;background:linear-gradient(90deg,#f7c95c,#8f7bff)}.tiers{display:flex;gap:8px;flex-wrap:wrap}.tchip{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;color:#11121d}
+.tchip.t1{background:#e0a476}.tchip.t2{background:#cfd4dd}.tchip.t3{background:#f7c95c}.tchip.t4{background:linear-gradient(90deg,#ff7ab6,#8f7bff,#5ab0ff)}
+.bdg.sec .medal{font-size:26px}.bpw.t4 .ring{border-color:#c9b8ff}
 .bdg.lock .medal{background:var(--raised);box-shadow:none;filter:grayscale(1);opacity:.45}.bdg b{font-size:14px}.bdg .meta{font-size:12px;line-height:1.35}
 .bdg .bp{width:100%;height:5px;border-radius:9px;background:var(--raised);overflow:hidden}.bdg .bp i{display:block;height:100%;background:var(--accent)}
 #bdgPop{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#0009;color:#fff;overflow:hidden;cursor:pointer}
@@ -516,7 +522,7 @@ async function drawRules(){const box=$("eRules"),c=cur&&cur.card,tok=++rulesTok;
     box.innerHTML=`<h4>What it does</h4>${d.cost?`<p class="meta">Costs ${sym(d.cost)} · mana value ${+d.cmc||0}</p>`:""}`+d.faces.map(f=>`${f.n&&d.faces.length>1?`<div class="face">${esc(f.n)}</div>`:""}<p class="ot">${sym(f.t)||'<span class="meta">No rules text.</span>'}${f.pt?`\n<span class="meta">${esc(f.pt)}</span>`:""}</p>`).join("")+
       (kws.length?`<div class="meta">Tap a keyword to see what it means:</div><div class="kws">${kws.map(k=>`<button type="button" data-kw="${esc(k)}" aria-pressed="false">${esc(k[0].toUpperCase()+k.slice(1))}</button>`).join("")}</div><div class="kwx" id="kwx" hidden></div>`:"")+
       `<details id="rulD"><summary>Official rulings</summary><div id="rulL" class="meta">Loading…</div></details>`;
-    $("rulD").ontoggle=async()=>{if(!$("rulD").open||d.rulings)return showRul(d);try{const j=await api("/cards/"+c.id+"/rulings");d.rulings=(j.data||[]).map(r=>({d:r.published_at,t:r.comment}))}catch(e){d.rulings=[]}if(tok===rulesTok)showRul(d)}}
+    $("rulD").ontoggle=async()=>{if($("rulD").open)flag("rulings",c.id);if(!$("rulD").open||d.rulings)return showRul(d);try{const j=await api("/cards/"+c.id+"/rulings");d.rulings=(j.data||[]).map(r=>({d:r.published_at,t:r.comment}))}catch(e){d.rulings=[]}if(tok===rulesTok)showRul(d)}}
   catch(e){if(tok===rulesTok)box.innerHTML='<p class="meta">Couldn\'t load the rules text right now.</p>'}}
 function showRul(d){$("rulL").innerHTML=d.rulings&&d.rulings.length?`<ul>${d.rulings.map(r=>`<li>${sym(r.t)} <span class="meta">(${esc(r.d)})</span></li>`).join("")}</ul>`:"No official rulings for this card."}
 $("eRules").onclick=e=>{const b=e.target.closest("[data-kw]");if(!b)return;const on=b.getAttribute("aria-pressed")!=="true";$("eRules").querySelectorAll("[data-kw]").forEach(x=>x.setAttribute("aria-pressed","false"));
@@ -605,6 +611,11 @@ function drawChart(){
 const cardImg=c=>c.img.startsWith("https://")?`<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">`:`<div style="padding:14px">${esc(c.name)}</div>`;
 const hit=(it,c)=>it.target>0&&c.value!=null&&c.value<=it.target;
 const wishLine=(it,c)=>`<div class="price"><span>${gbp(c.value)}</span><span class="${hit(it,c)?"up":"meta"}">${it.target>0?(hit(it,c)?"Below target ":"Target ")+gbp(it.target):"No target"}</span></div>`;
+/* update a list of tiles in place: unchanged tiles are kept, and a changed tile keeps its loaded image, so nothing blinks */
+function keyed(box,pairs){const old=new Map();for(const el of [...box.children]){if(el.dataset&&el.dataset.key)old.set(el.dataset.key,el);else el.remove()}
+  const out=[];for(const [k,h] of pairs){let el=old.get(k);if(el&&el._h===h)old.delete(k);else{const t=document.createElement("template");t.innerHTML=h;const n=t.content.firstElementChild;n.dataset.key=k;n._h=h;
+      if(el){const oi=el.querySelector("img"),ni=n.querySelector("img");if(oi&&ni&&oi.getAttribute("src")===ni.getAttribute("src"))ni.replaceWith(oi);old.delete(k);el.replaceWith(n)}el=n}out.push(el)}
+  for(const el of old.values())el.remove();out.forEach((el,i)=>{if(box.children[i]!==el)box.insertBefore(el,box.children[i]||null)})}
 function render(){
   const t=totals();
   $("total").textContent=S.fx||!own().length?gbp(t.value):"–";
@@ -618,7 +629,7 @@ function render(){
   const list=pool.filter(it=>!setFilter||it.card.code===setFilter).filter(it=>(!$("tagSel").value||(it.tags||[]).includes($("tagSel").value))).filter(({card:c})=>(c.name+" "+c.set+" "+c.type).toLowerCase().includes(f)&&(!col||(col==="M"?c.colors.length>1:col==="C"?!c.colors.length:c.colors.includes(col))))
     .sort((a,b)=>sort==="name"?a.card.name.localeCompare(b.card.name):sort==="new"?b.added-a.added:(calc(b)[sort]??-1e12)-(calc(a)[sort]??-1e12));
   order=list.map(i=>i.id);lastList=list;renderInsights();renderSays();renderSets();drawSetBar();renderBinder();
-  $("grid").innerHTML=list.map(it=>{const c=calc(it);return`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}${(it.tags||[]).map(x=>` <span class="chip">${esc(x)}</span>`).join("")}</div>${it.wish?wishLine(it,c):`<div class="price"><span>${gbp(c.value)}</span>${c.gain!=null&&Math.abs(c.gain)>=.005?`<span class="${c.gain>0?"up":"down"}" title="Change since you added it">${c.gain>0?"▲":"▼"} ${signed(c.gain)}</span>`:""}</div>`}</button>`}).join("");
+  keyed($("grid"),list.map(it=>{const c=calc(it);return[it.id,`<button class="card ${it.finish!=="nonfoil"?"foil":""}" data-id="${esc(it.id)}"><div class="art">${cardImg(it.card)}${it.qty>1?`<span class="qty">×${+it.qty}</span>`:""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)} ${it.finish!=="nonfoil"?`<span class="tag">${esc(it.finish)}</span>`:""}${(it.tags||[]).map(x=>` <span class="chip">${esc(x)}</span>`).join("")}</div>${it.wish?wishLine(it,c):`<div class="price"><span>${gbp(c.value)}</span>${c.gain!=null&&Math.abs(c.gain)>=.005?`<span class="${c.gain>0?"up":"down"}" title="Change since you added it">${c.gain>0?"▲":"▼"} ${signed(c.gain)}</span>`:""}</div>`}</button>`]}));
   const e=$("empty");e.hidden=!!list.length||(view==="sets"&&mode==="own"&&own().length>0);
   e.innerHTML=pool.length?"No cards match those filters.":mode==="wish"?"<h2>Your wishlist is empty</h2><p>Search for a card, then choose Add to wishlist and set a target price.</p>":`<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
 }
@@ -667,7 +678,7 @@ function step(d){if(!cur?.id||order.length<2)return;const i=order.indexOf(cur.id
 $("ePrev").onclick=()=>step(-1);$("eNext").onclick=()=>step(1);
 $("eFlip").onclick=()=>{eBack=!eBack;drawEditArt()};
 /* Fetch the image and save it as a file; if the browser won't allow that, open it in a new tab to save by hand */
-$("eOpen").onclick=async()=>{const btn=$("eOpen"),url=btn.dataset.url;if(!safeImg(url))return;
+$("eOpen").onclick=async()=>{const btn=$("eOpen"),url=btn.dataset.url;if(!safeImg(url))return;flag("download");
   const c=cur.card,name=(c.name+" "+c.code+" "+c.num+(eBack?" back":"")).replace(/[^\p{L}\p{N} ._-]/gu,"").trim()+".png";
   let msg="Downloaded";
   try{const r=await fetch(url);if(!r.ok)throw 0;const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
@@ -726,7 +737,7 @@ $("wishBtn").onclick=()=>{const tg=parseFloat($("target").value),dupe=wishes().f
   if(dupe){$("editDlg").close();mode="wish";$("mode").value=mode;toast("Already on your wishlist");render();return}
   const it={id:uid(),added:Date.now(),wish:true,card:cur.card,finish:$("finish").value,cond:$("cond").value,qty:1,tags:clean($("tags").value),target:tg>0?tg:null,base:{...cur.card.prices}};
   S.items.push(it);queue(it.id,"put");if(!S.updated)S.updated=Date.now();$("editDlg").close();toast(`Added ${cur.card.name} to your wishlist`);pop("Wishlist");changed()};
-$("moveBtn").onclick=()=>{const it=S.items.find(i=>i.id===cur.id);if(!it)return;delete it.wish;delete it.target;it.qty=Math.max(1,parseInt($("n").value)||1);it.added=Date.now();it.base={...it.card.prices};
+$("moveBtn").onclick=()=>{const it=S.items.find(i=>i.id===cur.id);if(!it)return;delete it.wish;it.wasWish=true;delete it.target;it.qty=Math.max(1,parseInt($("n").value)||1);it.added=Date.now();it.base={...it.card.prices};
   it.finish=$("finish").value;it.cond=$("cond").value;it.tags=clean($("tags").value);queue(it.id,"put");
   const other=own().find(i=>i!==it&&i.card.id===it.card.id&&i.finish===it.finish&&i.cond===it.cond);if(other)mergeInto(other,it);
   $("editDlg").close();toast("Moved to your collection");pop("Added");changed()};
@@ -803,7 +814,7 @@ async function importCSV(file){const b=$("impCsv");b.disabled=true;
       const fin=c.finishes.includes(w.fin)?w.fin:c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0];
       const id=uid();S.items.push({id,added:Date.now()-added,card:c,finish:fin,cond:w.cond,qty:w.qty,tags:w.tags,base:{...c.prices}});queue(id,"put");added++;cards+=w.qty}
     dedupe();S.updated=Date.now();changed();
-    toast(`Imported ${cards} card${cards===1?"":"s"}${bad.length?`. Couldn't find ${bad.length}: ${[...new Set(bad)].slice(0,3).join(", ")}${bad.length>3?"…":""}`:""}`);
+    flag("csv");toast(`Imported ${cards} card${cards===1?"":"s"}${bad.length?`. Couldn't find ${bad.length}: ${[...new Set(bad)].slice(0,3).join(", ")}${bad.length>3?"…":""}`:""}`);
   }catch(e){toast(e.message||"Import failed. Check your connection and try again.")}
   finally{b.disabled=false;b.textContent="Import CSV"}}
 $("impCsv").onclick=()=>$("csvFile").click();
@@ -868,7 +879,7 @@ const tile=(it,k,extra)=>{const c=calc(it);return`<button type="button" class="c
 function byName(list){const m=new Map();for(const it of list){const k=fname(it.card.name),c=calc(it).value||0;const cur=m.get(k);if(!cur||c>(calc(cur).value||0))m.set(k,it)}return m}
 const setGot=(items,x)=>{const nums=new Set(items.filter(i=>i.card.code===x.code).map(i=>i.card.num));return new Set([...nums].filter(n=>{const v=parseInt(n);return String(v)===n&&v>=1&&v<=x.size}))};
 const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
-async function compare(fid){const who=nameOf(fid);$("cmpTitle").textContent=`You and ${who}`;$("cmpBody").innerHTML=`<p class="meta">Loading ${esc(who)}'s collection…</p>`;$("cmpDlg").showModal();
+async function compare(fid){flag("compare");const who=nameOf(fid);$("cmpTitle").textContent=`You and ${who}`;$("cmpBody").innerHTML=`<p class="meta">Loading ${esc(who)}'s collection…</p>`;$("cmpDlg").showModal();
   try{const theirs=(await all("cards","id,data",fid,"id")).map(r=>cleanItem(r.data)).filter(Boolean);
     CMP={who,named:!!FR.names[fid],tab:"overview",tOwn:theirs.filter(i=>!i.wish),tWish:theirs.filter(i=>i.wish),open:{},q:"",sort:"value",col:"",set:"",shown:60,lists:{},fresh:false};drawCmp();
     const C=CMP,ids=[...new Set(theirs.map(i=>i.card.id).filter(x=>/^[0-9a-f-]{36}$/i.test(x)))],pr=new Map();
@@ -882,7 +893,7 @@ function drawCmp(){const C=CMP,who=esc(C.who),val=i=>calc(i).value||0,byVal=l=>l
   const grid=(key,items,make)=>{C.lists[key]=items.map(x=>x.it||x);return`<div class="mini">${items.map((x,k)=>make(x,`${key}:${k}`)).join("")}</div>`};
   let body="";
   if(C.tab==="overview"){
-    const theyWant=tWishM(C.tWish,M),youWant=mWish.map(w=>({w,it:T.get(fname(w.card.name))})).filter(x=>x.it).sort((a,b)=>val(b.it)-val(a.it));
+    const theyWant=tWishM(C.tWish,M);if(theyWant.length&&!flags().wishmaker)flag("wishmaker");const _yw=0,youWant=mWish.map(w=>({w,it:T.get(fname(w.card.name))})).filter(x=>x.it).sort((a,b)=>val(b.it)-val(a.it));
     const onlyThem=byVal([...T].filter(([k])=>!M.has(k)).map(([,i])=>i)),both=byVal([...M].filter(([k])=>T.has(k)).map(([,i])=>i)),onlyMe=byVal([...M].filter(([k])=>!T.has(k)).map(([,i])=>i));
     const sec=(key,title,items,make,empty)=>{const open=C.open[key],show=open?items:items.slice(0,14);return`<h3>${title}${items.length?` <span class="meta">(${items.length})</span>`:""}</h3>`+(items.length?grid(key,show,make)+(items.length>14?`<button type="button" class="more" data-open="${key}">${open?"Show fewer":`Show all ${items.length}`}</button>`:""):`<p class="meta">${empty}</p>`)};
     const tgt=w=>w.target>0?` · their target ${gbp(w.target)}`:"";
@@ -938,11 +949,11 @@ function drawLife(){const v=$("lifeView"),n=L.p.length,narrow=innerWidth<innerHe
     w.innerHTML=`<div class="winpick"><b>Who won?</b>${L.p.map((p,i)=>`<button type="button" data-win="${i}"${alive.length===1&&alive[0]===i?' class="primary"':""}>${esc(p.name)}</button>`).join("")}<button type="button" data-win="-1">Draw</button><button type="button" data-win="x">Cancel</button></div>`}}
 $("lifeView").onclick=e=>{const b=e.target.closest("button");if(!b)return;const lp=b.closest(".lp");
   if(b.dataset.win!=null){if(b.dataset.win==="x"){$("lWin").hidden=true;return}const w=+b.dataset.win;
-    GF={date:today(),format:L.start===40?"Commander":"Casual",players:L.p.map((p,i)=>({name:p.name,deck:"",won:i===w})),note:""};setPT("log");return}
+    flag("life");GF={date:today(),format:L.start===40?"Commander":"Casual",players:L.p.map((p,i)=>({name:p.name,deck:"",won:i===w})),note:""};setPT("log");return}
   if(b.dataset.rn!=null){renameP(+b.dataset.rn);return}
   if(!lp)return;const i=+lp.dataset.i,p=L.p[i];
   if(b.dataset.po){p.poison=(p.poison+1)%11}else{const d=+b.dataset.d;p.life+=d;L.dl=L.dl||{};L.dl[i]=(dlT[i]?L.dl[i]||0:0)+d;clearTimeout(dlT[i]);dlT[i]=setTimeout(()=>{dlT[i]=0;L.dl[i]=0;const x=$("dl"+i);if(x)x.classList.remove("on")},1400)}
-  saveL();const n=lp.querySelector(".n");n.firstChild.textContent=p.life;const x=$("dl"+i);if(x&&L.dl&&L.dl[i]){x.textContent=(L.dl[i]>0?"+":"")+L.dl[i];x.classList.add("on")}
+  if(p.life<0&&!flags().neg)flag("neg");saveL();const n=lp.querySelector(".n");n.firstChild.textContent=p.life;const x=$("dl"+i);if(x&&L.dl&&L.dl[i]){x.textContent=(L.dl[i]>0?"+":"")+L.dl[i];x.classList.add("on")}
   lp.querySelector("[data-po]").textContent="☠ "+p.poison;lp.classList.toggle("dead",p.life<=0||p.poison>=10)};
 function renameP(i){const lp=document.querySelector(`.lp[data-i="${i}"] .nm`);if(!lp)return;const inp=document.createElement("input");inp.value=L.p[i].name;inp.maxLength=24;inp.setAttribute("list","gNames");inp.className="nm";inp.style.color="#11121d";inp.style.width="12em";
   lp.replaceWith(inp);inp.focus();inp.select();const done=()=>{L.p[i].name=inp.value.trim().slice(0,24)||"Player "+(i+1);saveL();drawLife()};inp.onblur=done;inp.onkeydown=e=>{if(e.key==="Enter")inp.blur()}}
@@ -1138,7 +1149,7 @@ $("deckBtn").onclick=async()=>{DK=null;$("deckDlg").showModal();drawDeck();await
 
 /* Set browser: every card in a set, showing which you own */
 const SETC=new Map();let SD=null;
-async function openSet(code,name){if(!/^[a-z0-9]{1,8}$/i.test(code||""))return;code=code.toLowerCase();if($("editDlg").open)$("editDlg").close();
+async function openSet(code,name){if(!/^[a-z0-9]{1,8}$/i.test(code||""))return;code=code.toLowerCase();flag("sets",code);if($("editDlg").open)$("editDlg").close();
   const fm=$("cmpDlg").open&&CMP?{who:CMP.who,m:CMP.tOwn.reduce((m,i)=>m.set(i.card.id,(m.get(i.card.id)||0)+i.qty),new Map())}:null;
   SD={fr:fm,code,name:name||code.toUpperCase(),show:"all",sort:lsGet("spellbinder.setSort")||"num",q:"",loading:true,cards:SETC.get(code)||[]};
   const x=SETS&&SETS.find(z=>z.code===code);$("sdSym").innerHTML=x&&safeIcon(x.icon)?`<img src="${esc(x.icon)}" alt="">`:"";$("sdName").textContent=x?x.name:SD.name;
@@ -1233,52 +1244,121 @@ async function savePack(){const p=PN;if(!p||!p.code||!p.cards.length)return;cons
   try{if(!db||!user){PK.list=PK.list.concat(row);lsSet(PKEY,JSON.stringify(PK.list))}else{ok(await db.from("games").upsert({user_id:user.id,id:row.id,data:row}));PK.list=PK.list.concat(row)}}
   catch(x){b.disabled=false;toast(x.message||"Couldn't save the pack.");return}
   for(const c of p.cards){const it={id:uid(),added:Date.now(),card:c.card,finish:c.finish,cond:"Near Mint",qty:c.n,tags:[],base:{...c.card.prices}};S.items.push(it);queue(it.id,"put")}
-  dedupe();changed();PN=null;const net=packVal(row,false)-row.paid;toast(`Added ${row.cards.reduce((a,c)=>a+c.n,0)} cards${row.paid?` · ${net>=0?"paid for itself":"down "+gbp(-net)}`:""}`);pop("Pack logged");drawPacks()}
+  if(row.paid>=20&&!flags().big)flag("big");dedupe();changed();PN=null;const net=packVal(row,false)-row.paid;toast(`Added ${row.cards.reduce((a,c)=>a+c.n,0)} cards${row.paid?` · ${net>=0?"paid for itself":"down "+gbp(-net)}`:""}`);pop("Pack logged");drawPacks()}
 $("packDlg").addEventListener("close",()=>{PN=null;queueBadges()});
 $("packBtn").onclick=()=>{if($("addDlg").open)$("addDlg").close();PN=null;$("packDlg").showModal();if(!SETS)loadSets();drawPacks()};
 
 /* ---------- Badges ---------- */
+/* tiers: 1 bronze, 2 silver, 3 gold, 4 legendary. s = secret (shown as ??? until unlocked) */
+const B=(id,ic,n,d,t,p,sec)=>({id,ic,n,d,t,p,sec:!!sec});
 const BADGES=[
- ["Collecting",[["first","🃏","First pull","Add your first card",c=>[c.cards,1]],["c50","📚","Getting serious","Own 50 cards",c=>[c.cards,50]],["c100","💯","Centurion","Own 100 cards",c=>[c.cards,100]],["c250","🗃️","Hoarder","Own 250 cards",c=>[c.cards,250]],["c500","🏰","Vault keeper","Own 500 cards",c=>[c.cards,500]],
-  ["v50","💷","Fifty quid","Collection worth £50",c=>[c.value,50]],["v100","💰","Ton up","Collection worth £100",c=>[c.value,100]],["v250","💎","High roller","Collection worth £250",c=>[c.value,250]],["big","🤑","Big money","Own a card worth £10 or more",c=>[c.top,10]],
-  ["foil","✨","Shiny!","Add a foil card",c=>[c.foils,1]],["mythic","🔶","Mythic","Own a mythic rare",c=>[c.mythics,1]],["rainbow","🌈","Taste the rainbow","Own a card of every colour",c=>[c.colours,5]],["tag","🏷️","Organised","Tag a card",c=>[c.tags,1]],["wish","⭐","Wishful thinking","Add a card to your wishlist",c=>[c.wishes,1]]]],
- ["Sets",[["set25","🧭","Explorer","Get any set to 25%",c=>[c.bestSet,25]],["set50","🗺️","Halfway there","Get any set to 50%",c=>[c.bestSet,50]],["set100","🏆","Completionist","Complete a set",c=>[c.bestSet,100]],["sets10","🌍","Planeswalker","Own cards from 10 different sets",c=>[c.setsOwned,10]]]],
- ["Playing",[["game","🎲","Let's play","Log your first game",c=>[c.games,1]],["win","🥇","First blood","Win a game",c=>[c.wins,1]],["win10","👑","Champion","Win 10 games",c=>[c.wins,10]],["g25","📅","Regular","Play 25 games",c=>[c.games,25]],["streak3","🔥","On fire","Win 3 games in a row",c=>[c.bestStreak,3]],["deckwin","🧪","It works!","Win with a deck you built in Spellbinder",c=>[c.deckWin,1]]]],
- ["Decks & packs",[["deck","🛠️","Deckbuilder","Save your first deck",c=>[c.decks,1]],["deck3","🧰","Toolbox","Save 3 decks",c=>[c.decks,3]],["pack","📦","Crack a pack","Log a pack you opened",c=>[c.packs,1]],["pack10","🎁","Pack addict","Log 10 packs",c=>[c.packs,10]],["profit","📈","Paid for itself","Open a pack worth more than you paid",c=>[c.profit,1]],["jackpot","🎰","Jackpot","Pull a card worth £10+ from a pack",c=>[c.packTop,10]]]],
- ["Friends & learning",[["friend","🤝","Better together","Share your collection with a friend",c=>[c.shares,1]],["rules","📖","Rules lawyer","Look up 10 different keywords",c=>[c.kws,10]]]]];
-const BLIST=BADGES.flatMap(([cat,l])=>l.map(([id,ic,n,d,p])=>({id,ic,n,d,p,cat})));
+ ["Collecting",[B("first","🃏","First pull","Add your first card",1,c=>[c.cards,1]),B("c10","🎴","Starter kit","Own 10 cards",1,c=>[c.cards,10]),B("c50","📚","Getting serious","Own 50 cards",1,c=>[c.cards,50]),B("c100","💯","Centurion","Own 100 cards",2,c=>[c.cards,100]),
+  B("c250","🗃️","Hoarder","Own 250 cards",2,c=>[c.cards,250]),B("c500","🏰","Vault keeper","Own 500 cards",3,c=>[c.cards,500]),B("c1000","🐉","Dragon's hoard","Own 1,000 cards",4,c=>[c.cards,1000]),
+  B("u100","🧩","Variety pack","Own 100 different cards",2,c=>[c.unique,100]),B("u300","🗂️","Card catalogue","Own 300 different cards",3,c=>[c.unique,300]),
+  B("playset","4️⃣","Playset","Own 4 copies of the same card",1,c=>[c.maxQty,4]),B("stock","📦","Stockpile","Own 10 copies of the same card",2,c=>[c.maxQty,10]),
+  B("foil","✨","Shiny!","Add a foil card",1,c=>[c.foils,1]),B("foil10","🪩","Disco ball","Own 10 foil cards",2,c=>[c.foils,10]),B("foil25","🌟","Blinded by the light","Own 25 foil cards",3,c=>[c.foils,25]),
+  B("mythic","🔶","Mythic","Own a mythic rare",1,c=>[c.mythics,1]),B("mythic10","🔥","Mythic collector","Own 10 mythic rares",3,c=>[c.mythics,10]),B("rarities","🎚️","Full spread","Own a common, uncommon, rare and mythic",1,c=>[c.rarities,4]),
+  B("legend10","👑","Legendary","Own 10 legendary cards",2,c=>[c.legends,10]),B("pw","🌀","Walker","Own a planeswalker",1,c=>[c.walkers,1]),B("dfc","🔄","Two-faced","Own a double-faced card",1,c=>[c.dfc,1]),
+  B("lands10","🏞️","Landlord","Own 10 non-basic lands",2,c=>[c.nonbasic,10]),B("old","📜","Old school","Own a card printed before 2000",3,c=>[c.oldest<2000?1:0,1]),B("fresh","🆕","Fresh off the press","Own a card from a set released in the last 30 days",1,c=>[c.fresh,1]),
+  B("dmg","🩹","Well loved","Own a card in Damaged condition",1,c=>[c.dmg,1]),B("tag","🏷️","Organised","Tag a card",1,c=>[c.tags,1]),B("tags5","🗄️","Librarian","Use 5 different tags",2,c=>[c.tagKinds,5])]],
+ ["Colours & tribes",[B("rainbow","🌈","Taste the rainbow","Own a card of every colour",1,c=>[c.colours,5]),B("gold10","🟡","Gold rush","Own 10 multicoloured cards",2,c=>[c.multi,10]),B("wubrg","🖐️","Five-colour madness","Own a card that's all five colours",3,c=>[c.five,1]),
+  B("artifacts","⚙️","Iron works","Own 10 colourless cards",2,c=>[c.colourless,10]),B("angels","😇","Choir of angels","Own 10 Angels",2,c=>[c.tribe.angel,10]),B("dragons","🐲","Dragon tamer","Own 10 Dragons",2,c=>[c.tribe.dragon,10]),
+  B("zombies","🧟","Undead army","Own 10 Zombies",2,c=>[c.tribe.zombie,10]),B("elves","🧝","Elf-bound","Own 10 Elves",2,c=>[c.tribe.elf,10]),B("goblins","👺","Goblin gang","Own 10 Goblins",2,c=>[c.tribe.goblin,10]),
+  B("vampires","🧛","Bloodline","Own 10 Vampires",2,c=>[c.tribe.vampire,10]),B("merfolk","🧜","School of fish","Own 10 Merfolk",2,c=>[c.tribe.merfolk,10]),B("cats","🐈","Crazy cat person","Own 10 Cats",2,c=>[c.tribe.cat,10])]],
+ ["Value",[B("v50","💷","Fifty quid","Collection worth £50",1,c=>[c.value,50]),B("v100","💰","Ton up","Collection worth £100",2,c=>[c.value,100]),B("v250","💎","High roller","Collection worth £250",2,c=>[c.value,250]),
+  B("v500","🏦","Treasure trove","Collection worth £500",3,c=>[c.value,500]),B("v1000","🪙","Dragon's gold","Collection worth £1,000",4,c=>[c.value,1000]),
+  B("big","🤑","Big money","Own a card worth £10 or more",1,c=>[c.top,10]),B("chase","🎯","Chase card","Own a card worth £25 or more",2,c=>[c.top,25]),B("grail","🏺","The grail","Own a card worth £100 or more",4,c=>[c.top,100]),
+  B("green","📈","In the green","Your collection is up £10 since you added it",2,c=>[c.gain,10]),B("spike","🚀","Spike!","A card's value jumps 50% or more since you added it",2,c=>[c.spike,1])]],
+ ["Wishlist",[B("wish","⭐","Wishful thinking","Add a card to your wishlist",1,c=>[c.wishes,1]),B("wish10","🛒","Shopping list","Have 10 cards on your wishlist",1,c=>[c.wishes,10]),
+  B("bargain","🏷️","Bargain hunter","A wishlist card drops to your target price",2,c=>[c.wishHit,1]),B("dream","🌠","Dream come true","Move a card from your wishlist into your collection",2,c=>[c.fromWish,1])]],
+ ["Sets",[B("set25","🧭","Explorer","Get any set to 25%",1,c=>[c.bestSet,25]),B("set50","🗺️","Halfway there","Get any set to 50%",2,c=>[c.bestSet,50]),B("set75","⛰️","Almost there","Get any set to 75%",3,c=>[c.bestSet,75]),
+  B("set100","🏆","Completionist","Complete a set",4,c=>[c.bestSet,100]),B("sets3","🎖️","Set collector","Complete 3 sets",4,c=>[c.setsDone,3]),B("sets10","🌍","Multiverse traveller","Own cards from 10 different sets",1,c=>[c.setsOwned,10]),
+  B("sets25","🪐","Plane hopper","Own cards from 25 different sets",2,c=>[c.setsOwned,25]),B("tourist","🔭","Tourist","Browse 5 different sets in the set browser",1,c=>[c.flags.sets,5])]],
+ ["Playing",[B("game","🎲","Let's play","Log your first game",1,c=>[c.games,1]),B("g10","🃏","Regular","Play 10 games",1,c=>[c.games,10]),B("g25","📅","Dedicated","Play 25 games",2,c=>[c.games,25]),B("g50","🎖️","Veteran","Play 50 games",3,c=>[c.games,50]),
+  B("g100","🏛️","Legend of the table","Play 100 games",4,c=>[c.games,100]),B("win","🥇","First blood","Win a game",1,c=>[c.wins,1]),B("win10","🏅","Champion","Win 10 games",2,c=>[c.wins,10]),B("win25","🏆","Conqueror","Win 25 games",3,c=>[c.wins,25]),
+  B("win50","👑","Planeswalker supreme","Win 50 games",4,c=>[c.wins,50]),B("streak3","🔥","On fire","Win 3 games in a row",2,c=>[c.bestStreak,3]),B("streak5","⚡","Unstoppable","Win 5 games in a row",3,c=>[c.bestStreak,5]),
+  B("streak10","☄️","Godlike","Win 10 games in a row",4,c=>[c.bestStreak,10]),B("comeback","🦅","Never give up","Win straight after losing 3 in a row",2,c=>[c.comeback,1]),B("draw","🤝","Honours even","Log a drawn game",1,c=>[c.draws,1]),
+  B("multi","🎪","Multiplayer mayhem","Win a game with 4 or more players",2,c=>[c.bigWin,1]),B("cmdr","🧙","Commander","Play a Commander game",1,c=>[c.commander,1]),B("rival","⚔️","Nemesis","Play 10 games against the same opponent",2,c=>[c.rival,10]),
+  B("weekend","🛋️","Weekend warrior","Log a game played on a weekend",1,c=>[c.weekend,1]),B("table","❤️","Table ready","Finish a game with the life counter",1,c=>[c.flags.life,1])]],
+ ["Decks",[B("deck","🛠️","Deckbuilder","Save your first deck",1,c=>[c.decks,1]),B("deck3","🧰","Toolbox","Save 3 decks",2,c=>[c.decks,3]),B("deck10","🏗️","Architect","Save 10 decks",3,c=>[c.decks,10]),
+  B("mono","⚪","Purist","Save a mono-colour deck",1,c=>[c.monoDeck,1]),B("tri","🔺","Rainbow road","Save a deck with 3 or more colours",2,c=>[c.triDeck,1]),B("quick","⏱️","Quick draw","Save a 40-card deck",1,c=>[c.quickDeck,1]),
+  B("deckwin","🧪","It works!","Win with a deck you built in Spellbinder",2,c=>[c.deckWin,1]),B("deckwin5","🎯","Deck master","Win 5 games with the same deck",3,c=>[c.deckBest,5]),B("decks3win","🎭","Versatile","Win with 3 different decks",3,c=>[c.decksWon,3])]],
+ ["Packs",[B("pack","📦","Crack a pack","Log a pack you opened",1,c=>[c.packs,1]),B("pack10","🎁","Pack addict","Log 10 packs",2,c=>[c.packs,10]),B("pack25","🐀","Pack rat","Log 25 packs",3,c=>[c.packs,25]),
+  B("profit","📈","Paid for itself","Open a pack worth more than you paid",1,c=>[c.profit,1]),B("hot","🌶️","Hot streak","Open 3 profitable packs in a row",3,c=>[c.profitRun,3]),B("jackpot","🎰","Jackpot","Pull a card worth £10+ from a pack",3,c=>[c.packTop,10]),
+  B("collector","💠","Fancy","Log a collector booster",1,c=>[c.collector,1]),B("foilpull","✨","Foil pull","Pull a foil from a pack",1,c=>[c.foilPull,1]),B("box","📊","Box breaker","Pull £100 of cards from packs in total",3,c=>[c.pulled,100]),
+  B("house","🏠","The house always wins","Be up overall after 5 or more packs",3,c=>[c.packs>=5&&c.packNet>0?1:0,1])]],
+ ["Friends",[B("friend","🤝","Better together","Share your collection with a friend",1,c=>[c.shares,1]),B("mates","🫂","Best mates","Share with a friend who shares back",1,c=>[c.mutual,1]),
+  B("snoop","👀","Nosy neighbour","Compare collections 5 times",1,c=>[c.flags.compare,5]),B("wishmaker","🧞","Wish granter","Own a card that's on a friend's wishlist",2,c=>[c.flags.wishmaker,1])]],
+ ["Learning & exploring",[B("rules","📖","Rules lawyer","Look up 10 different keywords",1,c=>[c.kws,10]),B("rules25","⚖️","Walking rulebook","Look up 25 different keywords",2,c=>[c.kws,25]),B("judge","🧑‍⚖️","Judge","Read the official rulings on 5 cards",2,c=>[c.flags.rulings,5]),
+  B("art","🖼️","Art lover","Download a card image",1,c=>[c.flags.download,1]),B("binder","📒","Binder flipper","Flip through your collection in Binder view",1,c=>[c.flags.binder,1]),B("csv","📥","Bulk loader","Import cards from a CSV",1,c=>[c.flags.csv,1]),
+  B("night","🦉","Night owl","Use Spellbinder between midnight and 5am",1,c=>[c.flags.night,1],1),B("early","🐓","Early bird","Use Spellbinder between 5am and 7am",1,c=>[c.flags.early,1],1),B("neg","💀","Overkill","Knock someone below 0 life on the life counter",1,c=>[c.flags.neg,1],1),B("bigdeal","🃏","Big spender","Log a pack that cost £20 or more",2,c=>[c.flags.big,1],1)]],
+ ["Meta",[B("b10","🏵️","Achievement hunter","Unlock 10 badges",1,c=>[c.badges,10]),B("b25","🎗️","Trophy cabinet","Unlock 25 badges",2,c=>[c.badges,25]),B("b50","🏆","Hall of fame","Unlock 50 badges",3,c=>[c.badges,50]),B("b75","🌌","Spellbinder legend","Unlock 75 badges",4,c=>[c.badges,75])]]];
+const BLIST=BADGES.flatMap(([cat,l])=>l.map(b=>({...b,cat})));
+const TIERS=["","Bronze","Silver","Gold","Legendary"];
 let BG=null,badgesReady=false,bdgQ=[],bdgT;const bKey=()=>"spellbinder.badges."+(user?user.id:"guest");
-function badgeCtx(){const o=own(),cnt=o.reduce((a,i)=>a+i.qty,0),val=o.reduce((a,i)=>a+(calc(i).value||0),0),cols=new Set(o.flatMap(i=>i.card.colors));
-  let best=0;if(SETS){const by=new Map();for(const i of o){if(!by.has(i.card.code))by.set(i.card.code,new Set());by.get(i.card.code).add(i.card.num)}for(const [k,nums] of by){const x=SETS.find(z=>z.code===k);if(!x||!x.size||x.size<20)continue;const got=[...nums].filter(n=>{const v=parseInt(n);return String(v)===n&&v>=1&&v<=x.size}).length;best=Math.max(best,got/x.size*100)}}
+function flags(){try{return JSON.parse(lsGet("spellbinder.flags")||"{}")||{}}catch(e){return{}}}
+function flag(k,val){const f=flags();if(val!==undefined){if(Array.isArray(f[k])||typeof val==="string"){const a=new Set(Array.isArray(f[k])?f[k]:[]);a.add(val);f[k]=[...a].slice(0,200)}}else f[k]=(+f[k]||0)+1;lsSet("spellbinder.flags",JSON.stringify(f));queueBadges()}
+function badgeCtx(){const o=own(),cnt=o.reduce((a,i)=>a+i.qty,0),cols=new Set(o.flatMap(i=>i.card.colors)),cs=o.map(i=>({i,c:calc(i)}));
+  const by=new Map();for(const i of o){const k=fname(i.card.name);by.set(k,(by.get(k)||0)+i.qty)}
+  const typ=re=>o.filter(i=>re.test(i.card.type||"")).reduce((a,i)=>a+i.qty,0),tribe={};for(const t of ["angel","dragon","zombie","elf","goblin","vampire","merfolk","cat"])tribe[t]=typ(new RegExp("—.*\\b"+(t==="elf"?"elf|elves":t)+"\\b","i"));
+  let best=0,done=0;if(SETS){const bs=new Map();for(const i of o){if(!bs.has(i.card.code))bs.set(i.card.code,new Set());bs.get(i.card.code).add(i.card.num)}for(const [k,nums] of bs){const x=SETS.find(z=>z.code===k);if(!x||!x.size||x.size<20)continue;const got=[...nums].filter(n=>{const v=parseInt(n);return String(v)===n&&v>=1&&v<=x.size}).length,pc=got/x.size*100;best=Math.max(best,pc);if(pc>=100)done++}}
   const games=[...G.mine,...G.friends],me=meKey(),mine=games.filter(g=>g.players.some(p=>pkey(p)===me)).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
-  let wins=0,run=0,bestRun=0,deckWin=0;const dn=new Set(D.list.map(d=>d.name.toLowerCase()));
-  for(const g of mine){const p=g.players.find(p=>pkey(p)===me);if(p.won){wins++;run++;bestRun=Math.max(bestRun,run);if(p.deck&&dn.has(p.deck.toLowerCase()))deckWin++}else run=0}
+  let wins=0,run=0,bestRun=0,lossRun=0,comeback=0,draws=0,bigWin=0,commander=0,weekend=0,deckWin=0;const dn=new Set(D.list.map(d=>d.name.toLowerCase())),opp=new Map(),dw=new Map();
+  for(const g of mine){const p=g.players.find(p=>pkey(p)===me),anyWin=g.players.some(x=>x.won);if(/commander/i.test(g.format))commander++;if(g.date){const d=new Date(g.date+"T12:00:00").getDay();if(d===0||d===6)weekend++}
+    for(const x of g.players)if(pkey(x)!==me)opp.set(pkey(x),(opp.get(pkey(x))||0)+1);
+    if(!anyWin){draws++;run=0;continue}
+    if(p.won){wins++;run++;bestRun=Math.max(bestRun,run);if(lossRun>=3)comeback=1;lossRun=0;if(g.players.length>=4)bigWin=1;if(p.deck){const k=p.deck.toLowerCase();dw.set(k,(dw.get(k)||0)+1);if(dn.has(k))deckWin++}}else{run=0;lossRun++}}
   let kws=0;try{kws=(JSON.parse(lsGet("spellbinder.kwseen")||"[]")||[]).length}catch(e){}
-  return{cards:cnt,value:val,top:Math.max(0,...o.map(i=>unit(i.card,i.finish)?.v||0)),foils:o.filter(i=>i.finish!=="nonfoil").length,mythics:o.filter(i=>i.card.rarity==="mythic").length,colours:["W","U","B","R","G"].filter(c=>cols.has(c)).length,
-    tags:o.filter(i=>(i.tags||[]).length).length,wishes:wishes().length,bestSet:Math.floor(best),setsOwned:new Set(o.map(i=>i.card.code)).size,games:mine.length,wins,bestStreak:bestRun,deckWin,decks:D.list.length,
-    packs:PK.list.length,profit:PK.list.filter(p=>p.paid>0&&packVal(p,true)>p.paid).length,packTop:Math.max(0,...PK.list.flatMap(p=>p.cards.map(c=>c.v))),shares:FR.out.length,kws}}
+  const F=flags(),fl={sets:(F.sets||[]).length,life:+F.life||0,compare:+F.compare||0,wishmaker:+F.wishmaker||0,rulings:(F.rulings||[]).length,download:+F.download||0,binder:+F.binder||0,csv:+F.csv||0,night:+F.night||0,early:+F.early||0,neg:+F.neg||0,big:+F.big||0};
+  const pk=PK.list,profits=pk.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(p=>p.paid>0&&packVal(p,true)>p.paid);let pr=0,prBest=0;for(const x of profits){pr=x?pr+1:0;prBest=Math.max(prBest,pr)}
+  const pulled=pk.reduce((a,p)=>a+packVal(p,true),0),paid=pk.reduce((a,p)=>a+p.paid,0);
+  const tot=cs.reduce((a,x)=>a+(x.c.gain||0),0);
+  return{cards:cnt,unique:by.size,maxQty:Math.max(0,...by.values()),value:cs.reduce((a,x)=>a+(x.c.value||0),0),top:Math.max(0,...o.map(i=>unit(i.card,i.finish)?.v||0)),
+    foils:o.filter(i=>i.finish!=="nonfoil").reduce((a,i)=>a+i.qty,0),mythics:o.filter(i=>i.card.rarity==="mythic").reduce((a,i)=>a+i.qty,0),rarities:new Set(o.map(i=>i.card.rarity).filter(r=>["common","uncommon","rare","mythic"].includes(r))).size,
+    legends:typ(/\bLegendary\b/),walkers:typ(/\bPlaneswalker\b/),dfc:o.filter(i=>i.card.back).length,nonbasic:o.filter(i=>/\bLand\b/.test(i.card.type)&&!/\bBasic\b/.test(i.card.type)).reduce((a,i)=>a+i.qty,0),
+    oldest:Math.min(9999,...o.map(i=>parseInt((i.card.released||"9999").slice(0,4))||9999)),fresh:o.filter(i=>i.card.released&&Date.now()-new Date(i.card.released)<30*864e5&&new Date(i.card.released)<=Date.now()).length,
+    dmg:o.filter(i=>i.cond==="Damaged").length,tags:o.filter(i=>(i.tags||[]).length).length,tagKinds:new Set(o.flatMap(i=>i.tags||[])).size,
+    colours:["W","U","B","R","G"].filter(c=>cols.has(c)).length,multi:o.filter(i=>i.card.colors.length>1).reduce((a,i)=>a+i.qty,0),five:o.filter(i=>i.card.colors.length===5).length,colourless:o.filter(i=>!i.card.colors.length&&!/\bLand\b/.test(i.card.type)).reduce((a,i)=>a+i.qty,0),tribe,
+    gain:tot,spike:cs.filter(x=>x.c.base>0&&x.c.gain>=1&&x.c.gain/x.c.base>=.5).length,
+    wishes:wishes().length,wishHit:wishes().filter(i=>hit(i,calc(i))).length,fromWish:o.filter(i=>i.wasWish).length,
+    bestSet:Math.floor(best),setsDone:done,setsOwned:new Set(o.map(i=>i.card.code)).size,
+    games:mine.length,wins,bestStreak:bestRun,comeback,draws,bigWin,commander,weekend,rival:Math.max(0,...opp.values()),deckWin,deckBest:Math.max(0,...dw.values()),decksWon:[...dw.keys()].length,
+    decks:D.list.length,monoDeck:D.list.filter(d=>d.cols.length===1).length,triDeck:D.list.filter(d=>d.cols.length>=3).length,quickDeck:D.list.filter(d=>d.size===40).length,
+    packs:pk.length,profit:profits.filter(Boolean).length,profitRun:prBest,packTop:Math.max(0,...pk.flatMap(p=>p.cards.map(c=>c.v))),collector:pk.filter(p=>p.type==="Collector booster").length,foilPull:pk.filter(p=>p.cards.some(c=>c.finish!=="nonfoil")).length,pulled,packNet:pulled-paid,
+    shares:FR.out.length,mutual:FR.out.filter(x=>FR.in.includes(x)).length,flags:fl,kws,badges:BG?Object.keys(BG).length:0}}
 async function loadBadgeStore(){let m=null;try{m=JSON.parse(lsGet(bKey())||"null")}catch(e){}
   if(db&&user){try{const {data}=await db.from("games").select("data").eq("user_id",user.id).eq("id","meta:badges").maybeSingle();const r=data&&data.data&&data.data.earned;if(r&&typeof r==="object"){m=m||{};for(const k in r)if(BLIST.some(b=>b.id===k))m[k]=Math.min(m[k]||Infinity,+r[k]||Date.now())}}catch(e){}}
   BG=m}
 function saveBadgeStore(){lsSet(bKey(),JSON.stringify(BG));if(db&&user)db.from("games").upsert({user_id:user.id,id:"meta:badges",data:{kind:"badges",earned:BG}}).then(()=>{},()=>{})}
 let bq;function queueBadges(){if(!badgesReady)return;clearTimeout(bq);bq=setTimeout(checkBadges,700)}
-function checkBadges(){if(!badgesReady)return;const c=badgeCtx(),fresh=[],first=BG===null;BG=BG||{};
-  for(const b of BLIST){const [cur,t]=b.p(c);if(cur>=t&&!BG[b.id]){BG[b.id]=Date.now();fresh.push(b)}}
+function checkBadges(){if(!badgesReady)return;const fresh=[],first=BG===null;BG=BG||{};const h=new Date().getHours();if(h<5)flagOnce("night");else if(h<7)flagOnce("early");
+  for(let pass=0;pass<2;pass++){const c=badgeCtx();for(const b of BLIST){const [cur,t]=b.p(c);if(cur>=t&&!BG[b.id]){BG[b.id]=Date.now();fresh.push(b)}}}
   drawBadgeBtn();if(!fresh.length){if(first)saveBadgeStore();return}saveBadgeStore();
   if(first&&fresh.length>2)showBadgePop({ic:"🏅",n:`${fresh.length} badges unlocked`,d:"For everything you've done so far. Tap Badges to see them."});else fresh.forEach(showBadgePop);
   if($("badgeDlg").open)drawBadges()}
+function flagOnce(k){const f=flags();if(!f[k]){f[k]=1;lsSet("spellbinder.flags",JSON.stringify(f))}}
 function drawBadgeBtn(){const n=BG?Object.keys(BG).length:0;$("badgeN").textContent=n?`${n}`:"Badges";$("badgeBtn").title=`Badges: ${n} of ${BLIST.length}`}
 function showBadgePop(b){bdgQ.push(b);if(bdgQ.length===1)nextBadgePop()}
 function nextBadgePop(){const el=$("bdgPop"),b=bdgQ[0];if(!b){try{el.hidePopover()}catch(e){}return}
   try{el.hidePopover()}catch(e){}const host=[...document.querySelectorAll("dialog[open]")].pop()||document.body;if(el.parentNode!==host)host.appendChild(el);
   const cols=["#ffe29a","#8f7bff","#4fd69c","#ff7a85","#5ab0ff","#ffb86b"];
-  el.innerHTML=`<div class="bpw"><span class="ring"></span><div class="medal">${esc(b.ic)}</div><div class="k">Badge unlocked</div><div class="t">${esc(b.n)}</div><div class="d">${esc(b.d)}</div>${Array.from({length:22},(_,i)=>{const a=i/22*6.283+Math.random()*.3,dd=120+Math.random()*120;return`<i style="--c:${cols[i%6]};--x:${Math.round(Math.cos(a)*dd)}px;--y:${Math.round(Math.sin(a)*dd)}px;--r:${Math.round(Math.random()*720-360)}deg"></i>`}).join("")}</div>`;
+  el.innerHTML=`<div class="bpw t${b.t||3}"><span class="ring"></span><div class="medal">${esc(b.ic)}</div><div class="k">${b.t?TIERS[b.t]+" badge unlocked":"Badge unlocked"}</div><div class="t">${esc(b.n)}</div><div class="d">${esc(b.d)}</div>${Array.from({length:22},(_,i)=>{const a=i/22*6.283+Math.random()*.3,dd=120+Math.random()*120;return`<i style="--c:${cols[i%6]};--x:${Math.round(Math.cos(a)*dd)}px;--y:${Math.round(Math.sin(a)*dd)}px;--r:${Math.round(Math.random()*720-360)}deg"></i>`}).join("")}</div>`;
   try{el.hidePopover()}catch(e){}try{el.showPopover()}catch(e){}clearTimeout(bdgT);bdgT=setTimeout(doneBadgePop,3400)}
 function doneBadgePop(){clearTimeout(bdgT);bdgQ.shift();if(bdgQ.length)nextBadgePop();else try{$("bdgPop").hidePopover()}catch(e){}}
 $("bdgPop").onclick=doneBadgePop;
-function drawBadges(){const c=badgeCtx(),n=BG?Object.keys(BG).length:0;$("bdgCount").textContent=`${n} of ${BLIST.length} unlocked`;
-  $("bdgView").innerHTML=BADGES.map(([cat,l])=>`<h3>${esc(cat)}</h3>`+l.map(([id])=>{const b=BLIST.find(x=>x.id===id),at=BG&&BG[id],[cur,t]=b.p(c),pct=Math.min(100,cur/t*100);
-    return`<div class="bdg${at?"":" lock"}"><div class="medal">${esc(b.ic)}</div><b>${esc(b.n)}</b><div class="meta">${esc(b.d)}</div>${at?`<div class="meta">Unlocked ${new Date(at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}</div>`:t>1?`<div class="bp"><i style="width:${pct}%"></i></div><div class="meta">${t>=50&&/value|top|packTop/.test(b.p.toString())?`${gbp(cur)} / ${gbp(t)}`:`${Math.min(cur,t)} / ${t}`}</div>`:""}</div>`}).join("")).join("")}
+let bdgF="all";
+function drawBadges(){const c=badgeCtx(),n=BG?Object.keys(BG).length:0,tot=BLIST.length,pct=b=>{const [cur,t]=b.p(c);return Math.min(1,cur/t)};
+  $("bdgCount").textContent=`${n} of ${tot} unlocked`;
+  const next=BLIST.filter(b=>!(BG&&BG[b.id])&&!b.sec&&b.p(c)[1]>1).sort((a,b)=>pct(b)-pct(a)).slice(0,3);
+  const tile=b=>{const at=BG&&BG[b.id],[cur,t]=b.p(c),money=/value|top|gain|pulled/.test(b.p.toString());
+    if(!at&&b.sec)return`<div class="bdg lock sec"><div class="medal">❔</div><b>Secret badge</b><div class="meta">Keep playing to discover it</div></div>`;
+    return`<div class="bdg t${b.t}${at?"":" lock"}"><div class="medal">${esc(b.ic)}</div><b>${esc(b.n)}</b><div class="meta">${esc(b.d)}</div><div class="tier">${TIERS[b.t]}</div>${at?`<div class="meta">Unlocked ${new Date(at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}</div>`:t>1?`<div class="bp"><i style="width:${pct(b)*100}%"></i></div><div class="meta">${money?`${gbp(Math.max(0,Math.min(cur,t)))} / ${gbp(t)}`:`${Math.max(0,Math.min(cur,t))} / ${t}`}</div>`:""}</div>`};
+  const keep=b=>bdgF==="all"||(bdgF==="got"?!!(BG&&BG[b.id]):!(BG&&BG[b.id]));
+  $("bdgView").innerHTML=`<div class="bdghead"><div class="bp big"><i style="width:${n/tot*100}%"></i></div><div class="seg" id="bdgSeg">${[["all","All"],["got","Unlocked"],["lock","Locked"]].map(([k,l])=>`<button type="button" data-bf="${k}" aria-pressed="${bdgF===k}">${l}</button>`).join("")}</div>
+      <div class="tiers">${[1,2,3,4].map(t=>`<span class="tchip t${t}">${TIERS[t]} ${BLIST.filter(b=>b.t===t&&BG&&BG[b.id]).length}/${BLIST.filter(b=>b.t===t).length}</span>`).join("")}</div></div>
+    ${next.length&&bdgF!=="got"?`<h3>Closest to unlocking</h3>${next.map(tile).join("")}`:""}`+
+    BADGES.map(([cat,l])=>{const f=l.filter(keep);return f.length?`<h3>${esc(cat)} <span class="meta">${l.filter(b=>BG&&BG[b.id]).length}/${l.length}</span></h3>`+f.map(tile).join(""):""}).join("");
+  $("bdgSeg").onclick=e=>{const b=e.target.closest("[data-bf]");if(b){bdgF=b.dataset.bf;drawBadges()}}}
 $("badgeBtn").onclick=async()=>{$("badgeDlg").showModal();if(!BG&&!badgesReady)$("bdgView").innerHTML='<p class="meta">Loading…</p>';drawBadges()};
 
 /* ---------- Since you were last here ---------- */
@@ -1368,7 +1448,7 @@ $("chart").onclick=e=>{const b=e.target.closest("[data-r]");if(b){range=b.datase
 $("brkSeg").onclick=e=>{const b=e.target.closest("[data-b]");if(b){brk=b.dataset.b;lsSet("spellbinder.brk",brk);renderInsights()}};
 $("movList").onclick=e=>{const b=e.target.closest("[data-id]");const it=b&&S.items.find(i=>i.id===b.dataset.id);if(it)openEdit(it)};
 $("mode").onchange=()=>{mode=$("mode").value;$("tagSel").value="";bIdx=0;render()};
-$("view").value=view;$("view").onchange=()=>{view=$("view").value;if(view==="sets")setFilter="";lsSet("spellbinder.view",view);bIdx=0;render()};
+$("view").value=view;$("view").onchange=()=>{view=$("view").value;if(view==="binder")flag("binder");if(view==="sets")setFilter="";lsSet("spellbinder.view",view);bIdx=0;render()};
 $("spread").onclick=e=>{const b=e.target.closest("[data-id]");const it=b&&S.items.find(i=>i.id===b.dataset.id);if(it)openEdit(it)};
 $("bPrev").onclick=()=>{bAnim=true;bIdx--;renderBinder()};$("bNext").onclick=()=>{bAnim=true;bIdx++;renderBinder()};
 matchMedia("(min-width:900px)").addEventListener("change",()=>renderBinder());
