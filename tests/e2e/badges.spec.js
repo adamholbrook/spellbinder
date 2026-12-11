@@ -1,6 +1,6 @@
 // Badges and the "since you were last here" summary.
 const { test, expect } = require("@playwright/test");
-const { world, openApp, popoverOpen } = require("../helpers/world");
+const { FakeSupabase, world, openApp, signIn, popoverOpen } = require("../helpers/world");
 const { sfCard, item } = require("../helpers/cards");
 
 test("earning a badge plays the unlock, and it never replays after a reload", async ({ page }) => {
@@ -34,4 +34,36 @@ test("coming back later shows what changed since your last visit", async ({ page
   await expect(page.locator("#since")).toBeVisible();
   await expect(page.locator("#since")).toContainText("Your collection is up £2.00");
   await expect(page.locator("#since")).toContainText("Riser ▲ £2.00 (+100%)");
+});
+
+test("a signed-in refresh never replays badges you already have (the page doesn't judge you as a guest first)", async ({ page }) => {
+  page.sb = new FakeSupabase();
+  await world(page, { supabase: page.sb });
+  await openApp(page, { items: [item(sfCard())], extra: { "spellbinder.flags": { binder: 1 } } });
+  await signIn(page);
+  await page.waitForFunction(() => badgesReady && BG && BG.binder);
+  // An account that's always signed in has never earned anything as a guest on this browser.
+  await page.evaluate(() => { localStorage.removeItem("spellbinder.badges.guest"); localStorage.removeItem("spellbinder.nopop"); });
+  for (let i = 0; i < 3; i++) {
+    await page.reload();
+    await page.waitForFunction(() => user && badgesReady);
+    await page.waitForTimeout(800);
+    expect(await popoverOpen(page, "bdgPop"), `reload ${i + 1}`).toBe(false);
+    expect(await page.evaluate(() => localStorage.getItem("spellbinder.badges.guest"))).toBeNull();
+  }
+});
+
+test("badges earned on another device aren't wiped by this one saving its own list", async ({ page }) => {
+  page.sb = new FakeSupabase();
+  await world(page, { supabase: page.sb });
+  await openApp(page, { items: [item(sfCard())] });
+  await signIn(page);
+  await page.waitForFunction(() => badgesReady && BG);
+  await expect.poll(() => !!page.sb.T.games.find(r => r.id === "meta:badges")).toBe(true);
+  // Meanwhile, another device saves a badge this browser hasn't seen.
+  const row = page.sb.T.games.find(r => r.id === "meta:badges");
+  row.data = { kind: "badges", earned: { ...row.data.earned, rules: 1700000000000 } };
+  await page.evaluate(() => { flag("binder"); });
+  await expect.poll(() => page.sb.T.games.find(r => r.id === "meta:badges").data.earned.binder).toBeTruthy();
+  expect(page.sb.T.games.find(r => r.id === "meta:badges").data.earned.rules).toBe(1700000000000);
 });

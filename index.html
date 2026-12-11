@@ -951,7 +951,7 @@ function drawCmp(){const C=CMP,who=esc(C.who),val=i=>calc(i).value||0,byVal=l=>l
   $("cmpBody").innerHTML=(C.named?"":`<p class="meta">They haven't saved a name yet. Ask them to add one in Friends.</p>`)+tabs+body;
   const q=$("cmpQ");if(q){q.oninput=()=>{const p=q.selectionStart;C.q=q.value;C.shown=60;drawCmp();const n=$("cmpQ");n.focus();n.setSelectionRange(p,p)};$("cmpCol").onchange=e=>{C.col=e.target.value;C.shown=60;drawCmp()};$("cmpSort").onchange=e=>{C.sort=e.target.value;drawCmp()}}}
 /* "worth £0.18 now" under a mover's change; with several copies, the per-copy price too */
-function nowVal(it,c){return `${it.qty>1?`${it.qty} × ${esc(gbp(c.value/it.qty))} = `:"Now "}${esc(gbp(c.value))}`}
+function nowVal(it,c){if(it.qty<2)return`Now ${esc(gbp(c.value))}`;const each=Math.round(c.value/it.qty*100)/100;return`${it.qty} × ${esc(gbp(each))} = ${esc(gbp(each*it.qty))}`}
 function movers(){const C=CMP,who=esc(C.who),l=C.tOwn.map(it=>({it,c:calc(it)})).filter(x=>x.c.gain!=null&&x.c.base>0);
   const up=l.filter(x=>x.c.gain>=.01).sort((a,b)=>b.c.gain-a.c.gain).slice(0,5),dn=l.filter(x=>x.c.gain<=-.01).sort((a,b)=>a.c.gain-b.c.gain).slice(0,3);
   C.lists.mv=[...up,...dn].map(x=>x.it);
@@ -1368,7 +1368,12 @@ function badgeCtx(){const o=own(),cnt=o.reduce((a,i)=>a+i.qty,0),cols=new Set(o.
 async function loadBadgeStore(){let m=null;try{m=JSON.parse(lsGet(bKey())||"null")}catch(e){}
   if(db&&user){try{const {data}=await db.from("games").select("data").eq("user_id",user.id).eq("id","meta:badges").maybeSingle();const r=data&&data.data&&data.data.earned;if(r&&typeof r==="object"){m=m||{};for(const k in r)if(BLIST.some(b=>b.id===k))m[k]=Math.min(m[k]||Infinity,+r[k]||Date.now())}}catch(e){}}
   BG=m}
-function saveBadgeStore(){lsSet(bKey(),JSON.stringify(BG));if(db&&user)db.from("games").upsert({user_id:user.id,id:"meta:badges",data:{kind:"badges",earned:BG}}).then(()=>{},()=>{})}
+function saveBadgeStore(){lsSet(bKey(),JSON.stringify(BG));if(!(db&&user))return;const uid=user.id;
+  /* union with the saved list first, so one device never wipes badges another device earned */
+  db.from("games").select("data").eq("user_id",uid).eq("id","meta:badges").maybeSingle().then(({data})=>{const r=data?.data?.earned,m={...BG};
+    if(r&&typeof r==="object")for(const k in r)if(BLIST.some(b=>b.id===k))m[k]=Math.min(m[k]||Infinity,+r[k]||Date.now());
+    if(user?.id!==uid)return;for(const k in m)if(!BG[k]){BG[k]=m[k]}lsSet(bKey(),JSON.stringify(BG));drawBadgeBtn();
+    return db.from("games").upsert({user_id:uid,id:"meta:badges",data:{kind:"badges",earned:m}})}).then(()=>{},()=>{})}
 let bq;function queueBadges(){if(!badgesReady)return;clearTimeout(bq);bq=setTimeout(checkBadges,700)}
 function checkBadges(){if(!badgesReady)return;const fresh=[],first=BG===null;BG=BG||{};const h=new Date().getHours();if(h<5)flagOnce("night");else if(h<7)flagOnce("early");
   for(let pass=0;pass<2;pass++){const c=badgeCtx();for(const b of BLIST){const [cur,t]=b.p(c);if(cur>=t&&!BG[b.id]){BG[b.id]=Date.now();fresh.push(b)}}}
@@ -1421,9 +1426,12 @@ async function sinceCheck(){let prev=null;try{prev=JSON.parse(lsGet(sKey())||"nu
   lsSet(sKey(),JSON.stringify(now))}
 
 /* after prices are fresh: load play data quietly, then badges and the since-you-were-here card */
+/* On load the page starts as a guest while Supabase restores the saved sign-in in the background.
+   Badges wait until that's settled, or a signed-in person gets judged (and celebrated) as a guest first. */
+let authKnown=!db;
 let afterTok=0;async function afterFresh(){const t=++afterTok;$("since").hidden=true;badgesReady=false;
   try{if(db&&user)await loadFriends().catch(()=>{});await loadDecks().catch(()=>{});await loadGames().catch(()=>{});await loadPacks().catch(()=>{});if(!SETS)await loadSets()?.catch?.(()=>{});await loadBadgeStore()}catch(e){}
-  if(t!==afterTok)return;badgesReady=true;checkBadges();await sinceCheck().catch(()=>{})}
+  if(t!==afterTok||!authKnown)return;badgesReady=true;checkBadges();await sinceCheck().catch(()=>{})}
 
 
 /* ---------- Pre-made decks: add a whole boxed deck, and take it back out again ---------- */
@@ -1584,7 +1592,7 @@ matchMedia("(min-width:900px)").addEventListener("change",()=>renderBinder());
 document.addEventListener("keydown",e=>{if(view!=="binder"||document.querySelector("dialog[open]")||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!/^Arrow(Left|Right)$/.test(e.key))return;bAnim=true;bIdx+=e.key==="ArrowLeft"?-1:1;renderBinder()});
 
 account();render();
-if(db)db.auth.onAuthStateChange((ev,session)=>setTimeout(()=>switchUser(session?.user||null),0));
+if(db)db.auth.onAuthStateChange((ev,session)=>setTimeout(()=>{const was=authKnown;authKnown=true;const u=session?.user||null;if((u?.id||null)!==(user?.id||null))switchUser(u);else if(!was)afterFresh()},0));
 freshen();
 </script>
 </body>

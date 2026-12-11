@@ -72,5 +72,9 @@ test("Compare's biggest movers show what each card is worth now, not just the ch
   const now = await mover.locator(".now").innerText(); // Ben has 3, so "3 × £x = £y"
   const m = now.match(/^3 × £([\d.]+) = £([\d.]+)$/);
   expect(m, now).not.toBeNull();
-  expect(Number(m[2])).toBeCloseTo(Number(m[1]) * 3, 1);
+  expect(Number(m[2]).toFixed(2)).toBe((Number(m[1]) * 3).toFixed(2)); // the sum shown always adds up
+  await page.evaluate(() => { const it = CMP.tOwn.find(i => i.card.name === "Serra Angel"); it.card.prices.eur = "0.067"; it.base = { eur: "0.05" }; });
+  const shown = await page.evaluate(() => { const it = CMP.tOwn.find(i => i.card.name === "Serra Angel"); const div = document.createElement("div"); div.innerHTML = nowVal(it, calc(it)); return div.textContent; });
+  const [, a, b] = shown.match(/^3 × £([\d.]+) = £([\d.]+)$/);
+  expect((Number(a) * 3).toFixed(2)).toBe(Number(b).toFixed(2));
 });
