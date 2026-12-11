@@ -1,0 +1,59 @@
+// The card popup: art, foil effect, rules text and how it opens and closes.
+const { test, expect } = require("@playwright/test");
+const { FakeScryfall, world, openApp } = require("../helpers/world");
+const { sfCard, item, slim } = require("../helpers/cards");
+
+test("foil shimmer follows the card you opened, not the previous one (regression)", async ({ page }) => {
+  const a = sfCard({ name: "Plain Card" }), b = sfCard({ name: "Shiny Card" });
+  await world(page);
+  await openApp(page, { items: [item(a, { id: "plain" }), item(b, { id: "shiny", finish: "foil" })] });
+  const isFoil = () => page.locator("#eArt").evaluate(el => el.classList.contains("isfoil"));
+  for (const [id, want] of [["shiny", true], ["plain", false], ["shiny", true], ["plain", false]]) {
+    await page.locator(`#grid [data-id="${id}"]`).click();
+    expect(await isFoil()).toBe(want);
+    await page.click("#editDlg [data-close]");
+  }
+});
+
+test("explains rules text, keywords and official rulings", async ({ page }) => {
+  const c = sfCard({ name: "Serra Angel", keywords: ["Flying", "Vigilance"], oracle: "Flying, vigilance" });
+  const sf = new FakeScryfall({ cards: [c], rulings: { [c.id]: [{ published_at: "2020-01-01", comment: "It still has flying." }] } });
+  await world(page, { scryfall: sf });
+  await openApp(page, { items: [item(c)] });
+  await page.locator("#grid .card").click();
+  await expect(page.locator("#eRules")).toContainText("Flying, vigilance");
+  await page.click('[data-kw="flying"]');
+  await expect(page.locator("#kwx")).toContainText("Can only be blocked by creatures with flying or reach");
+  await page.click("#rulD summary");
+  await expect(page.locator("#rulL")).toContainText("It still has flying.");
+});
+
+test("the Add button doesn't move when rules text finishes loading", async ({ page }) => {
+  const c = sfCard({ oracle: "Long text. ".repeat(60), keywords: ["Haste", "Trample"] });
+  await world(page, { scryfall: new FakeScryfall({ cards: [c], delay: 400 }) });
+  await openApp(page);
+  await page.evaluate(card => openEdit({ card }), slim(c));
+  const before = (await page.locator("#save").boundingBox()).y;
+  await expect(page.locator("#eRules")).toContainText("Long text.");
+  expect((await page.locator("#save").boundingBox()).y).toBe(before);
+});
+
+test("clicking outside the popup closes it; clicking inside doesn't", async ({ page }) => {
+  await world(page);
+  await openApp(page, { items: [item(sfCard())] });
+  await page.locator("#grid .card").click();
+  await page.click("#eTitle");
+  await expect(page.locator("#editDlg")).toBeVisible();
+  await page.mouse.click(5, 450);
+  await expect(page.locator("#editDlg")).toBeHidden();
+});
+
+test("enlarged view steps through your cards", async ({ page }) => {
+  await world(page);
+  await openApp(page, { items: [item(sfCard({ name: "One", eur: 3 })), item(sfCard({ name: "Two", eur: 2 }))] });
+  await page.locator("#grid .card").first().click();
+  await page.click("#eArt");
+  await expect(page.locator("#zTitle")).toHaveText("One");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#zTitle")).toHaveText("Two");
+});

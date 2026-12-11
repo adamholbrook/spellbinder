@@ -2,11 +2,20 @@
 
 **A Magic: The Gathering collection tracker, deck builder and games-night companion for a small group of friends.**
 
-**Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/)
+[![Tests](https://github.com/adamholbrook/spellbinder/actions/workflows/tests.yml/badge.svg)](https://github.com/adamholbrook/spellbinder/actions/workflows/tests.yml)
+
+**Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/) · **Tests:** [38 automated checks](tests/README.md) on every push
+
+![Collection value, chart, value breakdown and plain-English collection summary](docs/portfolio.jpg)
 
 Spellbinder started as a weekend side project: a nicer way for me and a friend to see what our Magic cards are worth. It grew into a full app covering collecting, deck building, trading, game tracking and achievements. It is one static HTML file plus a free Supabase backend, with no framework and no build step.
 
 I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair programmer. I set the direction, made the product calls and did the testing and bug-hunting. Claude wrote the code. It's a working example of using AI to go from a vague idea to something people actually use.
+
+<p>
+  <img src="docs/collection.jpg" alt="Card grid with prices, foil tags and deck tags" width="49%">
+  <img src="docs/card.jpg" alt="Card popup with rules text and keyword explanations" width="49%">
+</p>
 
 ---
 
@@ -57,17 +66,22 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 | **Exchange rates** | [Frankfurter](https://www.frankfurter.app/) (EUR/USD → GBP). |
 | **Precon decklists** | [MTGJSON](https://mtgjson.com/), pulled weekly by a GitHub Action into small per-deck JSON files served from the repo. |
 | **Keep-alive** | A GitHub Action pings Supabase twice a week so the free project never pauses. |
+| **Tests** | Playwright (browser) and PGlite + `node:test` (database), run by GitHub Actions on every push. |
 
 ### Security and data integrity
 - **Row Level Security on every table.** You can only write your own rows. Friends get read-only access, and only if you've shared with them. Nobody can create a share on your behalf.
 - **Friend data is treated as untrusted.** It's re-validated on load, every value is escaped before rendering, and images only load from Scryfall's own domains.
 - **Destructive actions are designed carefully.** Removing a pre-made deck subtracts exactly what it added and floors at zero, so cards you removed by hand never go negative. Removals need a second tap to confirm.
 
-### How it was tested
-I work in quality engineering, so testing was part of every change, not an afterthought:
-- **Browser tests with Playwright**, run against mocked Scryfall, Frankfurter and Supabase. They cover search, adding, duplicate merging, the gain maths, imports, friends and compare, the deck builder, the life counter, packs, badges and pre-made decks, on both desktop and phone viewports.
-- **Database security tests** run against an in-memory Postgres (PGlite) with the real `setup.sql`, `friends.sql` and `games.sql`. They prove that a friend can read but never edit or delete, that a share can't be forged, and that anonymous users see nothing.
-- **Regression runs** before every push. Bugs I caught in use (foil state carrying over between cards, duplicate entries, scroll flicker, a negative-quantity edge case) each became a test.
+### How it's tested
+I work in quality engineering, so testing was part of every change rather than an afterthought. The suite lives in [`tests/`](tests/README.md) and runs in GitHub Actions on every push:
+
+- **6 database security tests** run the real SQL in an in-memory Postgres (PGlite). They prove a friend can read but never edit or delete, a share can't be forged, and signed-out visitors see nothing. The rules are tested where they live, in about a second (shift-left).
+- **32 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
+- **Every bug found in real use became a regression test:** the foil effect showing on the wrong card, duplicate entries, scroll flicker, and the "don't go below zero" edge case.
+- **The tests are themselves tested.** Old bugs were put back on purpose to confirm the right test goes red. That's how a weak test was found and fixed.
+
+The [testing guide](tests/README.md) explains the approach for anyone learning test automation, including how to work with AI-written code without losing confidence in it.
 
 ---
 

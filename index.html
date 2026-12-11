@@ -1344,7 +1344,7 @@ function checkBadges(){if(!badgesReady)return;const fresh=[],first=BG===null;BG=
   if($("badgeDlg").open)drawBadges()}
 function flagOnce(k){const f=flags();if(!f[k]){f[k]=1;lsSet("spellbinder.flags",JSON.stringify(f))}}
 function drawBadgeBtn(){const n=BG?Object.keys(BG).length:0;$("badgeN").textContent=n?`${n}`:"Badges";$("badgeBtn").title=`Badges: ${n} of ${BLIST.length}`}
-function showBadgePop(b){bdgQ.push(b);if(bdgQ.length===1)nextBadgePop()}
+function showBadgePop(b){if(lsGet("spellbinder.nopop"))return;/* switch used by the automated tests */bdgQ.push(b);if(bdgQ.length===1)nextBadgePop()}
 function nextBadgePop(){const el=$("bdgPop"),b=bdgQ[0];if(!b){try{el.hidePopover()}catch(e){}return}
   try{el.hidePopover()}catch(e){}const host=[...document.querySelectorAll("dialog[open]")].pop()||document.body;if(el.parentNode!==host)host.appendChild(el);
   const cols=["#ffe29a","#8f7bff","#4fd69c","#ff7a85","#5ab0ff","#ffb86b"];

@@ -1,0 +1,24 @@
+// Life counter and game log.
+const { test, expect } = require("@playwright/test");
+const { world, openApp } = require("../helpers/world");
+
+test("life counter tracks life and poison, then hands the result to the game log", async ({ page }) => {
+  await world(page);
+  await openApp(page);
+  await page.click("#playBtn");
+  await page.click('[data-pt="life"]');
+  const p2 = page.locator('.lp[data-i="1"]');
+  await p2.locator(".tap.m").click(); await p2.locator(".tap.m").click(); await p2.locator('[data-d="-5"]').click();
+  await expect(p2.locator(".n")).toContainText("13");
+  await p2.locator("[data-po]").click();
+  await expect(p2.locator("[data-po]")).toHaveText("☠ 1");
+
+  await page.click("#lEnd");
+  await page.click('[data-win="0"]');
+  await expect(page.locator("#gForm")).toBeVisible();
+  await expect(page.locator('#gForm [name=gWon]:checked')).toHaveValue("0");
+  await page.fill('#gForm .deck[data-i="0"]', "Angels");
+  await page.click("#gForm .primary");
+  await expect(page.locator(".gstats")).toContainText("1–0");
+  await expect(page.locator(".gstats")).toContainText("Angels");
+});
