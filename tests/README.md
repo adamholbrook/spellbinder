@@ -1,6 +1,6 @@
 # Spellbinder's tests
 
-There are 38 automated checks in two layers. Together they run in about a minute, locally or on every push through GitHub Actions.
+There are 40 automated checks in two layers. Together they run in about a minute, locally or on every push through GitHub Actions.
 
 ```bash
 cd tests
@@ -27,7 +27,7 @@ They load the real `setup.sql`, `friends.sql` and `games.sql` into **PGlite**, a
 
 **Why test here and not through the browser?** The rules live in the database, so that's where they're tested. A bug in the interface can't hide a hole in the database, and these tests run in about a second with no Supabase account. That's shift-left in practice: the cheapest, fastest check sits closest to the thing it protects.
 
-### 2. Browser tests (`e2e/`, 32 tests, about 50 seconds)
+### 2. Browser tests (`e2e/`, 34 tests, about 50 seconds)
 These use **Playwright** to drive the real `index.html` in Chromium the way a person would: clicking, typing, uploading files and reading what's on screen. Each spec file covers one area:
 
 | File | What it proves |
@@ -35,6 +35,7 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 | `collection.spec.js` | Searching, choosing a printing, adding, merging duplicates, condition pricing, gain/loss |
 | `card-popup.spec.js` | Foil effect, rules text and keywords, rulings, opening and closing, the enlarged view |
 | `import.spec.js` | The CSV template, Manabox and Moxfield exports, helpful errors |
+| `filters.spec.js` | Tag filtering and the value breakdown layout (both regressions) |
 | `wishlist.spec.js` | Target prices, staying out of collection value, moving cards into the collection |
 | `sets.spec.js` | Set completion, upcoming sets, the set browser and its sorting |
 | `friends.spec.js` | Sharing, Compare, and that a friend's data can never run as code |

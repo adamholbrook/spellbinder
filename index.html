@@ -244,7 +244,7 @@ footer .row{margin-bottom:14px}
 .panel2{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:20px;min-width:0}
 .ihead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.ihead h3{margin:0;font:700 17px var(--disp)}
 .ringwrap{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.ringwrap svg{width:150px;height:150px;flex:none}
-.legend{display:grid;gap:7px;min-width:0;flex:1 1 170px}.legend div{display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.legend{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;flex:1 1 170px}.legend div{display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums;min-width:0}.legend div>span:not(.nm){flex:none;white-space:nowrap}
 .sw{width:12px;height:12px;border-radius:50%;flex:none}.legend .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc{color:var(--dim);min-width:3ch;text-align:right}
 .mvh{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:10px 0 2px}.mvh:first-child{margin-top:0}
 .kind{font-size:12px;font-weight:600;color:var(--accent);margin-top:2px;line-height:1.35}
@@ -571,7 +571,7 @@ function renderInsights(){
   const pal=["#8f7bff","#4fd69c","#ffb86b","#5ab0ff","#ff7a85","#c9a0ff"];list.forEach((x,i)=>{x.col=x.col||(x.other?"#6b6f8a":pal[i%pal.length])});
   const tot=list.reduce((s,x)=>s+x.v,0),R=52,C=2*Math.PI*R;let off=0;
   const arcs=list.map(x=>{const len=x.v/tot*C,a=`<circle cx="70" cy="70" r="${R}" fill="none" stroke="${x.col}" stroke-width="22" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"/>`;off+=len;return a}).join("");
-  $("ring").innerHTML=`<svg viewBox="0 0 140 140" role="img" aria-label="Collection value by ${brk}">${arcs}<text x="70" y="75" text-anchor="middle" style="fill:var(--fg);font:700 15px var(--disp)">${esc(gbp(tot))}</text></svg><div class="legend">${list.map(x=>`<div><span class="sw" style="background:${x.col}"></span><span class="nm">${esc(x.name)}</span><span>${esc(gbp(x.v))}</span><span class="pc">${Math.round(x.v/tot*100)}%</span></div>`).join("")}</div>`;
+  $("ring").innerHTML=`<svg viewBox="0 0 140 140" role="img" aria-label="Collection value by ${brk}">${arcs}<text x="70" y="75" text-anchor="middle" style="fill:var(--fg);font:700 15px var(--disp)">${esc(gbp(tot))}</text></svg><div class="legend">${list.map(x=>`<div><span class="sw" style="background:${x.col}"></span><span class="nm" title="${esc(x.name)}">${esc(x.name)}</span><span>${esc(gbp(x.v))}</span><span class="pc">${Math.round(x.v/tot*100)}%</span></div>`).join("")}</div>`;
   const mv=rows.filter(x=>x.c.gain!=null&&Math.abs(x.c.gain)>=.005).sort((a,b)=>b.c.gain-a.c.gain);
   const ups=mv.filter(x=>x.c.gain>0).slice(0,3),downs=mv.filter(x=>x.c.gain<0).slice(-3).reverse();
   const row=({it,c})=>`<button type="button" class="mov" data-id="${esc(it.id)}">${(it.card.img||"").startsWith("https://")?`<img src="${esc(it.card.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<span class="t"><b>${esc(it.card.name)}</b><span class="meta">${esc(it.card.set)}</span></span><span class="r ${c.gain>0?"up":"down"}">${signed(c.gain)}<br><span class="meta">${c.base?(c.gain/c.base*100).toFixed(1)+"%":""}</span></span></button>`;
@@ -775,7 +775,7 @@ document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("di
 for(const id of ["addDlg","editDlg","friendDlg","cmpDlg","authDlg"]){const d=$(id);let downOut=false;
   const out=e=>{if(e.target!==d)return false;const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
   d.addEventListener("pointerdown",e=>downOut=out(e));d.addEventListener("click",e=>{if(downOut&&out(e))d.close();downOut=false})}
-["filter","colour","sort"].forEach(i=>$(i).oninput=render);
+["filter","colour","sort","tagSel"].forEach(i=>$(i).oninput=render);
 $("source").value=S.source;$("source").onchange=()=>{S.source=$("source").value;changed()};
 $("refresh").onclick=()=>refresh(true);
 
