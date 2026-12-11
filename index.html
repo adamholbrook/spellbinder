@@ -186,6 +186,17 @@ footer .row{margin-bottom:14px}
 .lsym{width:34px;height:34px;display:grid;place-items:center}.lsym .msym{width:28px;height:28px}
 .drow.warn b{color:var(--down)}.dtips p{margin:6px 0;line-height:1.5}.dhead{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.dhead input{flex:1 1 220px;font:700 18px var(--disp)}
 .dpick{background:var(--bg);border-radius:14px;padding:12px;margin-top:8px}.dpick .drow{border-color:var(--raised)}
+#setDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:12px max(12px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom))}
+#setDlg[open]{display:flex;flex-direction:column;gap:12px}#setView{flex:1;min-height:0;overflow:auto;max-width:1200px;width:100%;margin:0 auto}
+.sethead{display:flex;align-items:center;gap:12px;min-width:0}.sethead .sym img{width:34px;height:34px;filter:invert(1)}
+.sdbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}.sdbar input{flex:1 1 200px}.sdbar .seg{align-self:auto}
+.sdprog{height:8px;border-radius:9px;background:var(--bg);overflow:hidden;margin:0 0 14px}.sdprog i{display:block;height:100%;background:var(--accent)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.sgrid button{background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}.sgrid .art{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:488/680;background:var(--raised)}.sgrid .art img{width:100%;height:100%;object-fit:cover;display:block}
+.sgrid .miss .art img{filter:grayscale(1) brightness(.55)}.sgrid .own{position:absolute;top:6px;right:6px;background:#11121dcc;color:#fff;border-radius:99px;padding:2px 9px;font-weight:700;font-size:13px}.sgrid .miss .own{background:#11121d99;color:#c9cbe0}
+.sgrid .have .own{background:var(--up);color:#0d1a12}.sgrid .nm{font-weight:700;font-size:13px;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sgrid .meta{font-size:12px}
+.seeset{display:inline-block;font-size:12px;color:var(--accent);margin-top:2px;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.linkish{background:none;border:0;padding:0;color:var(--accent);font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .says{grid-column:1/-1}.says p{margin:0 0 8px;max-width:75ch;line-height:1.55}.says .stats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.says .stats span{background:var(--bg);border-radius:99px;padding:4px 12px;font-size:13px}
 .rules{border-top:1px solid var(--line);padding-top:14px;margin-top:4px}.rules h4{margin:0 0 8px;font:700 15px var(--disp)}.rules .ot{white-space:pre-line;line-height:1.55;margin:0 0 10px}.rules .face{font-weight:700;margin-top:8px}
 .ms{width:1.05em;height:1.05em;vertical-align:-.15em;margin:0 1px}.kws{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.kws button{padding:4px 10px;border-radius:99px;font-size:13px}.kws button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,var(--raised))}
@@ -258,7 +269,7 @@ footer .row{margin-bottom:14px}
     <div class="setlist" id="setList"></div>
     <button type="button" id="setMore" hidden>Show more</button>
   </section>
-  <div class="setbar" id="setBar" hidden><button type="button" id="setBack">&#8249; All sets</button><span class="sym" id="setSym"></span><strong id="setName"></strong><span class="meta" id="setPct"></span></div>
+  <div class="setbar" id="setBar" hidden><button type="button" id="setBack">&#8249; All sets</button><span class="sym" id="setSym"></span><strong id="setName"></strong><span class="meta" id="setPct"></span><button type="button" id="setAll">Browse whole set</button></div>
   <div class="grid" id="grid"></div>
   <div id="binder" hidden><div class="spread" id="spread"></div><div class="bnav"><button type="button" id="bPrev">&#8249; Previous</button><span id="bPage"></span><button type="button" id="bNext">Next &#8250;</button></div></div>
   <div class="empty" id="empty"></div>
@@ -285,6 +296,7 @@ footer .row{margin-bottom:14px}
     <button type="button" class="linkbtn" id="eOpen">Download image</button></div>
   <form class="fields" id="form">
     <div class="wide meta" id="eMeta"></div>
+    <div class="wide"><button type="button" class="linkish" id="eSet"></button></div>
     <label>Finish<select id="finish"></select></label>
     <label>Condition<select id="cond"><option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option><option>Heavily Played</option><option>Damaged</option></select></label>
     <label id="qLab">Quantity<input id="n" type="number" min="1" step="1" required></label>
@@ -309,6 +321,8 @@ footer .row{margin-bottom:14px}
   <div id="lifeView"></div><div id="logView" hidden></div>
 </dialog>
 <dialog id="deckDlg" aria-label="Decks"><div class="ptop"><h2 id="dkTitle" style="margin:0;font-family:var(--disp)">Decks</h2><button type="button" data-close>Close</button></div><div id="deckView"></div></dialog>
+<dialog id="setDlg" aria-label="Set"><div class="ptop"><div class="sethead"><span class="sym" id="sdSym"></span><div><h2 id="sdName" style="margin:0;font-family:var(--disp)"></h2><div class="meta" id="sdCount"></div></div></div><button type="button" data-close>Close</button></div>
+  <div id="setView"></div></dialog>
 <dialog id="cmpDlg"><div class="dh"><h2 id="cmpTitle">Compare</h2><button data-close>Close</button></div><div id="cmpBody"></div></dialog>
 <dialog id="authDlg"><div class="dh"><h2>Your account</h2><button data-close>Close</button></div>
   <form class="fields" id="authForm">
@@ -588,7 +602,7 @@ $("q").oninput=()=>{$("backSugg").hidden=true;$("prints").innerHTML="";results=[
   }catch(e){$("status").textContent=e.message||"Couldn't reach Scryfall."}},350)};
 async function loadPrints(path){const my=++seq;$("status").textContent="Loading printings…";$("more").hidden=true;
   try{const j=await api(path);if(my!==seq)return;results.push(...j.data.map(slim));nextPage=j.has_more?j.next_page.replace(API,""):null;
-    $("prints").innerHTML=results.map((c,i)=>{const u=unit(c,c.finishes[0]);return`<button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released||"").slice(0,4))}</div><div class="kind">${esc(c.kind||"")}</div><div class="price">${gbp(u?.v)}</div></button>`}).join("");
+    $("prints").innerHTML=results.map((c,i)=>{const u=unit(c,c.finishes[0]);return`<button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released||"").slice(0,4))}</div><span class="seeset" role="link" tabindex="0" data-sc="${esc(c.code)}" data-sn="${esc(c.set)}">See whole set ›</span><div class="kind">${esc(c.kind||"")}</div><div class="price">${gbp(u?.v)}</div></button>`}).join("");
     $("status").textContent=results.length?"Choose your printing.":"No paper printings found.";$("more").hidden=!nextPage;
   }catch(e){$("status").textContent=e.message||"Couldn't reach Scryfall."}}
 let lastSugg="";
@@ -596,7 +610,7 @@ $("backSugg").onclick=()=>{seq++;results=[];nextPage=null;$("prints").innerHTML=
 $("sugg").onclick=e=>{const n=e.target.dataset.name;if(!n)return;lastSugg=$("sugg").innerHTML;$("backSugg").hidden=false;results=[];$("sugg").innerHTML="";
   loadPrints("/cards/search?unique=prints&order=released&include_extras=true&q="+encodeURIComponent(`!"${n}" game:paper`))};
 $("more").onclick=()=>loadPrints(nextPage);
-$("prints").onclick=e=>{const b=e.target.closest("[data-i]");if(b)openEdit({card:results[b.dataset.i]})};
+$("prints").onclick=e=>{const ss=e.target.closest("[data-sc]");if(ss){e.stopPropagation();openSet(ss.dataset.sc,ss.dataset.sn);return}const b=e.target.closest("[data-i]");if(b)openEdit({card:results[b.dataset.i]})};
 
 /* Large card view: Scryfall serves the full-resolution PNG at the same path as the normal image */
 const safeImg=u=>typeof u==="string"&&u.startsWith("https://cards.scryfall.io/");
@@ -646,7 +660,7 @@ $("zoomDlg").addEventListener("close",()=>{if(zf){zf=null;eBack=false}});
 $("zFlip").onclick=()=>{eBack=!eBack;if(!zf)drawEditArt();drawZoom()};
 document.addEventListener("keydown",e=>{if(!/^Arrow(Left|Right)$/.test(e.key)||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;const d=e.key==="ArrowLeft"?-1:1;if(zf&&$("zoomDlg").open)zStep(d);else if($("editDlg").open)step(d)});
 function openEdit(it){cur=it;const c=it.card,isNew=!it.id;
-  $("eTitle").textContent=c.name;$("eMeta").textContent=`${c.set} · #${c.num} · ${c.rarity} · ${c.type}${c.kind&&c.kind!=="Regular"?" · "+c.kind:""}`;eBack=false;$("ePrev").hidden=$("eNext").hidden=!it.id||order.length<2;
+  $("eSet").textContent=c.code?`See every card in ${c.set} ›`:"";$("eSet").hidden=!c.code;$("eTitle").textContent=c.name;$("eMeta").textContent=`${c.set} · #${c.num} · ${c.rarity} · ${c.type}${c.kind&&c.kind!=="Regular"?" · "+c.kind:""}`;eBack=false;$("ePrev").hidden=$("eNext").hidden=!it.id||order.length<2;
   $("finish").innerHTML=c.finishes.filter(f=>f in SUF).map(f=>`<option value="${f}">${f[0].toUpperCase()+f.slice(1)}</option>`).join("");
   $("finish").value=it.finish||c.finishes[0];drawEditArt();drawRules();$("cond").value=it.cond||"Near Mint";$("n").value=it.qty||1;
   $("tags").value=(it.tags||[]).join(", ");$("target").value=it.target>0?it.target:"";const w=!!it.wish;$("qLab").hidden=w;$("n").required=!w;$("tLab").hidden=!(w||isNew);$("wishBtn").hidden=!isNew;$("moveBtn").hidden=!w||isNew;
@@ -1088,6 +1102,38 @@ const ownSig=()=>own().map(i=>i.card.name+i.qty).join("|");let dkSig="";
 $("editDlg").addEventListener("close",()=>{if(!$("deckDlg").open||!DK||ownSig()===dkSig)return;const v=$("deckView"),y=v.scrollTop;drawDeck();v.scrollTop=y;requestAnimationFrame(()=>v.scrollTop=y)});
 $("deckBtn").onclick=async()=>{DK=null;$("deckDlg").showModal();drawDeck();await loadDecks();if($("deckDlg").open&&!DK)drawDeck()};
 
+
+/* Set browser: every card in a set, showing which you own */
+const SETC=new Map();let SD=null;
+async function openSet(code,name){if(!/^[a-z0-9]{2,8}$/i.test(code||""))return;code=code.toLowerCase();if($("editDlg").open)$("editDlg").close();
+  SD={code,name:name||code.toUpperCase(),show:"all",q:"",loading:true,cards:SETC.get(code)||[]};
+  const x=SETS&&SETS.find(z=>z.code===code);$("sdSym").innerHTML=x&&safeIcon(x.icon)?`<img src="${esc(x.icon)}" alt="">`:"";$("sdName").textContent=x?x.name:SD.name;
+  if(!$("setDlg").open)$("setDlg").showModal();$("setView").scrollTop=0;drawSet();
+  if(SETC.has(code)&&SETC.get(code).done){SD.loading=false;drawSet();return}
+  const sd=SD;let path=`/cards/search?order=set&unique=prints&include_extras=true&q=${encodeURIComponent("e:"+code)}`,all_=[];
+  try{for(let k=0;path&&k<12;k++){const j=await api(path);all_=all_.concat((j.data||[]).map(slim));if(SD!==sd)return;sd.cards=all_;drawSet();
+      path=j.has_more&&typeof j.next_page==="string"&&j.next_page.startsWith(API)?j.next_page.slice(API.length):null}
+    all_.done=true;SETC.set(code,all_)}catch(e){if(SD===sd){sd.err=e.message||"Couldn't load the set."}}
+  if(SD===sd){sd.loading=false;drawSet()}}
+function drawSet(){const v=$("setView"),sd=SD;if(!sd)return;const mine=new Map();for(const it of own())if(it.card.code===sd.code){mine.set(it.card.id,(mine.get(it.card.id)||0)+it.qty)}
+  const n=c=>mine.get(c.id)||0,haveN=sd.cards.filter(c=>n(c)>0).length,q=sd.q.toLowerCase();
+  const list=sd.cards.filter(c=>(sd.show==="all"||(sd.show==="have"?n(c)>0:n(c)===0))&&(!q||(c.name+" "+c.type).toLowerCase().includes(q)));
+  $("sdCount").textContent=sd.cards.length?`You have ${haveN} of ${sd.cards.length} printings${sd.loading?" (loading more…)":""}`:sd.loading?"Loading…":"";
+  const y=v.scrollTop;
+  v.innerHTML=`<div class="sdprog"><i style="width:${sd.cards.length?(haveN/sd.cards.length*100).toFixed(1):0}%"></i></div>
+    <div class="sdbar"><input type="search" id="sdQ" placeholder="Find a card in this set" value="${esc(sd.q)}" aria-label="Find a card"><div class="seg" id="sdShow">${[["all","All"],["have","Have"],["miss","Missing"]].map(([k,l])=>`<button type="button" data-sh="${k}" aria-pressed="${sd.show===k}">${l}</button>`).join("")}</div></div>
+    ${sd.err?`<p class="meta">${esc(sd.err)}</p>`:""}
+    <div class="sgrid">${list.map(c=>{const k=n(c);return`<button type="button" class="${k?"have":"miss"}" data-sid="${esc(c.id)}"><div class="art">${c.img?`<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">`:`<div style="padding:10px">${esc(c.name)}</div>`}<span class="own">×${k}</span></div><div class="nm">${esc(c.name)}</div><div class="meta">#${esc(c.num)} · ${esc(c.rarity||"")}${c.kind&&c.kind!=="Regular"?" · "+esc(c.kind):""}</div></button>`}).join("")}</div>
+    ${!list.length&&!sd.loading&&!sd.err?`<p class="meta">${sd.show==="miss"?"You've got every card in this set!":sd.show==="have"?"You don't own any cards from this set yet.":"Nothing matches."}</p>`:""}`;
+  v.scrollTop=y;const inp=$("sdQ");inp.oninput=()=>{const p=inp.selectionStart;sd.q=inp.value;drawSet();const z=$("sdQ");z.focus();z.setSelectionRange(p,p)}}
+$("setView").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!SD)return;
+  if(b.dataset.sh){SD.show=b.dataset.sh;$("setView").scrollTop=0;drawSet();return}
+  if(b.dataset.sid){const c=SD.cards.find(x=>x.id===b.dataset.sid);if(!c)return;const mine=own().filter(i=>i.card.id===c.id);order=[];openEdit(mine.length?mine[0]:{card:c})}});
+$("editDlg").addEventListener("close",()=>{if($("setDlg").open)drawSet()});
+$("setDlg").addEventListener("close",()=>{SD=null;render()});
+$("eSet").onclick=()=>{const c=cur&&cur.card;if(c)openSet(c.code,c.set)};
+$("setAll").onclick=()=>{if(setFilter){const x=SETS&&SETS.find(z=>z.code===setFilter);openSet(setFilter,x?x.name:"")}};
+
 /* Send queued changes, then take the account's copy as the truth */
 function sync(){if(!db||!user)return syncing;
   return syncing=syncing.then(async()=>{if(!user)return;const id=user.id,mine=S;status("Syncing…");
@@ -1123,7 +1169,7 @@ async function freshen(){await loadFx();await sync();
   render();
   if(S.items.length&&(Date.now()-S.updated>864e5||S.items.some(i=>!i.card.roles||!i.card.pm)))await refresh(false);else if(S.items.length){snapshot();persist();render()}}
 function switchUser(u){if((u?.id||null)===(user?.id||null))return;
-  document.querySelectorAll("#editDlg[open],#friendDlg[open],#cmpDlg[open],#playDlg[open],#deckDlg[open]").forEach(d=>d.close());D={list:[],loaded:false};DK=null;G={mine:[],friends:[],loaded:false,err:""};GF=null;FR={me:"",in:[],out:[],names:{}};
+  document.querySelectorAll("#editDlg[open],#friendDlg[open],#cmpDlg[open],#playDlg[open],#deckDlg[open],#setDlg[open]").forEach(d=>d.close());D={list:[],loaded:false};DK=null;G={mine:[],friends:[],loaded:false,err:""};GF=null;FR={me:"",in:[],out:[],names:{}};
   const fx=S.fx;user=u;S=read(storeKey());S.fx=S.fx||fx;syncState="";$("source").value=S.source;account();render();freshen()}
 $("accBtn").hidden=!db;$("accBtn").onclick=()=>{account();$("authDlg").showModal()};
 async function auth(create){if(!$("authForm").reportValidity())return;
