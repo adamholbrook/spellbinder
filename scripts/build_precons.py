@@ -4,7 +4,7 @@ import json, os, re, sys
 
 src, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
-SKIP = {"Secret Lair Drop", "Box Set", "Archidekt Precon"}  # not boxed decks people buy, or not decklists
+SKIP = {"Archidekt Precon"}  # third-party lists, not products you can buy
 
 def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:80]
