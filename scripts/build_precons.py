@@ -43,7 +43,8 @@ for fn in sorted(os.listdir(src)):
                    "date": d.get("releaseDate") or "", "cards": rows}, f, separators=(",", ":"))
     index.append({"id": did, "name": name, "type": typ, "code": (d.get("code") or "").lower(),
                   "date": d.get("releaseDate") or "",
-                  "n": sum(r[1] for r in rows if r[3] != "s")})
+                  "n": sum(r[1] for r in rows if r[3] != "s"),
+                  "face": (next((r[4] for r in rows if r[3] == "c"), None) or rows[0][4])[:60]})
 
 index.sort(key=lambda x: (x["date"], x["name"]), reverse=True)
 with open(os.path.join(out, "index.json"), "w", encoding="utf-8") as f:
