@@ -52,3 +52,38 @@ test("a pasted list from Moxfield or Arena works too, and unknown cards are skip
   await expect(page.locator("#preView")).toContainText("Couldn't find 1 card on Scryfall: Not A Real Card");
   await expect(page.locator("#pvAdd")).toHaveText("Add 7 cards to my collection");
 });
+
+test.describe("signed in", () => {
+  // Regression: a 387-card box (Foundations Starter Collection) was too big for one database row and failed with a 400.
+  test("a very large box is saved across several rows, survives a reload, and removes cleanly", async ({ page }) => {
+    const { FakeSupabase, signIn } = require("../helpers/world");
+    const big = Array.from({ length: 300 }, (_, i) => sfCard({ name: `Box Card ${i}`, set: "fdn", num: i + 1, finishes: ["nonfoil", "foil"] }));
+    const sb = new FakeSupabase();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await world(page, { scryfall: new FakeScryfall({ cards: big }), supabase: sb, precons: {
+      "index.json": [{ id: "fdn-starter-collection", name: "Starter Collection", type: "Box Set", code: "fdn", date: "2024-11-15", n: 300, face: "Box Card 0" }],
+      "fdn-starter-collection.json": { name: "Starter Collection", cards: big.map((c, i) => [c.id, 1, i < 26 ? 1 : 0, "m", c.name]) } } });
+    await page.goto("/index.html");
+    await signIn(page);
+    await page.click("#addBtn"); await page.click("#preBtn");
+    await page.fill("#prQ", "starter collection");
+    await page.click("[data-pr]");
+    await expect(page.locator("#preView")).toContainText("300 cards");
+    await page.click("#pvAdd");
+    await expect(page.locator("#toast")).toContainText("Added 300 cards");
+
+    const rows = sb.T.games.filter(r => r.id.startsWith("precon:"));
+    expect(rows.length).toBe(3); // 100 cards per row
+    expect(rows.every(r => JSON.stringify(r.data).length < 16000)).toBe(true);
+    expect(sb.T.games.some(r => r.id.startsWith("deck:"))).toBe(false); // a 300-card box isn't saved as a playable deck
+    expect(await page.evaluate(() => own().filter(i => i.finish === "foil").length)).toBe(26);
+
+    await page.reload();
+    await page.waitForFunction(() => typeof user !== "undefined" && user);
+    await page.click("#addBtn"); await page.click("#preBtn");
+    await expect(page.locator("#preView .prrow").first()).toContainText("300 cards");
+    await page.click("[data-prdel]"); await page.click("[data-prdel]");
+    await expect(page.locator("#toast")).toContainText("Removed 300 cards");
+    expect(sb.T.games.filter(r => r.id.startsWith("precon:"))).toEqual([]);
+  });
+});

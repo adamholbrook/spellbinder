@@ -38,6 +38,7 @@ class FakeSupabase {
       if (["select", "order", "limit", "offset", "on_conflict", "columns"].includes(k)) continue;
       if (v.startsWith("eq.")) rows = rows.filter(r => String(r[k]) === v.slice(3));
       else if (v.startsWith("in.(")) rows = rows.filter(r => v.slice(4, -1).split(",").map(x => x.replace(/"/g, "")).includes(String(r[k])));
+      else if (v.startsWith("like.")) { const re = new RegExp("^" + v.slice(5).replace(/\\(.)|([.*+?^${}()|[\]])|%|_/g, (m, esc, sp) => esc ? esc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : sp ? "\\" + sp : m === "%" ? ".*" : ".") + "$"); rows = rows.filter(r => re.test(String(r[k]))); }
       else if (v.startsWith("ilike.")) rows = rows.filter(r => String(r[k]).toLowerCase() === v.slice(6).replace(/\\(.)/g, "$1").toLowerCase());
     }
     return rows;
@@ -58,6 +59,8 @@ class FakeSupabase {
     if (m === "GET") { if ((q.headers()["accept"] || "").includes("vnd.pgrst.object")) return rows.length ? json(rows[0]) : json({ code: "PGRST116" }, 406); return json(rows); }
     if (m === "POST") {
       for (const r of [].concat(q.postDataJSON())) {
+        // games.sql caps each row's data at 16 KB (check constraint); mirror it so oversized writes fail here too.
+        if (t === "games" && JSON.stringify(r.data).length > 16000) return json({ code: "23514", message: 'new row for relation "games" violates check constraint "games_data_check"' }, 400);
         if (t === "profiles" && this.T.profiles.some(p => p.user_id !== r.user_id && p.name.toLowerCase() === r.name.toLowerCase())) return json({ code: "23505", message: "duplicate" }, 409);
         this.T[t] = this.T[t].filter(x => this.key(t, x) !== this.key(t, r)); this.T[t].push(r);
       }

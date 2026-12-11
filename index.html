@@ -1398,9 +1398,20 @@ let PRE={idx:null,idxErr:"",added:[],loaded:false},PV=null;const PREKEY="spellbi
 function cleanBatch(b){if(!b||b.kind!=="precon"||!Array.isArray(b.cards))return null;return{id:String(b.id||"").slice(0,64),kind:"precon",name:String(b.name||"Pre-made deck").slice(0,60),src:String(b.src||"").slice(0,90),date:/^\d{4}-\d{2}-\d{2}$/.test(b.date)?b.date:today(),deck:String(b.deck||"").slice(0,64),
   cards:b.cards.slice(0,400).map(c=>({cid:String(c.cid||"").slice(0,64),name:String(c.name||"").slice(0,80),finish:["foil","etched"].includes(c.finish)?c.finish:"nonfoil",n:Math.max(1,Math.min(99,parseInt(c.n)||1))})).filter(c=>c.cid)}}
 async function loadPre(){if(PRE.idx===null&&!PRE.idxErr){try{const r=await fetch("precons/index.json",{cache:"no-cache"});if(!r.ok)throw 0;const j=await r.json();PRE.idx=Array.isArray(j)?j.filter(x=>x&&typeof x.id==="string"&&/^[a-z0-9-]{1,90}$/.test(x.id)):[]}catch(e){PRE.idx=[];PRE.idxErr="none"}}
-  if(!PRE.loaded){try{PRE.added=await xLoad("precon:",PREKEY,cleanBatch)}catch(e){PRE.added=[]}PRE.loaded=true}}
-async function savePreBatch(b){if(!db||!user){PRE.added=PRE.added.filter(x=>x.id!==b.id).concat(b);lsSet(PREKEY,JSON.stringify(PRE.added));return}ok(await db.from("games").upsert({user_id:user.id,id:b.id,data:b}));PRE.added=PRE.added.filter(x=>x.id!==b.id).concat(b)}
-async function delPreBatch(id){if(!db||!user){PRE.added=PRE.added.filter(x=>x.id!==id);lsSet(PREKEY,JSON.stringify(PRE.added));return}ok(await db.from("games").delete().eq("user_id",user.id).eq("id",id));PRE.added=PRE.added.filter(x=>x.id!==id)}
+  if(!PRE.loaded){try{PRE.added=await loadBatches()}catch(e){PRE.added=[]}PRE.loaded=true}}
+/* Big decks (a 387-card Starter Collection) don't fit in one database row, so the card list is split across
+   a main row ("precon:ID") and part rows ("precon:ID~2", "~3"…), each well under the 16 KB row limit. */
+const PART=100;
+async function loadBatches(){if(!db||!user){try{return(JSON.parse(lsGet(PREKEY)||"[]")||[]).map(cleanBatch).filter(Boolean)}catch(e){return[]}}
+  const rows=(await all("games","id,data",user.id,"id")).filter(r=>r.id.startsWith("precon:")),parts={};
+  for(const r of rows)if(r.data&&r.data.kind==="precon-part"&&Array.isArray(r.data.cards))(parts[r.data.of]=parts[r.data.of]||[]).push(r.data);
+  return rows.filter(r=>r.data&&r.data.kind==="precon").map(r=>{const d={...r.data,cards:[...(r.data.cards||[])]};for(const p of(parts[d.id]||[]).sort((a,b)=>a.k-b.k))d.cards.push(...p.cards);return cleanBatch(d)}).filter(Boolean)}
+async function savePreBatch(b){if(!db||!user){PRE.added=PRE.added.filter(x=>x.id!==b.id).concat(b);lsSet(PREKEY,JSON.stringify(PRE.added));return}
+  const slimC=c=>({cid:c.cid,finish:c.finish,n:c.n}),chunks=[];for(let i=0;i<b.cards.length;i+=PART)chunks.push(b.cards.slice(i,i+PART).map(slimC));
+  const rows=[{user_id:user.id,id:b.id,data:{...b,cards:chunks[0]||[],parts:chunks.length}}].concat(chunks.slice(1).map((c,k)=>({user_id:user.id,id:`${b.id}~${k+2}`,data:{kind:"precon-part",of:b.id,k:k+2,cards:c}})));
+  ok(await db.from("games").upsert(rows));PRE.added=PRE.added.filter(x=>x.id!==b.id).concat(b)}
+async function delPreBatch(id){if(!db||!user){PRE.added=PRE.added.filter(x=>x.id!==id);lsSet(PREKEY,JSON.stringify(PRE.added));return}
+  ok(await db.from("games").delete().eq("user_id",user.id).eq("id",id));ok(await db.from("games").delete().eq("user_id",user.id).like("id",id.replace(/[%_\\]/g,"\\$&")+"~%"));PRE.added=PRE.added.filter(x=>x.id!==id)}
 async function drawPre(){const v=$("preView");$("prTitle").textContent=PV?"Add a pre-made deck":"Pre-made decks";if(PV)return drawPreview();
   if(!PRE.loaded||PRE.idx===null){v.innerHTML='<p class="meta">Loading…</p>';await loadPre()}
   const q=(PV===null&&$("prQ")?$("prQ").value:PRE.q||"").trim().toLowerCase(),words=q.split(/\s+/).filter(Boolean);
@@ -1435,7 +1446,7 @@ function drawPreview(){const v=$("preView"),p=PV;if(!p)return;const use=p.rows.f
   const n=use.reduce((a,r)=>a+r.n,0),val=use.reduce((a,r)=>a+(unit(r.card,finFor(r.card,r.foil))?.v||0)*r.n,0);
   const grp=(t,l)=>l.length?`<div class="dsec"><h3>${t} <span class="meta">(${l.reduce((a,r)=>a+r.n,0)})</span></h3>${l.map(r=>`<div class="drow"><img src="${esc(r.card.img||"")}" alt="" loading="lazy"><button type="button" class="t" data-pv="${esc(r.card.id)}"><b>${esc(r.card.name)}</b><span class="why">${esc(r.card.set)} #${esc(r.card.num)}${r.foil?" · foil":""} · ${gbp(unit(r.card,finFor(r.card,r.foil))?.v)}</span></button><span class="qc"><span>×${r.n}</span></span></div>`).join("")}</div>`:"";
   v.innerHTML=`<div class="dhead"><input id="pvName" maxlength="60" value="${esc(p.name)}" aria-label="Deck name"><button type="button" id="pvBack">‹ Back</button></div>
-    ${p.status?`<p class="meta">${esc(p.status)}</p>`:`<p class="meta">${n} cards · worth ${gbp(val)} · added as Near Mint, tagged "${esc(p.name)}" and saved in Decks.</p>
+    ${p.status?`<p class="meta">${esc(p.status)}</p>`:`<p class="meta">${n} cards · worth ${gbp(val)} · added as Near Mint, tagged "${esc(p.name)}"${n<=120?" and saved in Decks":""}.</p>
     ${side.length?`<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="pvSide" style="width:auto"${p.side?" checked":""}> Also add the ${side.reduce((a,r)=>a+r.n,0)} sideboard / extra cards</label>`:""}
     ${miss.length?`<p class="meta">Couldn't find ${miss.length} card${miss.length===1?"":"s"} on Scryfall: ${esc(miss.slice(0,5).map(r=>r.name).join(", "))}${miss.length>5?"…":""}. They'll be skipped.</p>`:""}
     <div class="row"><button type="button" class="primary" id="pvAdd"${n?"":" disabled"}>Add ${n} cards to my collection</button></div>
@@ -1450,7 +1461,8 @@ async function addPrecon(use){const p=PV,b=$("pvAdd");if(!p||!use.length)return;
   for(const x of agg.values()){const bn=x.card.name;if(BAS[bn]&&/\bBasic\b/.test(x.card.type)){lands[BAS[bn]]+=x.n;continue}x.card.colors.forEach(c=>cols.add(c));const e=dc.get(fname(bn));if(e)e.n+=x.n;else dc.set(fname(bn),{name:bn,cid:x.card.id,n:x.n,why:"From the box"})}
   const total=[...agg.values()].reduce((a,x)=>a+x.n,0),deck=cleanDeck({id:"deck:"+uid(),kind:"deck",name,cols:"WUBRG".split("").filter(c=>cols.has(c)),theme:"",size:total>=90?100:total<=45?40:60,lands,cards:[...dc.values()]});
   batch.deck=deck.id;
-  try{await savePreBatch(batch);try{await saveDeck(deck)}catch(e){}}catch(x){b.disabled=false;toast(x.message||"Couldn't save. Check your connection.");return}
+  if(total>120)batch.deck="";
+  try{await savePreBatch(batch);if(total<=120)try{await saveDeck(deck)}catch(e){}}catch(x){b.disabled=false;toast(x.message||"Couldn't save. Check your connection.");return}
   for(const x of agg.values()){const ex=own().find(i=>i.card.id===x.card.id&&i.finish===x.fin&&i.cond==="Near Mint");
     if(ex){ex.qty+=x.n;ex.tags=clean([...(ex.tags||[]),tag].join(","));queue(ex.id,"put")}else{const it={id:uid(),added:Date.now(),card:x.card,finish:x.fin,cond:"Near Mint",qty:x.n,tags:[tag],base:{...x.card.prices}};S.items.push(it);queue(it.id,"put")}}
   changed();PV=null;toast(`Added ${total} cards from ${name}`);pop("Deck added");drawPre()}
