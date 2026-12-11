@@ -1,6 +1,6 @@
 # Spellbinder's tests
 
-There are 45 automated checks in two layers. Together they run in about a minute, locally or on every push through GitHub Actions.
+There are 46 automated checks in two layers. Together they run in about a minute, locally or on every push through GitHub Actions.
 
 ```bash
 cd tests
@@ -27,7 +27,7 @@ They load the real `setup.sql`, `friends.sql` and `games.sql` into **PGlite**, a
 
 **Why test here and not through the browser?** The rules live in the database, so that's where they're tested. A bug in the interface can't hide a hole in the database, and these tests run in about a second with no Supabase account. That's shift-left in practice: the cheapest, fastest check sits closest to the thing it protects.
 
-### 2. Browser tests (`e2e/`, 39 tests, about 50 seconds)
+### 2. Browser tests (`e2e/`, 40 tests, about 50 seconds)
 These use **Playwright** to drive the real `index.html` in Chromium the way a person would: clicking, typing, uploading files and reading what's on screen. Each spec file covers one area:
 
 | File | What it proves |

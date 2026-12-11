@@ -12,7 +12,7 @@ function setup() {
     shares: [{ owner: BEN, viewer: ME }],
     cards: [
       row(ME, item(angel, { id: "m1" })), row(ME, item(ring, { id: "m2", qty: 2 })), row(ME, item(beast, { id: "m3", wish: true, target: 30 })),
-      row(BEN, item(beast, { id: "b1", finish: "foil" })), row(BEN, item(angel, { id: "b2", qty: 3 })), row(BEN, item(ring, { id: "b4", wish: true, target: 12 })),
+      row(BEN, item(beast, { id: "b1", finish: "foil" })), row(BEN, item(angel, { id: "b2", qty: 3, base: { eur: "5" } })), row(BEN, item(ring, { id: "b4", wish: true, target: 12 })),
       row(BEN, { id: "b3", qty: 7, card: { id: "evil", name: '<img src=x onerror="window.pwned=1">', set: "X", code: "x", num: "1", colors: [], finishes: ["nonfoil"], img: "https://evil.example/p.gif", prices: { eur: "2" } } }),
       row(BEN, { bogus: true }),
     ],
@@ -62,4 +62,15 @@ test("from a friend's card you can open the whole set, with both of your counts"
   await expect(page.locator(".frc")).toHaveText("Ben ×1");
   await page.click("#setDlg [data-close]");
   await expect(page.locator("#cmpDlg")).toBeVisible();
+});
+
+test("Compare's biggest movers show what each card is worth now, not just the change", async ({ page }) => {
+  await page.click("#friendsBtn");
+  await page.click(`[data-cmp="${BEN}"]`);
+  const mover = page.locator("#cmpBody .mov", { hasText: "Serra Angel" });
+  await expect(mover).toContainText("100.0%"); // bought at €5, now €10
+  const now = await mover.locator(".now").innerText(); // Ben has 3, so "3 × £x = £y"
+  const m = now.match(/^3 × £([\d.]+) = £([\d.]+)$/);
+  expect(m, now).not.toBeNull();
+  expect(Number(m[2])).toBeCloseTo(Number(m[1]) * 3, 1);
 });

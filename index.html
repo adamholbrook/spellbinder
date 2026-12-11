@@ -260,7 +260,7 @@ footer .row{margin-bottom:14px}
 .bnav{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:16px;color:var(--dim)}
 @media(max-width:700px){.hero,.split,.insights{grid-template-columns:minmax(0,1fr)}.split .viewcol{width:min(280px,100%);margin:auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+.mov .r .now{color:var(--fg);white-space:nowrap}</style>
 </head>
 <body>
 <div class="wrap">
@@ -599,7 +599,7 @@ function renderInsights(){
   $("ring").innerHTML=`<svg viewBox="0 0 140 140" role="img" aria-label="Collection value by ${brk}">${arcs}<text x="70" y="75" text-anchor="middle" style="fill:var(--fg);font:700 15px var(--disp)">${esc(gbp(tot))}</text></svg><div class="legend">${list.map(x=>`<div><span class="sw" style="background:${x.col}"></span><span class="nm" title="${esc(x.name)}">${esc(x.name)}</span><span>${esc(gbp(x.v))}</span><span class="pc">${Math.round(x.v/tot*100)}%</span></div>`).join("")}</div>`;
   const mv=rows.filter(x=>x.c.gain!=null&&Math.abs(x.c.gain)>=.005).sort((a,b)=>b.c.gain-a.c.gain);
   const ups=mv.filter(x=>x.c.gain>0).slice(0,3),downs=mv.filter(x=>x.c.gain<0).slice(-3).reverse();
-  const row=({it,c})=>`<button type="button" class="mov" data-id="${esc(it.id)}">${(it.card.img||"").startsWith("https://")?`<img src="${esc(it.card.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<span class="t"><b>${esc(it.card.name)}</b><span class="meta">${esc(it.card.set)}</span></span><span class="r ${c.gain>0?"up":"down"}">${signed(c.gain)}<br><span class="meta">${c.base?(c.gain/c.base*100).toFixed(1)+"%":""}</span></span></button>`;
+  const row=({it,c})=>`<button type="button" class="mov" data-id="${esc(it.id)}">${(it.card.img||"").startsWith("https://")?`<img src="${esc(it.card.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<span class="t"><b>${esc(it.card.name)}</b><span class="meta">${esc(it.card.set)}</span></span><span class="r ${c.gain>0?"up":"down"}">${signed(c.gain)}<br><span class="meta">${c.base?(c.gain/c.base*100).toFixed(1)+"%":""}</span><br><span class="meta now">${nowVal(it,c)}</span></span></button>`;
   $("movList").innerHTML=mv.length?(ups.length?'<div class="mvh">Up</div>'+ups.map(row).join(""):"")+(downs.length?'<div class="mvh">Down</div>'+downs.map(row).join(""):""):'<div class="meta">No price movement yet. Press Refresh prices on another day and your biggest risers and fallers show up here.</div>';
 }
 function renderBinder(){
@@ -950,10 +950,12 @@ function drawCmp(){const C=CMP,who=esc(C.who),val=i=>calc(i).value||0,byVal=l=>l
       (l.length?grid("ls",shown,(i,k)=>tile(i,k,C.tab==="wish"?(i.target>0?`Target ${gbp(i.target)}`:gbp(val(i))):`${gbp(val(i))}${mine.has(fname(i.card.name))?' <span class="up">✓</span>':""}`))+(l.length>C.shown?`<button type="button" class="more" data-more>Show more (${l.length-C.shown} left)</button>`:""):`<p class="meta">Nothing matches.</p>`)}
   $("cmpBody").innerHTML=(C.named?"":`<p class="meta">They haven't saved a name yet. Ask them to add one in Friends.</p>`)+tabs+body;
   const q=$("cmpQ");if(q){q.oninput=()=>{const p=q.selectionStart;C.q=q.value;C.shown=60;drawCmp();const n=$("cmpQ");n.focus();n.setSelectionRange(p,p)};$("cmpCol").onchange=e=>{C.col=e.target.value;C.shown=60;drawCmp()};$("cmpSort").onchange=e=>{C.sort=e.target.value;drawCmp()}}}
+/* "worth £0.18 now" under a mover's change; with several copies, the per-copy price too */
+function nowVal(it,c){return `${it.qty>1?`${it.qty} × ${esc(gbp(c.value/it.qty))} = `:"Now "}${esc(gbp(c.value))}`}
 function movers(){const C=CMP,who=esc(C.who),l=C.tOwn.map(it=>({it,c:calc(it)})).filter(x=>x.c.gain!=null&&x.c.base>0);
   const up=l.filter(x=>x.c.gain>=.01).sort((a,b)=>b.c.gain-a.c.gain).slice(0,5),dn=l.filter(x=>x.c.gain<=-.01).sort((a,b)=>a.c.gain-b.c.gain).slice(0,3);
   C.lists.mv=[...up,...dn].map(x=>x.it);
-  const row=(x,k)=>`<button type="button" class="mov" data-z="mv:${k}">${x.it.card.img?`<img src="${esc(x.it.card.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<span class="t"><b>${esc(x.it.card.name)}</b><span class="meta">${esc(x.it.card.set)}</span></span><span class="r ${x.c.gain>0?"up":"down"}">${x.c.gain>0?"▲":"▼"} ${signed(x.c.gain)}<br><span class="meta">${(x.c.gain/x.c.base*100).toFixed(1)}%</span></span></button>`;
+  const row=(x,k)=>`<button type="button" class="mov" data-z="mv:${k}">${x.it.card.img?`<img src="${esc(x.it.card.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<span class="t"><b>${esc(x.it.card.name)}</b><span class="meta">${esc(x.it.card.set)}</span></span><span class="r ${x.c.gain>0?"up":"down"}">${x.c.gain>0?"▲":"▼"} ${signed(x.c.gain)}<br><span class="meta">${(x.c.gain/x.c.base*100).toFixed(1)}%</span><br><span class="meta now">${nowVal(x.it,x.c)}</span></span></button>`;
   return`<h3>Biggest movers in ${who}'s collection</h3>`+(up.length||dn.length?`<div class="cmov"><div><div class="meta">Rising</div>${up.length?up.map(row).join(""):'<p class="meta">Nothing up yet.</p>'}</div><div><div class="meta">Falling</div>${dn.length?dn.map((x,k)=>row(x,k+up.length)).join(""):'<p class="meta">Nothing down.</p>'}</div></div><p class="meta">Change since they added each card.</p>`:`<p class="meta">No price changes yet since they added their cards.</p>`)}
 const tWishM=(tw,M)=>tw.map(w=>({w,it:M.get(fname(w.card.name))})).filter(x=>x.it).sort((a,b)=>(calc(b.it).value||0)-(calc(a.it).value||0));
 $("cmpBody").onclick=e=>{const C=CMP;if(!C)return;const b=e.target.closest("button");if(!b)return;const d=b.dataset;
