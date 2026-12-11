@@ -1035,7 +1035,7 @@ const CNAME={W:"White",U:"Blue",B:"Black",R:"Red",G:"Green"},BASIC={W:"Plains",U
 let D={list:[],loaded:false},DK=null,dkForm={cols:[],theme:"",size:60},WORTH=new Map(),zWho="";
 const DKEY="spellbinder.decks";
 function cleanDeck(d){if(!d||d.kind!=="deck"||!Array.isArray(d.cards))return null;const L={};for(const c of "WUBRG")L[c]=Math.max(0,Math.min(99,parseInt(d.lands?.[c])||0));
-  return{id:String(d.id||"").slice(0,64),kind:"deck",name:String(d.name||"Untitled deck").slice(0,40),cols:(d.cols||[]).filter(c=>CNAME[c]),theme:String(d.theme||"").slice(0,30),size:d.size===40?40:d.size===100?100:60,lands:L,updated:+d.updated||0,
+  return{box:!!d.box,id:String(d.id||"").slice(0,64),kind:"deck",name:String(d.name||"Untitled deck").slice(0,40),cols:(d.cols||[]).filter(c=>CNAME[c]),theme:String(d.theme||"").slice(0,30),size:d.size===40?40:d.size===100?100:60,lands:L,updated:+d.updated||0,
     cards:d.cards.slice(0,110).map(c=>({name:String(c.name||"").slice(0,80),cid:String(c.cid||"").slice(0,64),n:Math.max(1,Math.min(99,parseInt(c.n)||1)),why:String(c.why||"").slice(0,80)})).filter(c=>c.name)}}
 async function loadDecks(){if(!db||!user){try{D.list=(JSON.parse(lsGet(DKEY)||"[]")||[]).map(cleanDeck).filter(Boolean)}catch(e){D.list=[]}D.loaded=true;return}
   try{D.list=(await all("games","id,data",user.id,"id")).filter(r=>r.id.startsWith("deck:")).map(r=>cleanDeck(r.data)).filter(Boolean);D.err=""}catch(e){D.err=/games|schema cache|42P01|PGRST20/.test((e.message||"")+(e.code||""))?"setup":"load";D.list=[]}D.loaded=true}
@@ -1077,13 +1077,19 @@ function deckInfo(d){const P=pool(),rows=d.cards.map(o=>{const x=P.get(fname(o.n
     if(/\bCreature\b/.test(c.type))types.Creatures+=r.n;else if(/\b(Instant|Sorcery)\b/.test(c.type))types["Instants & sorceries"]+=r.n;else types.Other+=r.n;
     const ro=c.roles||[];if(ro.includes("removal"))rem+=r.n;if(ro.includes("draw"))draw+=r.n;if(ro.includes("ramp"))ramp+=r.n}
   return{rows,lrows,spells,lands,total:spells+lands,curve,cc,types,rem,draw,ramp,avg:spells?cmcSum/spells:0}}
-function deckTips(d,I){const t=[],target=d.size===40?23:d.size===100?62:36;
-  if(I.spells<target)t.push(`Only ${I.spells} of your cards fit, short of the ${target} spells a ${d.size}-card deck wants. "Cards worth getting" below shows what would fill it out, or loosen the colours or theme.`);
-  if(I.rem<(d.size===40?3:5))t.push(`${I.rem} removal spell${I.rem===1?"":"s"}. Aim for ${d.size===40?"3–5":"5–8"} so you can deal with your opponent's best creature.`);
-  if(I.types.Creatures<(d.size===40?13:16))t.push(`${I.types.Creatures} creatures is on the low side for a casual deck. Around ${d.size===40?"15":"18–22"} keeps you attacking.`);
-  if(I.curve[1]+I.curve[2]<(d.size===40?6:10))t.push("Not many 1 and 2-mana cards, so you might do nothing for the first couple of turns.");
-  if(I.avg>3.5)t.push(`Average mana value ${I.avg.toFixed(1)} is high. Swap a few big cards for cheaper ones, or add ramp.`);
-  if(!t.length)t.push("Nicely balanced: good curve, enough creatures and some removal. Go play it!");return t}
+function deckTips(d,I){const t=[],sz=d.size,box=!!d.box||d.cards.some(c=>c.why==="From the box"),n=x=>`${x} card${x===1?"":"s"}`;
+  const lands={40:[16,18],60:[23,26],100:[35,39]}[sz]||[23,26],rem={40:[3,5],60:[5,8],100:[8,12]}[sz]||[5,8],cre={40:[13,17],60:[16,24],100:[25,35]}[sz]||[16,24],early=sz===40?6:sz===100?12:10;
+  if(box)t.push(`This is the deck exactly as it comes in the box. Decks from the same box are designed to be evenly matched, so treat these numbers as things to know about it rather than problems to fix.`);
+  if(I.total<sz)t.push(`It's ${n(sz-I.total)} short of ${sz} (${I.total} so far). Add cards you own from "Add from your collection" below, or a few more lands.${d.theme?` Leaving out the "${d.theme}" theme or adding a colour gives the builder more to choose from.`:""}`);
+  else if(I.total>sz&&!box)t.push(`It's ${n(I.total-sz)} over ${sz}. A bigger deck makes your best cards turn up less often, so cut the weakest.`);
+  if(I.lands<lands[0])t.push(`${I.lands} lands is on the low side. Most ${sz}-card decks play ${lands[0]}–${lands[1]}, otherwise you'll often be stuck waiting for mana.`);
+  else if(I.lands>lands[1]+1)t.push(`${I.lands} lands is a lot. Most ${sz}-card decks play ${lands[0]}–${lands[1]}, so you may draw lands when you want spells.`);
+  if(I.rem<rem[0])t.push(`${I.rem} removal spell${I.rem===1?"":"s"} (cards that destroy, exile or damage a creature). ${rem[0]}–${rem[1]} lets you deal with your opponent's best threat.`);
+  if(I.types.Creatures<cre[0])t.push(`${I.types.Creatures} creatures is fairly few. Around ${cre[0]}–${cre[1]} keeps you attacking${box?"; this one likely wins with its spells instead":""}.`);
+  if(I.curve[1]+I.curve[2]<early)t.push(`Only ${I.curve[1]+I.curve[2]} cards cost 1 or 2 mana, so the first couple of turns may be quiet.`);
+  if(I.avg>3.5)t.push(`Its spells average ${I.avg.toFixed(1)} mana, which is high, so it starts slowly.${box?"":" Swapping a few expensive cards for cheaper ones, or adding ramp, speeds it up."}`);
+  if(t.length===(box?1:0))t.push(box?"The numbers look healthy: a normal land count, plenty of creatures, some removal and early plays.":"Nicely balanced: a normal land count, plenty of creatures, some removal and things to do early. Go play it!");
+  return t}
 const dRow=(r,ctl,k)=>{const c=r.c;return`<div class="drow${!r.x||r.n>r.x.owned?" warn":""}">${c&&c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<button type="button" class="t" data-dz="${k}"><b>${esc(r.name)}</b><span class="why">${!r.x?"Not in your collection any more":r.n>r.x.owned?`You only own ${r.x.owned}`:esc(r.why||"")}${c?` · ${+c.cmc||0} mana`:""}</span></button>${ctl}</div>`};
 function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck":"Decks";
   if(!d){const n=own().length;
@@ -1459,7 +1465,7 @@ async function addPrecon(use){const p=PV,b=$("pvAdd");if(!p||!use.length)return;
   /* also save it as a deck: basics go in the land counts, everything else as cards */
   const BAS={Plains:"W",Island:"U",Swamp:"B",Mountain:"R",Forest:"G"},lands={W:0,U:0,B:0,R:0,G:0},dc=new Map(),cols=new Set();
   for(const x of agg.values()){const bn=x.card.name;if(BAS[bn]&&/\bBasic\b/.test(x.card.type)){lands[BAS[bn]]+=x.n;continue}x.card.colors.forEach(c=>cols.add(c));const e=dc.get(fname(bn));if(e)e.n+=x.n;else dc.set(fname(bn),{name:bn,cid:x.card.id,n:x.n,why:"From the box"})}
-  const total=[...agg.values()].reduce((a,x)=>a+x.n,0),deck=cleanDeck({id:"deck:"+uid(),kind:"deck",name,cols:"WUBRG".split("").filter(c=>cols.has(c)),theme:"",size:total>=90?100:total<=45?40:60,lands,cards:[...dc.values()]});
+  const total=[...agg.values()].reduce((a,x)=>a+x.n,0),deck=cleanDeck({box:true,id:"deck:"+uid(),kind:"deck",name,cols:"WUBRG".split("").filter(c=>cols.has(c)),theme:"",size:total>=90?100:total<=45?40:60,lands,cards:[...dc.values()]});
   batch.deck=deck.id;
   if(total>120)batch.deck="";
   try{await savePreBatch(batch);if(total<=120)try{await saveDeck(deck)}catch(e){}}catch(x){b.disabled=false;toast(x.message||"Couldn't save. Check your connection.");return}

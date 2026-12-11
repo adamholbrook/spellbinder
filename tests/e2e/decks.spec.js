@@ -45,3 +45,24 @@ test("two-colour decks use dual lands you own, and suggestions open the card", a
   await page.click("#editDlg [data-close]");
   expect(await view.evaluate(v => v.scrollTop)).toBe(y); // stays where you were reading
 });
+
+test.describe("deck tips", () => {
+  const tips = (page, deck) => page.evaluate(d => deckTips(cleanDeck(d), deckInfo(cleanDeck(d))), deck);
+  const owned = Array.from({ length: 12 }, (_, i) => item(sfCard({ name: `Red ${i}`, colors: ["R"], type: i < 8 ? "Creature — Goblin" : "Instant", cmc: 1 + (i % 4) }), { qty: 4 }));
+  for (const o of owned.slice(8)) o.card.roles = ["removal"];
+  const cards = owned.map((o, i) => ({ name: o.card.name, cid: o.card.id, n: i === 11 ? 2 : 3, why: "From the box" })); // 35 spells
+
+  test.beforeEach(async ({ page }) => { await world(page); await openApp(page, { items: owned }); });
+
+  test("a full 35-spell, 25-land deck isn't called short (regression)", async ({ page }) => {
+    const t = await tips(page, { id: "deck:x", kind: "deck", name: "Game Night Red", cols: ["R"], size: 60, lands: { R: 25 }, cards });
+    expect(t.join(" ")).not.toMatch(/short|fit/);
+    expect(t[0]).toContain("exactly as it comes in the box");
+  });
+
+  test("a deck that really is short says by how much, in plain words", async ({ page }) => {
+    const t = await tips(page, { id: "deck:y", kind: "deck", name: "Mine", cols: ["R"], theme: "goblins", size: 60, lands: { R: 20 }, cards: cards.slice(0, 6).map(c => ({ ...c, why: "" })) });
+    expect(t[0]).toBe('It\'s 22 cards short of 60 (38 so far). Add cards you own from "Add from your collection" below, or a few more lands. Leaving out the "goblins" theme or adding a colour gives the builder more to choose from.');
+    expect(t.join(" ")).toContain("20 lands is on the low side. Most 60-card decks play 23–26");
+  });
+});
