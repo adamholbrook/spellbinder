@@ -9,13 +9,16 @@
     "report": "playwright show-report",
     "test:a11y": "playwright test e2e/a11y.spec.js",
     "lighthouse": "lhci autorun",
-    "test:visual": "playwright test --project=visual"
+    "test:visual": "playwright test --project=visual",
+    "format": "prettier --write ../styles.css ../js",
+    "format:check": "prettier --check ../styles.css ../js"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.10.2",
     "@electric-sql/pglite": "0.3.15",
     "@lhci/cli": "0.14.0",
     "@playwright/test": "1.63.0",
-    "@supabase/supabase-js": "2.119.2"
+    "@supabase/supabase-js": "2.119.2",
+    "prettier": "3.3.3"
   }
 }

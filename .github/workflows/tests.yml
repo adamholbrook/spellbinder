@@ -1,5 +1,6 @@
 # Runs the whole test suite on every push and pull request.
 # Database security tests run first: they're fastest and guard the most important rules.
+# Formatting is checked first of all, so style noise never reaches review.
 # Lighthouse runs alongside, scoring the real page for performance, accessibility, best practices and SEO.
 name: Tests
 on:
@@ -23,6 +24,8 @@ jobs:
           cache: npm
           cache-dependency-path: tests/package-lock.json
       - run: npm ci
+      - name: Code formatting (Prettier; run npm run format to fix)
+        run: npm run format:check
       - name: Database security tests
         run: npm run test:db
       - run: npx playwright install --with-deps chromium

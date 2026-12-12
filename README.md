@@ -69,7 +69,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 
 | | |
 |---|---|
-| **Front end** | A single `index.html` (~320 KB) of hand-written HTML, CSS and vanilla JavaScript. No framework, no bundler, no build step. |
+| **Front end** | Hand-written HTML, CSS and vanilla JavaScript: `index.html` for the markup, `styles.css`, and one plain script per feature in `js/` (collection, decks, play, badges and so on), loaded in order. No framework, no bundler, no build step: what's in the repo is exactly what the browser runs. Formatted with Prettier, checked in CI. |
 | **Hosting** | GitHub Pages. |
 | **Accounts and sync** | Supabase (Postgres + Auth) on the free tier, using the public publishable key only. Works offline-first: changes queue locally and sync when you're back online. |
 | **Card data** | [Scryfall API](https://scryfall.com/docs/api), rate-limited client-side to stay within its published limits, with caching for prices, sets and rules text. |

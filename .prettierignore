@@ -1,0 +1,6 @@
+precons/
+tests/node_modules/
+tests/playwright-report/
+tests/test-results/
+tests/lighthouse-report/
+tests/visual/__screenshots__/

@@ -58,6 +58,8 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 
 ### 3. Quality gates beyond "does it work"
 
+**Formatting** (first step of the test job). Prettier checks `styles.css` and every file in `js/`. Run `npm run format` to fix it. Keeping layout consistent means diffs show real changes, not whitespace.
+
 **Accessibility** (`e2e/a11y.spec.js`, part of the browser tests). axe-core scans 16 screens and popups at desktop and phone size against WCAG 2.2 AA plus best practices. The first run found four real problems: an unlabelled select, no top-level heading, form fields labelled only by placeholders, and low-contrast text on the Wrapped cards. All are fixed, and any new violation fails the build with the rule and element named. Scans run with reduced motion so they check finished screens, not mid-animation ones (the contrast issue only showed up that way).
 
 **Lighthouse** (a separate CI job, budgets in `lighthouserc.json`). Scores the real page three times on every push. Accessibility below 95, best practices below 90 or SEO below 90 fail the build; performance below 80 warns. Scores appear in the run summary, and the full report is kept as an artifact.

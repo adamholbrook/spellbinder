@@ -1,0 +1,395 @@
+/* Adding cards (search, printings) and the card popup with its full-size view.
+   Plain scripts loaded in order by index.html (no build step); they share one global scope. */
+/* Add flow: name suggestions, then pick the exact printing */
+let timer,
+  seq = 0,
+  nextPage = null,
+  results = [];
+$("q").oninput = () => {
+  $("backSugg").hidden = true;
+  $("prints").innerHTML = "";
+  results = [];
+  clearTimeout(timer);
+  const q = $("q").value.trim(),
+    my = ++seq;
+  $("prints").innerHTML = "";
+  $("more").hidden = true;
+  results = [];
+  if (q.length < 2) {
+    $("sugg").innerHTML = "";
+    $("status").textContent = "";
+    return;
+  }
+  $("status").textContent = "Searching…";
+  timer = setTimeout(async () => {
+    try {
+      const j = await api("/cards/autocomplete?q=" + encodeURIComponent(q));
+      if (my !== seq) return;
+      $("sugg").innerHTML = j.data
+        .slice(0, 10)
+        .map(n => `<button data-name="${esc(n)}">${esc(n)}</button>`)
+        .join("");
+      $("status").textContent = j.data.length
+        ? "Pick a name to see its printings."
+        : "No card names match. Check the spelling.";
+    } catch (e) {
+      $("status").textContent = e.message || "Couldn't reach Scryfall.";
+    }
+  }, 350);
+};
+async function loadPrints(path) {
+  const my = ++seq;
+  $("status").textContent = "Loading printings…";
+  $("more").hidden = true;
+  try {
+    const j = await api(path);
+    if (my !== seq) return;
+    results.push(...j.data.map(slim));
+    nextPage = j.has_more ? j.next_page.replace(API, "") : null;
+    $("prints").innerHTML = results
+      .map((c, i) => {
+        const u = unit(c, c.finishes[0]);
+        return `<button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released || "").slice(0, 4))}</div><span class="seeset" role="link" tabindex="0" data-sc="${esc(c.code)}" data-sn="${esc(c.set)}">See whole set ›</span><div class="kind">${esc(c.kind || "")}</div><div class="price">${gbp(u?.v)}</div></button>`;
+      })
+      .join("");
+    $("status").textContent = results.length ? "Choose your printing." : "No paper printings found.";
+    $("more").hidden = !nextPage;
+  } catch (e) {
+    $("status").textContent = e.message || "Couldn't reach Scryfall.";
+  }
+}
+let lastSugg = "";
+$("backSugg").onclick = () => {
+  seq++;
+  results = [];
+  nextPage = null;
+  $("prints").innerHTML = "";
+  $("more").hidden = true;
+  $("sugg").innerHTML = lastSugg;
+  $("backSugg").hidden = true;
+  $("status").textContent = "Pick a name to see its printings.";
+  $("sugg").querySelector("button")?.focus();
+};
+$("sugg").onclick = e => {
+  const n = e.target.dataset.name;
+  if (!n) return;
+  lastSugg = $("sugg").innerHTML;
+  $("backSugg").hidden = false;
+  results = [];
+  $("sugg").innerHTML = "";
+  loadPrints(
+    "/cards/search?unique=prints&order=released&include_extras=true&q=" + encodeURIComponent(`!"${n}" game:paper`)
+  );
+};
+$("more").onclick = () => loadPrints(nextPage);
+$("prints").onclick = e => {
+  const ss = e.target.closest("[data-sc]");
+  if (ss) {
+    e.stopPropagation();
+    openSet(ss.dataset.sc, ss.dataset.sn);
+    return;
+  }
+  const b = e.target.closest("[data-i]");
+  if (b) openEdit({ card: results[b.dataset.i] });
+};
+
+/* Large card view: Scryfall serves the full-resolution PNG at the same path as the normal image */
+const safeImg = u => typeof u === "string" && u.startsWith("https://cards.scryfall.io/");
+const hiRes = u => u.replace("/normal/", "/png/").replace(/\.jpg(\?.*)?$/, ".png");
+let cur = null,
+  eBack = false,
+  order = [];
+function attachTilt(el) {
+  if (el._tilt) return;
+  el._tilt = true;
+  el.classList.add("tilt");
+  /* Touch: a small card in a scrolling dialog ignores fingers (they're for scrolling). The enlarged card (touch-action:none)
+     follows the finger while it's down and settles back when it lifts, so it never sticks mid-tilt. */
+  const drag = el.classList.contains("zwrap");
+  let sx = 0,
+    sy = 0;
+  const settle = () => {
+    el.classList.remove("tilting");
+    el.style.transform = "";
+  };
+  el.addEventListener("pointerdown", e => {
+    sx = e.clientX;
+    sy = e.clientY;
+    el._moved = false;
+    if (drag && e.pointerType !== "mouse")
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch (_) {}
+  });
+  el.addEventListener("pointerup", e => {
+    if (e.pointerType === "mouse") return;
+    settle();
+    /* a still finger is a tap: say so directly, since browsers can skip the click after a drag */
+    if (drag && !el._moved) {
+      el._tapAt = Date.now();
+      el.dispatchEvent(new CustomEvent("cardtap", { bubbles: true }));
+    }
+  });
+  el.addEventListener("pointercancel", settle);
+  el.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse") {
+      if (!drag || (!e.buttons && e.pressure === 0)) return;
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) el._moved = true;
+    }
+    const r = el.getBoundingClientRect(),
+      px = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
+      py = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    el.style.setProperty("--px", px);
+    el.style.setProperty("--py", py);
+    el.classList.add("tilting");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      el.style.transform = `perspective(900px) rotateX(${((0.5 - py) * 12).toFixed(2)}deg) rotateY(${((px - 0.5) * 12).toFixed(2)}deg)`;
+  });
+  el.addEventListener("pointerleave", e => {
+    if (e.pointerType === "mouse") settle();
+  });
+}
+function addFx(el, f = $("finish").value) {
+  for (const c of ["glare", "rainbow"]) {
+    const sp = document.createElement("span");
+    sp.className = "fx " + c;
+    el.append(sp);
+  }
+  el.classList.toggle("isfoil", f !== "nonfoil");
+}
+function drawEditArt() {
+  const c = cur.card,
+    src = eBack ? c.back : c.img,
+    box = $("eArt");
+  box.textContent = "";
+  $("eFlip").hidden = !safeImg(c.back);
+  const can = safeImg(src);
+  box.classList.toggle("zoomable", can);
+  if (can) {
+    box.setAttribute("role", "button");
+    box.tabIndex = 0;
+    box.setAttribute("aria-label", "Enlarge " + c.name);
+  } else {
+    box.removeAttribute("role");
+    box.removeAttribute("tabindex");
+    box.removeAttribute("aria-label");
+  }
+  if (!can) {
+    box.innerHTML = cardImg(c);
+    $("eOpen").hidden = true;
+    return;
+  }
+  const hi = hiRes(src),
+    img = new Image();
+  img.alt = c.name;
+  img.src = hi;
+  img.onerror = () => {
+    img.onerror = null;
+    img.src = src;
+  };
+  box.append(img);
+  attachTilt(box);
+  addFx(box);
+  $("eOpen").hidden = false;
+  $("eOpen").dataset.url = hi;
+  $("eOpen").textContent = "Download image";
+}
+function step(d) {
+  if (!cur?.id || order.length < 2) return;
+  const i = order.indexOf(cur.id);
+  if (i < 0) return;
+  const it = S.items.find(x => x.id === order[(i + d + order.length) % order.length]);
+  if (it) {
+    openEdit(it);
+    if ($("zoomDlg").open) drawZoom();
+  }
+}
+$("ePrev").onclick = () => step(-1);
+$("eNext").onclick = () => step(1);
+$("eFlip").onclick = () => {
+  eBack = !eBack;
+  drawEditArt();
+};
+/* Fetch the image and save it as a file; if the browser won't allow that, open it in a new tab to save by hand */
+$("eOpen").onclick = async () => {
+  const btn = $("eOpen"),
+    url = btn.dataset.url;
+  if (!safeImg(url)) return;
+  flag("download");
+  const c = cur.card,
+    name =
+      (c.name + " " + c.code + " " + c.num + (eBack ? " back" : "")).replace(/[^\p{L}\p{N} ._-]/gu, "").trim() + ".png";
+  let msg = "Downloaded";
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw 0;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  } catch (e) {
+    window.open(url, "_blank", "noopener");
+    msg = "Opened in a new tab: save it from there";
+  }
+  btn.textContent = msg;
+  setTimeout(() => {
+    btn.textContent = "Download image";
+  }, 2500);
+};
+/* Click the card to see it as large as the screen allows */
+let zf = null,
+  zi = 0;
+function drawZoom() {
+  const it = zf ? zf[zi] : cur,
+    c = it.card,
+    src = eBack ? c.back : c.img,
+    box = $("zImg");
+  box.textContent = "";
+  $("zTitle").textContent = zf && zWho ? `${c.name} · ${zWho}` : c.name;
+  $("zSet").hidden = !c.code;
+  $("zSet").textContent = c.code ? `See every card in ${c.set} ›` : "";
+  $("zSet").dataset.code = c.code || "";
+  $("zSet").dataset.sn = c.set || "";
+  $("zFlip").hidden = !safeImg(c.back);
+  $("zPrev").hidden = $("zNext").hidden = zf ? zf.length < 2 : !cur.id || order.length < 2;
+  if (!safeImg(src)) return;
+  const img = new Image();
+  img.alt = c.name;
+  img.src = hiRes(src);
+  img.onerror = () => {
+    img.onerror = null;
+    img.src = src;
+  };
+  const wrap = document.createElement("div");
+  wrap.className = "zwrap";
+  wrap.append(img);
+  box.append(wrap);
+  attachTilt(wrap);
+  addFx(wrap, zf ? it.finish : undefined);
+  fitZoom();
+}
+/* the glare layer must match the picture, so size the wrapper to the card's own proportions */
+function fitZoom() {
+  const w = $("zImg").firstElementChild;
+  if (!w) return;
+  const r = $("zImg").getBoundingClientRect();
+  if (r.height < 10) return;
+  const k = 745 / 1040;
+  let h = r.height,
+    ww = h * k;
+  if (ww > r.width) {
+    ww = r.width;
+    h = ww / k;
+  }
+  w.style.width = ww + "px";
+  w.style.height = h + "px";
+}
+window.addEventListener("resize", () => {
+  if ($("zoomDlg").open) fitZoom();
+});
+function openZoom() {
+  if (!$("eArt").classList.contains("zoomable")) return;
+  zf = null;
+  drawZoom();
+  $("zoomDlg").showModal();
+  fitZoom();
+}
+$("eArt").onclick = openZoom;
+$("eArt").onkeydown = e => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    openZoom();
+  }
+};
+$("zImg").onclick = () => {
+  const w = $("zImg").firstElementChild;
+  if (w && (w._moved || Date.now() - (w._tapAt || 0) < 700)) {
+    w._moved = false;
+    return;
+  }
+  $("zoomDlg").close();
+};
+$("zImg").addEventListener("cardtap", () => $("zoomDlg").close());
+$("zClose").onclick = () => $("zoomDlg").close();
+$("zoomDlg").onclick = e => {
+  if (e.target === $("zoomDlg")) $("zoomDlg").close();
+};
+const zStep = d => {
+  if (zf) {
+    zi = (zi + d + zf.length) % zf.length;
+    eBack = false;
+    drawZoom();
+  } else step(d);
+};
+$("zPrev").onclick = () => zStep(-1);
+$("zNext").onclick = () => zStep(1);
+$("zoomDlg").addEventListener("close", () => {
+  if (zf) {
+    zf = null;
+    eBack = false;
+  }
+});
+$("zFlip").onclick = () => {
+  eBack = !eBack;
+  if (!zf) drawEditArt();
+  drawZoom();
+};
+document.addEventListener("keydown", e => {
+  if (!/^Arrow(Left|Right)$/.test(e.key) || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const d = e.key === "ArrowLeft" ? -1 : 1;
+  if (zf && $("zoomDlg").open) zStep(d);
+  else if ($("editDlg").open) step(d);
+});
+function openEdit(it) {
+  cur = it;
+  const c = it.card,
+    isNew = !it.id;
+  $("eSet").textContent = c.code ? `See every card in ${c.set} ›` : "";
+  $("eSet").hidden = !c.code;
+  $("eTitle").textContent = c.name;
+  $("eMeta").textContent =
+    `${c.set} · #${c.num} · ${c.rarity} · ${c.type}${c.kind && c.kind !== "Regular" ? " · " + c.kind : ""}`;
+  eBack = false;
+  $("ePrev").hidden = $("eNext").hidden = !it.id || order.length < 2;
+  $("finish").innerHTML = c.finishes
+    .filter(f => f in SUF)
+    .map(f => `<option value="${f}">${f[0].toUpperCase() + f.slice(1)}</option>`)
+    .join("");
+  $("finish").value = it.finish || c.finishes[0];
+  drawEditArt();
+  drawRules();
+  $("cond").value = it.cond || "Near Mint";
+  $("n").value = it.qty || 1;
+  $("tags").value = (it.tags || []).join(", ");
+  $("target").value = it.target > 0 ? it.target : "";
+  const w = !!it.wish;
+  $("qLab").hidden = w;
+  $("n").required = !w;
+  $("tLab").hidden = !(w || isNew);
+  $("wishBtn").hidden = !isNew;
+  $("moveBtn").hidden = !w || isNew;
+  $("save").textContent = isNew ? "Add to portfolio" : w ? "Save wishlist card" : "Save changes";
+  $("remove").hidden = isNew;
+  $("remove").textContent = "Remove";
+  showPrice();
+  if (!$("editDlg").open) $("editDlg").showModal();
+}
+function showPrice() {
+  const u = unit(cur.card, $("finish").value),
+    cond = $("cond").value,
+    m = COND[cond] ?? 1;
+  const src = u?.cur === "eur" ? "Cardmarket (€)" : "TCGplayer ($)";
+  $("ePrice").textContent = !u
+    ? "No market price available for this finish."
+    : m < 1
+      ? `Worth about ${gbp(u.v * m)} each as ${cond}, ${Math.round((1 - m) * 100)}% below the Near Mint price of ${gbp(u.v)} (${src})`
+      : `Market price: ${gbp(u.v)} each, converted from ${src}`;
+}
+$("finish").onchange = () => {
+  showPrice();
+  for (const id of ["eArt"]) $(id).classList.toggle("isfoil", $("finish").value !== "nonfoil");
+};
+$("cond").onchange = showPrice;

@@ -60,7 +60,7 @@ code{font:14px ui-monospace,Menlo,monospace;background:var(--raised);padding:1px
   <div class="stats">
     <div class="stat"><b>137</b><span>automated checks on every push</span></div>
     <div class="stat"><b>60</b><span>commits in four days</span></div>
-    <div class="stat"><b>1</b><span>HTML file, no framework, no build step</span></div>
+    <div class="stat"><b>0</b><span>frameworks or build steps</span></div>
     <div class="stat"><b>15+</b><span>real bugs caught before or right after release</span></div>
   </div>
 </div></header>
@@ -114,6 +114,10 @@ code{font:14px ui-monospace,Menlo,monospace;background:var(--raised);padding:1px
 <h3>Testing the tests</h3>
 <p>The visual regression suite passed its first runs, and a passing suite proves very little on its own. So I had Claude open a throwaway pull request that nudged the accent colour from <code>#8f7bff</code> to <code>#7b8fff</code>. The suite passed it. The 1% pixel budget and the default colour tolerance were forgiving enough for a real design change to slip through. Because the screenshots render identically in Docker, we tightened the settings. The same canary then failed on 9 of 10 screens, while unchanged screens still passed run after run. Earlier in the project, the same idea, deliberately breaking the code to check a test notices, exposed a pre-made deck test that would have passed even if removal was broken.</p>
 <blockquote>A green build is a claim. A canary is how you check whether the claim means anything.</blockquote>
+
+<h3>Refactoring under a safety net</h3>
+<p>For the first four days the whole app lived in one 320 KB HTML file. It worked, but my friend Sam, a developer, pointed out it was no way to keep a codebase. So we split it: the styles into their own file and the JavaScript into seventeen files, one per feature, formatted to a standard layout with a formatting check in CI. A refactor like that should change nothing a user can see, and the tests are what let us say so with confidence. Every browser test, accessibility scan and visual baseline came out identical to before. The only failure along the way was one timing-sensitive phone test, and re-running it showed a flake, not a regression.</p>
+<blockquote>Tests are what make a codebase safe to tidy up.</blockquote>
 
 <h2>Principles I'd take to any team</h2>
 <ol class="principles">

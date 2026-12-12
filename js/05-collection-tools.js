@@ -1,0 +1,531 @@
+/* Duplicates, popup behaviour, and importing / exporting (CSV, backups).
+   Plain scripts loaded in order by index.html (no build step); they share one global scope. */
+/* Keep a, fold b into it. Each side's starting price counts in proportion to its quantity */
+function mergeInto(a, b) {
+  const t = a.qty + b.qty,
+    mix = {};
+  for (const k of new Set([...Object.keys(a.base || {}), ...Object.keys(b.base || {})])) {
+    const x = parseFloat(a.base?.[k]),
+      y = parseFloat(b.base?.[k]);
+    const v =
+      !isNaN(x) && !isNaN(y)
+        ? ((x * a.qty + y * b.qty) / t).toFixed(4)
+        : !isNaN(x)
+          ? a.base[k]
+          : !isNaN(y)
+            ? b.base[k]
+            : null;
+    if (v != null) mix[k] = v;
+  }
+  a.base = mix;
+  a.qty = t;
+  a.example = !!(a.example && b.example);
+  S.items = S.items.filter(i => i !== b);
+  a.tags = clean([...(a.tags || []), ...(b.tags || [])].join(","));
+  queue(a.id, "put");
+  queue(b.id, "del");
+}
+function dedupe() {
+  let n = 0;
+  for (let again = true; again; ) {
+    again = false;
+    for (const a of own()) {
+      const b = own().find(i => i !== a && i.card.id === a.card.id && i.finish === a.finish && i.cond === a.cond);
+      if (b) {
+        mergeInto(a, b);
+        n++;
+        again = true;
+        break;
+      }
+    }
+  }
+  return n;
+}
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const ex = cur.id && S.items.find(i => i.id === cur.id),
+    w = !!ex?.wish,
+    tg = parseFloat($("target").value),
+    data = {
+      finish: $("finish").value,
+      cond: $("cond").value,
+      qty: w ? 1 : Math.max(1, parseInt($("n").value) || 1),
+      tags: clean($("tags").value),
+    };
+  if (w) data.target = tg > 0 ? tg : null;
+  /* look the entry up again: a sync may have replaced the list while the dialog was open */
+  let it = cur.id && S.items.find(i => i.id === cur.id),
+    msg = it ? "Saved" : `Added ${cur.card.name}`;
+  if (it) Object.assign(it, data, { example: false });
+  else {
+    it = { added: Date.now(), card: cur.card, base: { ...cur.card.prices }, ...data, id: cur.id || uid() };
+    S.items.push(it);
+  }
+  queue(it.id, "put");
+  /* Same printing, finish and condition as an entry you already have: combine them */
+  const other =
+    !it.wish && own().find(i => i !== it && i.card.id === it.card.id && i.finish === it.finish && i.cond === it.cond);
+  if (other) {
+    mergeInto(other, it);
+    msg = `Already in your portfolio, now ×${other.qty}`;
+  }
+  if (!S.updated) S.updated = Date.now();
+  $("editDlg").close();
+  toast(msg);
+  if (!ex) pop("Added");
+  changed();
+};
+$("wishBtn").onclick = () => {
+  const tg = parseFloat($("target").value),
+    dupe = wishes().find(i => i.card.id === cur.card.id && i.finish === $("finish").value);
+  if (dupe) {
+    $("editDlg").close();
+    mode = "wish";
+    $("mode").value = mode;
+    toast("Already on your wishlist");
+    render();
+    return;
+  }
+  const it = {
+    id: uid(),
+    added: Date.now(),
+    wish: true,
+    card: cur.card,
+    finish: $("finish").value,
+    cond: $("cond").value,
+    qty: 1,
+    tags: clean($("tags").value),
+    target: tg > 0 ? tg : null,
+    base: { ...cur.card.prices },
+  };
+  S.items.push(it);
+  queue(it.id, "put");
+  if (!S.updated) S.updated = Date.now();
+  $("editDlg").close();
+  toast(`Added ${cur.card.name} to your wishlist`);
+  pop("Wishlist");
+  changed();
+};
+$("moveBtn").onclick = () => {
+  const it = S.items.find(i => i.id === cur.id);
+  if (!it) return;
+  delete it.wish;
+  it.wasWish = true;
+  delete it.target;
+  it.qty = Math.max(1, parseInt($("n").value) || 1);
+  it.added = Date.now();
+  it.base = { ...it.card.prices };
+  it.finish = $("finish").value;
+  it.cond = $("cond").value;
+  it.tags = clean($("tags").value);
+  queue(it.id, "put");
+  const other = own().find(i => i !== it && i.card.id === it.card.id && i.finish === it.finish && i.cond === it.cond);
+  if (other) mergeInto(other, it);
+  $("editDlg").close();
+  toast("Moved to your collection");
+  pop("Added");
+  changed();
+};
+$("remove").onclick = () => {
+  if ($("remove").textContent === "Remove") {
+    $("remove").textContent = "Confirm remove";
+    return;
+  }
+  S.items = S.items.filter(i => i.id !== cur.id);
+  queue(cur.id, "del");
+  $("editDlg").close();
+  toast("Removed");
+  changed();
+};
+
+async function fetchCards(identifiers) {
+  const out = [];
+  for (let i = 0; i < identifiers.length; i += 75) {
+    const j = await api("/cards/collection", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifiers: identifiers.slice(i, i + 75) }),
+    });
+    out.push(...j.data.map(slim));
+  }
+  return out;
+}
+async function refresh(manual) {
+  if (!S.items.length) return;
+  const b = $("refresh");
+  b.disabled = true;
+  b.textContent = "Refreshing…";
+  try {
+    await loadFx();
+    const ids = [...new Set(S.items.map(i => i.card.id))];
+    const fresh = new Map((await fetchCards(ids.map(id => ({ id })))).map(c => [c.id, c]));
+    for (const it of S.items) if (fresh.has(it.card.id)) it.card = fresh.get(it.card.id);
+    S.updated = Date.now();
+    changed();
+    const hits = wishes().filter(i => hit(i, calc(i))).length;
+    if (hits) toast(`${hits} wishlist card${hits > 1 ? "s are" : " is"} at or below your target price`);
+    else if (manual) toast("Prices refreshed");
+  } catch (e) {
+    toast(e.message || "Couldn't refresh prices. Check your connection.");
+  } finally {
+    b.disabled = false;
+    b.textContent = "Refresh prices";
+  }
+}
+async function sample(btn) {
+  btn.disabled = true;
+  btn.textContent = "Loading…";
+  try {
+    await loadFx();
+    const cards = await fetchCards(
+      [
+        "Serra Angel",
+        "Lyra Dawnbringer",
+        "Giada, Font of Hope",
+        "Youthful Valkyrie",
+        "Swords to Plowshares",
+        "Sol Ring",
+      ].map(name => ({ name }))
+    );
+    if (!cards.length) throw new Error("No example cards came back.");
+    cards.forEach((card, i) => {
+      if (S.items.some(x => x.card.id === card.id)) return;
+      const id = uid();
+      S.items.push({
+        id,
+        added: Date.now() - i,
+        card,
+        finish: card.finishes[0],
+        cond: "Near Mint",
+        qty: 1,
+        base: { ...card.prices },
+        example: true,
+      });
+      queue(id, "put");
+    });
+    S.updated = Date.now();
+    changed();
+    toast("Examples added. Tap a card to remove it.");
+  } catch (e) {
+    toast(e.message || "Couldn't reach Scryfall.");
+    render();
+  }
+}
+
+function openAdd() {
+  $("addDlg").showModal();
+  $("q").focus();
+}
+$("addBtn").onclick = openAdd;
+$("empty").onclick = e => {
+  const a = e.target.dataset.act;
+  if (a === "add") openAdd();
+  if (a === "sample") sample(e.target);
+};
+$("grid").onclick = e => {
+  const b = e.target.closest("[data-id]");
+  if (b) openEdit(S.items.find(i => i.id === b.dataset.id));
+};
+document.querySelectorAll("[data-close]").forEach(b => (b.onclick = () => b.closest("dialog").close()));
+/* Tap the dimmed backdrop to close any popup. Full-screen views (Play, Decks, Set, Packs, Pre-made) have no backdrop,
+   and the enlarged card closes on its own tap, so they're left out. New popups get this automatically. */
+document
+  .querySelectorAll("dialog")
+  .forEach(d => d.addEventListener("scroll", () => d.classList.toggle("scrolled", d.scrollTop > 4), { passive: true }));
+const FULL = new Set(["fishDlg", "playDlg", "deckDlg", "setDlg", "packDlg", "preDlg", "zoomDlg"]);
+for (const d of document.querySelectorAll("dialog")) {
+  if (FULL.has(d.id)) continue;
+  let downOut = false;
+  const out = e => {
+    if (e.target !== d) return false;
+    const r = d.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  d.addEventListener("pointerdown", e => (downOut = out(e)));
+  d.addEventListener("click", e => {
+    if (downOut && out(e)) d.close();
+    downOut = false;
+  });
+}
+["filter", "colour", "sort", "tagSel"].forEach(i => ($(i).oninput = render));
+$("source").value = S.source;
+$("source").onchange = () => {
+  S.source = $("source").value;
+  changed();
+};
+$("refresh").onclick = () => refresh(true);
+
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* CSV import: Spellbinder template, Manabox, Moxfield, Archidekt, Deckbox, or any sheet with these column names */
+function parseCSV(t) {
+  t = t.replace(/^﻿/, "");
+  const rows = [];
+  let r = [],
+    f = "",
+    q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) {
+      if (c === '"') {
+        if (t[i + 1] === '"') {
+          f += '"';
+          i++;
+        } else q = false;
+      } else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") {
+      r.push(f);
+      f = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && t[i + 1] === "\n") i++;
+      r.push(f);
+      f = "";
+      rows.push(r);
+      r = [];
+    } else f += c;
+  }
+  if (f !== "" || r.length) {
+    r.push(f);
+    rows.push(r);
+  }
+  return rows.filter(r => r.some(x => x.trim() !== ""));
+}
+const HEAD = {
+  name: ["name", "card", "card name"],
+  code: ["set code", "set", "edition code", "setcode", "code"],
+  setname: ["edition", "set name", "edition name"],
+  num: ["collector number", "number", "card number", "collector no", "no"],
+  fin: ["finish", "foil", "printing"],
+  cond: ["condition"],
+  qty: ["quantity", "count", "qty", "amount"],
+  sid: ["scryfall id", "scryfall_id"],
+  tag: ["tag", "tags"],
+};
+const CONDMAP = {
+  nm: "Near Mint",
+  m: "Near Mint",
+  mint: "Near Mint",
+  "near mint": "Near Mint",
+  lp: "Lightly Played",
+  sp: "Lightly Played",
+  "lightly played": "Lightly Played",
+  "slightly played": "Lightly Played",
+  "good (lightly played)": "Lightly Played",
+  mp: "Moderately Played",
+  "moderately played": "Moderately Played",
+  played: "Moderately Played",
+  hp: "Heavily Played",
+  "heavily played": "Heavily Played",
+  poor: "Heavily Played",
+  dmg: "Damaged",
+  d: "Damaged",
+  damaged: "Damaged",
+};
+function rowsToWants(rows) {
+  const h = rows[0].map(x => x.trim().toLowerCase()),
+    col = {};
+  for (const k in HEAD) {
+    const i = h.findIndex(x => HEAD[k].includes(x));
+    if (i >= 0) col[k] = i;
+  }
+  if (col.name == null && col.sid == null)
+    throw new Error(
+      "Couldn't find a Name column. Use the template (CSV template button) or a Manabox, Moxfield, Archidekt or Deckbox export."
+    );
+  if (
+    col.code != null &&
+    col.setname == null &&
+    h[col.code] === "set" &&
+    rows.slice(1, 6).some(r => (r[col.code] || "").trim().length > 5)
+  ) {
+    col.setname = col.code;
+    delete col.code;
+  }
+  return rows
+    .slice(1)
+    .map(r => {
+      const g = k => (col[k] == null ? "" : (r[col[k]] || "").trim()),
+        f = g("fin").toLowerCase();
+      const code = g("code").toLowerCase();
+      return {
+        name: g("name"),
+        code: /^[a-z0-9]{2,6}$/.test(code) ? code : "",
+        num: g("num"),
+        sid: /^[0-9a-f-]{36}$/i.test(g("sid")) ? g("sid").toLowerCase() : "",
+        fin: /etched/.test(f) ? "etched" : /^(foil|true|yes|y|1|f)$/.test(f) ? "foil" : "nonfoil",
+        tags: clean(g("tag")),
+        cond: CONDMAP[g("cond").toLowerCase()] || "Near Mint",
+        qty: Math.max(1, parseInt(g("qty")) || 1),
+      };
+    })
+    .filter(w => w.name || w.sid);
+}
+async function importCSV(file) {
+  const b = $("impCsv");
+  b.disabled = true;
+  try {
+    if (file.size > 2e6) throw new Error("That file is too big for an import (2 MB max).");
+    const wants = rowsToWants(parseCSV(await file.text()));
+    if (!wants.length) throw new Error("No cards found in that file.");
+    if (wants.length > 1500) throw new Error("That's over 1,500 rows. Split it into smaller files.");
+    await loadFx();
+    const ident = w =>
+      w.sid
+        ? { id: w.sid }
+        : w.code && w.num
+          ? { set: w.code, collector_number: w.num }
+          : w.code
+            ? { name: w.name.split(" // ")[0], set: w.code }
+            : { name: w.name.split(" // ")[0] };
+    const keyOf = i => JSON.stringify(i),
+      uniq = [...new Map(wants.map(w => [keyOf(ident(w)), ident(w)])).values()];
+    b.textContent = "Importing…";
+    const found = new Map(),
+      miss = new Set();
+    for (let i = 0; i < uniq.length; i += 75) {
+      const part = uniq.slice(i, i + 75);
+      b.textContent = `Importing ${Math.min(i + 75, uniq.length)}/${uniq.length}…`;
+      const j = await api("/cards/collection", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifiers: part }),
+      });
+      const cards = j.data.map(slim);
+      for (const id of part) {
+        const k = keyOf(id);
+        const c = cards.find(c =>
+          id.id
+            ? c.id === id.id
+            : id.collector_number
+              ? c.code === id.set && c.num === id.collector_number
+              : c.name.toLowerCase().split(" // ")[0] === id.name.toLowerCase() && (!id.set || c.code === id.set)
+        );
+        if (c) found.set(k, c);
+        else miss.add(k);
+      }
+    }
+    let added = 0,
+      cards = 0;
+    const bad = [];
+    for (const w of wants) {
+      const c = found.get(keyOf(ident(w)));
+      if (!c) {
+        bad.push(w.name || w.sid);
+        continue;
+      }
+      const fin = c.finishes.includes(w.fin) ? w.fin : c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0];
+      const id = uid();
+      S.items.push({
+        id,
+        added: Date.now() - added,
+        card: c,
+        finish: fin,
+        cond: w.cond,
+        qty: w.qty,
+        tags: w.tags,
+        base: { ...c.prices },
+      });
+      queue(id, "put");
+      added++;
+      cards += w.qty;
+    }
+    dedupe();
+    S.updated = Date.now();
+    changed();
+    flag("csv");
+    toast(
+      `Imported ${cards} card${cards === 1 ? "" : "s"}${bad.length ? `. Couldn't find ${bad.length}: ${[...new Set(bad)].slice(0, 3).join(", ")}${bad.length > 3 ? "…" : ""}` : ""}`
+    );
+  } catch (e) {
+    toast(e.message || "Import failed. Check your connection and try again.");
+  } finally {
+    b.disabled = false;
+    b.textContent = "Import CSV";
+  }
+}
+$("impCsv").onclick = () => $("csvFile").click();
+$("csvFile").onchange = e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (f) importCSV(f);
+};
+$("tmpl").onclick = () =>
+  download(
+    "spellbinder-template.csv",
+    [
+      "Name,Set,Number,Quantity,Finish,Condition",
+      "Serra Angel,fdn,147,2,Nonfoil,Near Mint",
+      "Lightning Bolt,2xm,,1,Foil,Lightly Played",
+      "Sol Ring,,,1,,",
+    ].join("\r\n"),
+    "text/csv"
+  );
+$("export").onclick = () =>
+  download("spellbinder-backup.json", JSON.stringify({ ...S, pending: {} }), "application/json");
+$("csv").onclick = () => {
+  const q = v => {
+    let s = String(v ?? "");
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  download(
+    "spellbinder.csv",
+    [
+      ["Name", "Set", "Number", "Finish", "Condition", "Quantity", "Value GBP", "Gain GBP"],
+      ...own().map(i => [
+        i.card.name,
+        i.card.set,
+        i.card.num,
+        i.finish,
+        i.cond,
+        i.qty,
+        calc(i).value?.toFixed(2),
+        calc(i).gain?.toFixed(2),
+      ]),
+    ]
+      .map(r => r.map(q).join(","))
+      .join("\r\n"),
+    "text/csv"
+  );
+};
+$("importBtn").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (
+      !Array.isArray(d.items) ||
+      !d.items.every(
+        i =>
+          i.id &&
+          i.card?.id &&
+          typeof i.card.name === "string" &&
+          i.card.prices &&
+          Array.isArray(i.card.colors) &&
+          Array.isArray(i.card.finishes) &&
+          i.finish in SUF &&
+          i.qty > 0
+      )
+    )
+      throw 0;
+    const have = new Set(S.items.map(i => i.id)),
+      add = d.items.filter(i => !have.has(i.id));
+    S.items.push(...add);
+    add.forEach(i => queue(i.id, "put"));
+    const days = new Set(S.history.map(h => h.d));
+    S.history = [...S.history, ...(d.history || []).filter(h => !days.has(h.d))].sort((a, b) => a.d.localeCompare(b.d));
+    changed();
+    toast(`Restored ${add.length} entries`);
+  } catch (x) {
+    toast("That file isn't a Spellbinder backup.");
+  }
+};
