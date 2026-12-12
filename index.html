@@ -367,6 +367,21 @@ dialog.scrolled>.dh{border-bottom-color:var(--line)}
 .w9{background:linear-gradient(135deg,#ff9ad5,#ffd3ec)}.w10{background:linear-gradient(135deg,#8dfcc8,#d6fff0)}.w11{background:linear-gradient(135deg,#ffb86b,#ffe1bd)}.w12{background:linear-gradient(135deg,#e6d36b,#f6efc0)}
 @keyframes wIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.wcard{animation:none}}
+/* Deck import + sideboard */
+.dimport{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px}.dimport summary{cursor:pointer;font-weight:700}.dimport[open] summary{margin-bottom:8px}
+.dimport textarea{width:100%;margin:8px 0;font:13px/1.45 ui-monospace,Menlo,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px}
+.qc .tos{margin-left:4px;opacity:.75}.dside .qc button[data-dmain]{width:auto;padding:4px 10px}
+/* Bulk add by voice / list */
+.bulk{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:8px}
+.bmic{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bmic button{font-weight:700}.bmic button.on{background:var(--down);color:#11121d;border-color:var(--down);animation:bpulse 1.4s ease-in-out infinite}
+@keyframes bpulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--down) 25%,transparent)}}
+.bulk textarea{width:100%;font:13px/1.45 inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px}
+.blist{display:grid;gap:6px;max-height:50vh;overflow:auto}
+.bq{display:flex;align-items:center;gap:10px;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px 8px}.bq img,.bq .ph{width:34px;border-radius:3px;flex:none;aspect-ratio:745/1040;background:var(--bg)}
+.bq .t{flex:1;min-width:0;display:flex;flex-direction:column}.bq .t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bq.pick{border-color:#ffe29a}.bq.none{border-color:var(--down)}
+.balts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.balts button{padding:2px 8px;font-size:12px;border-radius:99px}.bfoil.on{background:var(--foil);color:#11121d;border:0}
+@media(prefers-reduced-motion:reduce){.bmic button.on{animation:none}}
+.dpick:empty{display:none}
 </style>
 </head>
 <body>
@@ -433,6 +448,8 @@ dialog.scrolled>.dh{border-bottom-color:var(--line)}
 
 <dialog id="addDlg"><div class="dh"><h2>Add a card</h2><span class="row"><button type="button" id="preBtn">🎁 Pre-made deck</button><button type="button" id="packBtn">📦 Log a pack</button><button data-close>Close</button></span></div>
   <input id="q" type="search" placeholder="Start typing a card name, e.g. Serra Angel" aria-label="Card name" autocomplete="off">
+  <div class="row" style="margin-top:10px"><button type="button" id="bulkBtn" aria-expanded="false">🎙 Add lots of cards: speak or paste a list</button></div>
+  <div id="bulk" hidden></div>
   <button type="button" id="backSugg" hidden style="margin-top:12px">&#8249; Back to name results</button>
   <div class="sugg" id="sugg"></div><div class="meta" id="status"></div><div class="prints" id="prints"></div>
   <button id="more" hidden style="margin-top:14px">Show older printings</button>
@@ -1288,7 +1305,7 @@ $("playBtn").onclick=()=>{G.loaded=false;if(!D.loaded)loadDecks().catch(()=>{});
 
 /* Deck builder: casual decks built only from your own collection, plus "cards worth getting" from Scryfall */
 const CNAME={W:"White",U:"Blue",B:"Black",R:"Red",G:"Green"},BASIC={W:"Plains",U:"Island",B:"Swamp",R:"Mountain",G:"Forest"};
-let D={list:[],loaded:false},DK=null,dkForm={cols:[],theme:"",size:60},WORTH=new Map(),zWho="";
+let dkImpOpen=false,D={list:[],loaded:false},DK=null,dkForm={cols:[],theme:"",size:60},WORTH=new Map(),zWho="";
 const DKEY="spellbinder.decks";
 /* Decks can hold cards you don't own. They're stored as name + Scryfall id like any other card; their details are
    fetched from Scryfall into DCARD when the deck opens, and "owned / need" is worked out live from your collection. */
@@ -1297,12 +1314,13 @@ const maxCopies=(d,c)=>c&&isBasic(c)?99:d.size===100?1:4;
 const cardOf=(o,P)=>{const x=P.get(fname(o.name));return x?x.it.card:DCARD.get(o.cid)||null};
 const ownedOf=(o,P)=>P.get(fname(o.name))?.owned||0;
 function deckNeeds(d){const P=pool();let n=0,gbpSum=0,unknown=0;for(const o of d.cards){const k=Math.max(0,o.n-ownedOf(o,P));if(!k)continue;n+=k;const c=cardOf(o,P),v=c&&unit(c,c.finishes?.includes("nonfoil")?"nonfoil":(c.finishes||["nonfoil"])[0])?.v;if(v)gbpSum+=v*k;else unknown+=k}return{n,gbp:gbpSum,unknown}}
-async function fetchDeckCards(d){const P=pool(),ids=[...new Set(d.cards.filter(o=>o.cid&&!P.has(fname(o.name))&&!DCARD.has(o.cid)).map(o=>o.cid))];if(!ids.length||dkFetching)return;dkFetching=true;
+async function fetchDeckCards(d){const P=pool(),ids=[...new Set([...d.cards,...(d.side||[])].filter(o=>o.cid&&!P.has(fname(o.name))&&!DCARD.has(o.cid)).map(o=>o.cid))];if(!ids.length||dkFetching)return;dkFetching=true;
   try{for(let i=0;i<ids.length;i+=75){const j=await api("/cards/collection",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({identifiers:ids.slice(i,i+75).map(id=>({id}))})});for(const c of (j.data||[]).map(slim))DCARD.set(c.id,c)}}catch(e){}
   dkFetching=false;if(DK===d&&$("deckDlg").open)drawKeep(true)}
 function cleanDeck(d){if(!d||d.kind!=="deck"||!Array.isArray(d.cards))return null;const L={};for(const c of "WUBRG")L[c]=Math.max(0,Math.min(99,parseInt(d.lands?.[c])||0));
   return{box:!!d.box,id:String(d.id||"").slice(0,64),kind:"deck",name:String(d.name||"Untitled deck").slice(0,40),cols:(d.cols||[]).filter(c=>CNAME[c]),theme:String(d.theme||"").slice(0,30),size:d.size===40?40:d.size===100?100:60,lands:L,updated:+d.updated||0,
-    cards:d.cards.slice(0,110).map(c=>({name:String(c.name||"").slice(0,80),cid:String(c.cid||"").slice(0,64),n:Math.max(1,Math.min(99,parseInt(c.n)||1)),why:String(c.why||"").slice(0,80)})).filter(c=>c.name)}}
+    cards:d.cards.slice(0,110).map(c=>({name:String(c.name||"").slice(0,80),cid:String(c.cid||"").slice(0,64),n:Math.max(1,Math.min(99,parseInt(c.n)||1)),why:String(c.why||"").slice(0,80)})).filter(c=>c.name),
+    side:(Array.isArray(d.side)?d.side:[]).slice(0,60).map(c=>({name:String(c.name||"").slice(0,80),cid:String(c.cid||"").slice(0,64),n:Math.max(1,Math.min(99,parseInt(c.n)||1))})).filter(c=>c.name)}}
 async function loadDecks(){if(!db||!user){try{D.list=(JSON.parse(lsGet(DKEY)||"[]")||[]).map(cleanDeck).filter(Boolean)}catch(e){D.list=[]}D.loaded=true;return}
   try{D.list=(await all("games","id,data",user.id,"id")).filter(r=>r.id.startsWith("deck:")).map(r=>cleanDeck(r.data)).filter(Boolean);D.err=""}catch(e){D.err=/games|schema cache|42P01|PGRST20/.test((e.message||"")+(e.code||""))?"setup":"load";D.list=[]}D.loaded=true}
 async function saveDeck(d){setTimeout(queueBadges,50);d.updated=Date.now();if(!db||!user){D.list=D.list.filter(x=>x.id!==d.id).concat(d);lsSet(DKEY,JSON.stringify(D.list));return}
@@ -1356,7 +1374,7 @@ function deckTips(d,I){const t=[],sz=d.size,box=!!d.box||d.cards.some(c=>c.why==
   if(I.avg>3.5)t.push(`Its spells average ${I.avg.toFixed(1)} mana, which is high, so it starts slowly.${box?"":" Swapping a few expensive cards for cheaper ones, or adding ramp, speeds it up."}`);
   if(t.length===(box?1:0))t.push(box?"The numbers look healthy: a normal land count, plenty of creatures, some removal and early plays.":"Nicely balanced: a normal land count, plenty of creatures, some removal and things to do early. Go play it!");
   return t}
-const dRow=(r,ctl,k)=>{const c=r.c;return`<div class="drow${!r.x||r.n>r.x.owned?" warn need":""}">${c&&c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<button type="button" class="t" data-dz="${k}"><b>${esc(r.name)}</b><span class="why">${!r.x?(r.n?`You don't own this yet · need ${r.n}`:"Not in your collection"):r.n>r.x.owned?`You own ${r.x.owned} · need ${r.n-r.x.owned} more`:esc(r.why||"")}${c?` · ${+c.cmc||0} mana`:""}</span></button>${ctl}</div>`};
+const dRow=(r,ctl,k)=>{const c=r.c;return`<div class="drow${!r.x||r.n>r.x.owned?" warn need":""}">${c&&c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<button type="button" class="t" data-dz="${k}"><b>${esc(r.name)}</b><span class="why">${!r.x?(r.n?`You don't own this yet · need ${r.n}`:"Not in your collection"):r.n>r.x.owned?`You own ${r.x.owned} · need ${r.n-r.x.owned} more`:esc(r.why||"")}${c?`${(!r.x||r.n>r.x.owned||r.why)?" · ":""}${+c.cmc||0} mana`:""}</span></button>${ctl}</div>`};
 function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck":"Decks";
   if(!d){const n=own().length;
     v.innerHTML=`<div class="dbuild"><h3 style="margin:0;font-family:var(--disp)">Build a deck from your collection</h3>
@@ -1364,14 +1382,24 @@ function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck"
       <label>Theme (optional)<input id="dkTheme" maxlength="30" value="${esc(dkForm.theme)}" placeholder="angels, elves, flying, lifelink, zombies…"></label>
       <div class="row"><select id="dkSize" style="width:auto"><option value="60"${dkForm.size===60?" selected":""}>60 cards (normal)</option><option value="40"${dkForm.size===40?" selected":""}>40 cards (quick games)</option></select><button type="button" class="primary" id="dkGo"${n?"":" disabled"}>Build from my cards</button><button type="button" id="dkGoAny"${n?"":" disabled"}>Build, filling gaps with cards I don't own</button></div>
       ${n?'<p class="meta" style="margin:0">"Build from my cards" uses only your collection. The other fills any gaps with cheap cards you don\'t own yet, shown greyed out so you know what to pick up. Basic lands are added for you (they\'re free at most shops). Kitchen-table rules: no format checks.</p>':'<p class="meta" style="margin:0">Add some cards to your collection first.</p>'}</div>
+      <details class="dimport"${dkImpOpen?" open":""}><summary>Import a deck from Archidekt, Moxfield or Arena</summary>
+        <p class="meta">In Archidekt use Export → Text (Moxfield: Export → Text; Arena: Export) and paste it here. Your sideboard or maybeboard comes in as the deck's sideboard. Nothing is added to your collection; cards you don't own show greyed out.</p>
+        <label>Deck name (optional)<input id="dkImpName" maxlength="40" placeholder="Uses the commander's name if you leave it blank"></label>
+        <textarea id="dkImpText" rows="8" placeholder="1x Rocco, Street Chef (mat) 44 [Commander{top}]&#10;1x Sol Ring (cmm) 400 [Ramp]&#10;…"></textarea>
+        <div class="row"><button type="button" class="primary" id="dkImpGo">Import deck</button><span class="meta" id="dkImpMsg"></span></div></details>
       ${D.err==="setup"?'<p class="meta">Saving decks to your account needs games.sql (the same one as the game log).</p>':""}
       <h3 style="font-family:var(--disp);margin:20px 0 0">Your decks</h3>${!D.loaded?'<p class="meta">Loading…</p>':D.list.length?`<div class="dlist">${D.list.slice().sort((a,b)=>b.updated-a.updated).map(x=>{const I=deckInfo(x);return`<button type="button" class="dcard" data-open="${esc(x.id)}"><span class="nm">${esc(x.name)}</span><span class="meta">${x.cols.map(c=>CNAME[c]).join(" · ")||"Colourless"} · ${I.total} cards</span><span class="meta">${I.types.Creatures} creatures · ${I.rem} removal · avg ${I.avg.toFixed(1)}</span>${(()=>{const m=deckNeeds(x).n;return m?`<span class="meta" style="color:var(--down)">${m} card${m===1?"":"s"} missing</span>`:""})()}</button>`}).join("")}</div>`:'<p class="meta">No saved decks yet.</p>'}`;
     v.querySelectorAll("[data-pc]").forEach(b=>b.onclick=()=>{const c=b.dataset.pc;dkForm.cols=dkForm.cols.includes(c)?dkForm.cols.filter(x=>x!==c):[...dkForm.cols,c];b.setAttribute("aria-pressed",dkForm.cols.includes(c))});
+    v.querySelector(".dimport").ontoggle=e=>dkImpOpen=e.target.open;
+    $("dkImpGo").onclick=async()=>{const b=$("dkImpGo"),t=$("dkImpText").value;if(!t.trim()){$("dkImpMsg").textContent="Paste a decklist first.";return}b.disabled=true;$("dkImpMsg").textContent="Looking up cards…";
+      try{const r=await importDeck(t,$("dkImpName").value);flag("deckimp");DK=r.d;DK.dirty=true;DKSEL="";dkImpOpen=false;drawDeck();v.scrollTop=0;
+        toast(`Imported ${r.total} cards${r.side?` and ${r.side} in the sideboard`:""}${r.bad.length?`. Couldn't find ${r.bad.length}: ${r.bad.slice(0,3).join(", ")}${r.bad.length>3?"…":""}`:""}. Save it to keep it.`)}
+      catch(x){b.disabled=false;$("dkImpMsg").textContent=x.message||"Couldn't import that list."}};
     $("dkTheme").oninput=e=>dkForm.theme=e.target.value;$("dkSize").onchange=e=>dkForm.size=+e.target.value;
     $("dkGo").onclick=()=>{DK=buildDeck(dkForm.cols,dkForm.theme.replace(/[^A-Za-z' -]/g,"").trim(),dkForm.size);DK.dirty=true;DKSEL="";drawDeck();v.scrollTop=0};
     $("dkGoAny").onclick=async e=>{e.target.disabled=true;DK=buildDeck(dkForm.cols,dkForm.theme.replace(/[^A-Za-z' -]/g,"").trim(),dkForm.size);DK.dirty=true;DKSEL="";try{await fillAny(DK)}catch(x){toast("Couldn't reach Scryfall, so it's built from your cards only.")}drawDeck();v.scrollTop=0};return}
   const I=deckInfo(d),mx=Math.max(1,...I.curve),saved=D.list.some(x=>x.id===d.id),tips=deckTips(d,I),P=pool(),NE=deckNeeds(d);
-  const sec=(title,rows)=>rows.length?`<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a,r)=>a+r.n,0)})</span></h3>${rows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n<maxCopies(d,r.c)?"":" disabled"}>+</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}</div>`:"";
+  const sec=(title,rows)=>rows.length?`<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a,r)=>a+r.n,0)})</span></h3>${rows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n<maxCopies(d,r.c)?"":" disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one to the sideboard" aria-label="Move one ${esc(r.name)} to the sideboard">⇣</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}</div>`:"";
   const cre=I.rows.filter(r=>r.c&&/\bCreature\b/.test(r.c.type)&&!isLand(r.c)),sp=I.rows.filter(r=>!(r.c&&(/\bCreature\b/.test(r.c.type)||isLand(r.c))));
   const inDeck=new Set(d.cards.map(c=>fname(c.name))),spare=[...P.values()].filter(x=>!inDeck.has(fname(x.name))&&(isLand(x.it.card)?landFits(x.it.card,d.cols):fits(x.it.card,d.cols))).sort((a,b)=>(themeHit(b.it.card,d.theme)-themeHit(a.it.card,d.theme))||((b.it.card.roles||[]).length-(a.it.card.roles||[]).length));
   const keepW=DK&&$("dkWorth")&&v.dataset.deck===d.id?$("dkWorth").innerHTML:"",keepL=$("dkLands")&&v.dataset.deck===d.id?$("dkLands").innerHTML:"";v.dataset.deck=d.id;dkSig=ownSig();
@@ -1384,7 +1412,8 @@ function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck"
       <div><div class="meta">Makeup</div><table style="width:100%;font-size:14px">${Object.entries(I.types).filter(([,k])=>k).map(([t,k])=>`<tr><td>${t}</td><td style="text-align:right">${k}</td></tr>`).join("")}<tr><td>Removal</td><td style="text-align:right">${I.rem}</td></tr><tr><td>Card draw</td><td style="text-align:right">${I.draw}</td></tr><tr><td>Ramp</td><td style="text-align:right">${I.ramp}</td></tr><tr><td>Average mana value</td><td style="text-align:right">${I.avg.toFixed(1)}</td></tr></table></div>
       <div class="dtips"><div class="meta">Tips</div>${tips.map(x=>`<p>${esc(x)}</p>`).join("")}</div></div>
     ${DKV==="curve"?curveView(d,I,P):`${sec("Creatures",cre)}${sec("Spells",sp)}
-    <div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${I.lrows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n<maxCopies(d,r.c)?"":" disabled"}>+</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}${"WUBRG".split("").filter(c=>d.cols.includes(c)||d.lands[c]).map(c=>`<div class="drow"><span class="lsym ${c}">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">Basic land for ${CNAME[c].toLowerCase()} mana</span></span><span class="qc"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c]}</span><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>`}
+    <div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${I.lrows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n<maxCopies(d,r.c)?"":" disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one to the sideboard" aria-label="Move one ${esc(r.name)} to the sideboard">⇣</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}${"WUBRG".split("").filter(c=>d.cols.includes(c)||d.lands[c]).map(c=>`<div class="drow"><span class="lsym ${c}">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">Basic land for ${CNAME[c].toLowerCase()} mana</span></span><span class="qc"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c]}</span><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>`}
+    ${sideHtml(d,P)}
     <div class="dsec"><h3>Add cards</h3><input id="dkFind" type="search" placeholder="Search your cards, or any card (3+ letters)" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>
     <div class="dsec"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>
     ${d.cols.length>1?`<div class="dsec"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length>2?" and tri":""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands"><p class="meta">Looking on Scryfall…</p></div></div>`:""}`;
@@ -1402,6 +1431,10 @@ function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck"
     try{await delDeck(d.id);DK=null;toast("Deck deleted");drawDeck()}catch(x){toast(x.message||"Couldn't delete.")}};
   if(keepW)$("dkWorth").innerHTML=keepW;if(keepL&&$("dkLands"))$("dkLands").innerHTML=keepL;
   loadWorth(d);fetchDeckCards(d)}
+/* Sideboard: substitutions kept with the deck but not counted in it */
+function sideHtml(d,P){const side=d.side||[];if(!side.length)return"";const n=side.reduce((a,c)=>a+c.n,0);
+  return`<div class="dsec dside"><h3>Sideboard <span class="meta">(${n})</span></h3><p class="meta" style="margin-top:0">Substitutions you can swap in. They don't count towards the ${d.size}.</p>${side.map((o,k)=>{const x=P.get(fname(o.name)),c=cardOf(o,P),own_=x?x.owned:0;
+    return dRow({name:o.name,x,c,n:o.n,why:own_?`You own ${own_}`:"You don't own this yet"},`<span class="qc"><button type="button" data-dsrm="${esc(o.name)}" aria-label="One fewer">−</button><span>${o.n}</span><button type="button" data-dmain="${esc(o.name)}">Swap in</button></span>`,"s:"+k).replace('class="drow warn need"',own_?'class="drow"':'class="drow need"')}).join("")}</div>`}
 /* Curve view (like MTG Arena): columns by mana value on desktop, rows that scroll sideways on phones (same markup,
    CSS switches the layout). Tap a card to select it: − / + and Open appear on it (desktop) or in a panel (phone). */
 function curveView(d,I,P){const bin=c=>c?Math.max(1,Math.min(6,Math.round(c.cmc||0))):1,cols=[[],[],[],[],[],[],[]],lands=[];
@@ -1409,7 +1442,7 @@ function curveView(d,I,P){const bin=c=>c?Math.max(1,Math.min(6,Math.round(c.cmc|
   for(const l of cols)l.sort((a,b)=>(a.c?.cmc||0)-(b.c?.cmc||0)||a.o.name.localeCompare(b.o.name));
   const card=r=>{const need=Math.max(0,r.o.n-r.own),sel=DKSEL===r.o.name;
     return`<div class="cv${need?" miss":""}${sel?" sel":""}" data-cv="${esc(r.o.name)}" role="button" tabindex="0" aria-label="${esc(r.o.name)}, ${r.o.n} in deck${need?`, need ${need}`:""}">${r.c&&r.c.img?`<img src="${esc(r.c.img)}" alt="" loading="lazy">`:`<span class="cvph">${esc(r.o.name)}</span>`}
-      <span class="cvn">×${r.o.n}</span>${need?`<span class="cvneed">Need ${need}</span>`:""}${sel?`<span class="cvpm"><button type="button" data-dq="${esc(r.o.name)}" data-d="-1" aria-label="One fewer">−</button><button type="button" data-dq="${esc(r.o.name)}" data-d="1" aria-label="One more"${r.o.n<maxCopies(d,r.c)?"":" disabled"}>+</button><button type="button" data-dz="d:${r.k}">Open</button></span>`:""}</div>`};
+      <span class="cvn">×${r.o.n}</span>${need?`<span class="cvneed">Need ${need}</span>`:""}${sel?`<span class="cvpm"><button type="button" data-dq="${esc(r.o.name)}" data-d="-1" aria-label="One fewer">−</button><button type="button" data-dq="${esc(r.o.name)}" data-d="1" aria-label="One more"${r.o.n<maxCopies(d,r.c)?"":" disabled"}>+</button><button type="button" data-dz="d:${r.k}">Open</button><button type="button" data-dside="${esc(r.o.name)}" title="Move one to the sideboard">⇣</button></span>`:""}</div>`};
   const basic=c=>{const sel=DKSEL==="basic:"+c;return`<div class="cv basic L${c}${sel?" sel":""}" data-cv="basic:${c}" role="button" tabindex="0" aria-label="${BASIC[c]}, ${d.lands[c]} in deck"><span class="cvph">${msym(c)}<b>${BASIC[c]}</b></span><span class="cvn">×${d.lands[c]}</span>
       ${sel?`<span class="cvpm"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span>`:""}</div>`};
   const basics="WUBRG".split("").filter(c=>d.cols.includes(c)||d.lands[c]),labels=["","0–1","2","3","4","5","6+"];
@@ -1417,8 +1450,64 @@ function curveView(d,I,P){const bin=c=>c?Math.max(1,Math.min(6,Math.round(c.cmc|
   const landHtml=`<div class="cvcol lands"><div class="cvh"><b>Lands</b> <span>· ${I.lands}</span></div><div class="cvstack">${lands.map(card).join("")}${basics.map(basic).join("")}</div></div>`;
   let sheet="";if(DKSEL){const isB=DKSEL.startsWith("basic:"),c0=isB?DKSEL.slice(6):"",o=isB?null:d.cards.find(x=>x.name===DKSEL);
     if(isB)sheet=`<div class="cvsheet"><span class="lsym ${c0}">${msym(c0)}</span><div class="t"><b>${BASIC[c0]}</b><span class="meta">${d.lands[c0]} in deck · basic land</span></div><span class="qc"><button type="button" data-dl="${c0}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c0]}</span><button type="button" data-dl="${c0}" data-d="1" aria-label="One more">+</button></span></div>`;
-    else if(o){const c=cardOf(o,P),own_=ownedOf(o,P);sheet=`<div class="cvsheet">${c&&c.img?`<img src="${esc(c.img)}" alt="">`:""}<div class="t"><b>${esc(o.name)}</b><span class="meta">${o.n} in deck · you own ${own_}${o.n>own_?` · need ${o.n-own_}`:""}</span></div><span class="qc"><button type="button" data-dq="${esc(o.name)}" data-d="-1" aria-label="One fewer">−</button><span>${o.n}</span><button type="button" data-dq="${esc(o.name)}" data-d="1" aria-label="One more"${o.n<maxCopies(d,c)?"":" disabled"}>+</button></span><button type="button" data-dz="d:${d.cards.indexOf(o)}">Open</button></div>`}}
+    else if(o){const c=cardOf(o,P),own_=ownedOf(o,P);sheet=`<div class="cvsheet">${c&&c.img?`<img src="${esc(c.img)}" alt="">`:""}<div class="t"><b>${esc(o.name)}</b><span class="meta">${o.n} in deck · you own ${own_}${o.n>own_?` · need ${o.n-own_}`:""}</span></div><span class="qc"><button type="button" data-dq="${esc(o.name)}" data-d="-1" aria-label="One fewer">−</button><span>${o.n}</span><button type="button" data-dq="${esc(o.name)}" data-d="1" aria-label="One more"${o.n<maxCopies(d,c)?"":" disabled"}>+</button></span><button type="button" data-dz="d:${d.cards.indexOf(o)}">Open</button><button type="button" data-dside="${esc(o.name)}" aria-label="Move one to the sideboard">⇣ Side</button></div>`}}
   return`<div class="dsec"><div class="cvwrap">${colHtml}${landHtml}</div>${sheet}<p class="meta">Tap a card to change how many copies are in the deck. Greyed cards are ones you don't own enough of.</p></div>`}
+/* Import a deck pasted from Archidekt, Moxfield, Arena or MTGO into Decks (not your collection). Sideboard / maybeboard
+   cards become the deck's sideboard; basic lands become land counts; cards you don't own show greyed as usual. */
+async function importDeck(text,name){const rows=parseList(text);if(!rows.length)throw new Error("Couldn't find any cards in that list. Paste one card per line, like \"1x Sol Ring (cmm) 400\".");
+  let res=await lookupIdents(rows.map(r=>({name:r.name,set:r.set,num:r.num})));
+  const miss=res.map((r,i)=>r.card?null:i).filter(i=>i!=null);if(miss.length){const again=await lookupIdents(miss.map(i=>({name:rows[i].name})));miss.forEach((i,k)=>{if(again[k].card)res[i].card=again[k].card})}
+  const d={id:"deck:"+uid(),kind:"deck",name:"",cols:[],theme:"",size:60,lands:{W:0,U:0,B:0,R:0,G:0},cards:[],side:[],updated:0},cols=new Set(),bad=[];let cmdr=null;
+  rows.forEach((r,i)=>{const c=res[i].card;if(!c){bad.push(r.name);return}DCARD.set(c.id,c);const into=r.board==="s"?d.side:d.cards;
+    if(r.board!=="s"&&isBasic(c)){const k=Object.keys(BASIC).find(x=>BASIC[x]===c.name.split(" // ")[0].replace(/^Snow-Covered /,""));if(k){d.lands[k]+=r.n;return}}
+    const ex=into.find(x=>fname(x.name)===fname(c.name));if(ex)ex.n+=r.n;else into.push(r.board==="s"?{name:c.name,cid:c.id,n:r.n}:{name:c.name,cid:c.id,n:r.n,why:r.board==="c"?"Commander":""});
+    if(r.board==="c"&&!cmdr)cmdr=c;if(r.board!=="s"&&!isLand(c))c.colors.forEach(x=>cols.add(x))});
+  const total=d.cards.reduce((a,c)=>a+c.n,0)+Object.values(d.lands).reduce((a,b)=>a+b,0);
+  d.size=cmdr||total>=90?100:total>=50?60:40;d.cols=(cmdr&&cmdr.colors.length?cmdr.colors:"WUBRG".split("").filter(x=>cols.has(x)));
+  d.name=(name||"").trim().slice(0,40)||(cmdr?cmdr.name.split(" // ")[0]:"")||"Imported deck";
+  return{d,bad,total,side:d.side.reduce((a,c)=>a+c.n,0)}}
+/* Bulk add: say card names out loud (browser speech recognition) or type / dictate / paste a list, one per line.
+   Each name is matched with Scryfall's fuzzy search; you check the list, fix anything it misheard, then add the lot. */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let BQ=[],bRec=null,bOn=false,bHeard="";
+const NUMW={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+function parseSpoken(t){let s=" "+t.toLowerCase().replace(/[.,!?]/g," ").replace(/\s+/g," ")+" ",n=1,fin="nonfoil";
+  if(/\b(foil|foiled)\b/.test(s)){fin="foil";s=s.replace(/\b(foil|foiled)\b/g," ")}if(/\betched\b/.test(s)){fin="etched";s=s.replace(/\betched\b/g," ")}
+  s=s.replace(/\b(um+|uh+|erm|next|okay|ok|then|and then)\b/g," ");
+  let m=s.match(/^\s*(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:x\s+|copies of\s+|copy of\s+|of\s+)?(.+)$/);if(m&&m[2].trim().split(" ").length>=1&&!(/^(a|an)$/.test(m[1])&&m[2].trim().split(" ").length<2)){n=+m[1]||NUMW[m[1]];s=m[2]}
+  m=s.match(/^(.+?)\s+(?:x|times)\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*$/);if(m){s=m[1];n=+m[2]||NUMW[m[2]]}
+  return{name:s.trim(),n:Math.max(1,Math.min(99,n||1)),fin}}
+async function bMatch(q){q.status="looking";drawBulk();
+  try{const j=await api("/cards/named?fuzzy="+encodeURIComponent(q.name));if(!j||!j.id||!j.name)throw new Error("no match");/* api() turns a 404 into an empty result */q.card=slim(j);q.status="ok";q.alts=[]}
+  catch(e){try{const j=await api("/cards/autocomplete?q="+encodeURIComponent(q.name));q.alts=(j.data||[]).slice(0,4);q.status=q.alts.length?"pick":"none"}catch(_){q.status="none";q.alts=[]}}
+  if(q.card&&!q.card.finishes.includes(q.fin))q.fin=q.card.finishes[0];drawBulk()}
+function bAdd(text,fromSpeech){for(const line of text.split(/\r?\n/)){let p;if(fromSpeech)p=parseSpoken(line);else{const r=parseList(line)[0];if(!r){continue}const sp=parseSpoken(r.name);p={name:sp.name,n:r.n>1?r.n:sp.n,fin:r.foil?"foil":sp.fin}}
+    if(p.name.length<2)continue;const q={id:uid(),said:line.trim(),name:p.name,n:p.n,fin:p.fin,card:null,alts:[],status:"looking"};BQ.unshift(q);bMatch(q)}drawBulk()}
+function drawBulk(){const v=$("bulk");if(v.hidden)return;const ok=BQ.filter(q=>q.card),cards=ok.reduce((a,q)=>a+q.n,0);
+  v.innerHTML=`<div class="bulk">${SR?`<div class="bmic"><button type="button" id="bMic" class="${bOn?"on":""}" aria-pressed="${bOn}">${bOn?"⏹ Stop listening":"🎙 Start listening"}</button><span class="meta" id="bHeard">${bOn?(esc(bHeard)||"Say a card name, then pause. \"Three Lightning Bolt\", \"Sol Ring foil\"…"):"Read names off your cards, pausing between each. Your browser asks to use the microphone."}</span></div>`:`<p class="meta" style="margin:0 0 8px">This browser can't listen directly${/Brave/.test(navigator.userAgent)||navigator.brave?" (Brave turns speech recognition off)":""}, but you can dictate into the box below with your keyboard's mic, or type or paste a list.</p>`}
+    <label class="meta" for="bText">Or type, dictate or paste a list, one card per line</label><textarea id="bText" rows="4" placeholder="3 Lightning Bolt&#10;Sol Ring foil&#10;1x Arcane Signet (clb) 297"></textarea><div class="row"><button type="button" id="bFind">Find these cards</button></div>
+    ${BQ.length?`<div class="blist">${BQ.map(q=>`<div class="bq ${q.status}" data-bq="${q.id}">${q.card&&q.card.img?`<img src="${esc(q.card.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}
+      <div class="t">${q.card?`<b>${esc(q.card.name)}</b><span class="meta">${esc(q.card.set)} · ${gbp(unit(q.card,q.fin)?.v)}${q.said&&fname(q.said).indexOf(fname(q.card.name))<0?` · heard “${esc(q.said)}”`:""}</span>`:q.status==="looking"?`<b>${esc(q.name)}</b><span class="meta">Looking…</span>`:q.status==="pick"?`<b>“${esc(q.said||q.name)}”</b><span class="meta">Did you mean:</span><span class="balts">${q.alts.map(a=>`<button type="button" data-bpick="${esc(a)}">${esc(a)}</button>`).join("")}</span>`:`<b>“${esc(q.said||q.name)}”</b><span class="meta">No card found. Try again or type it.</span>`}</div>
+      ${q.card?`<span class="qc"><button type="button" data-bn="-1" aria-label="One fewer">−</button><span>${q.n}</span><button type="button" data-bn="1" aria-label="One more">+</button></span><button type="button" class="bfoil${q.fin!=="nonfoil"?" on":""}" data-bfoil="1"${q.card.finishes.length<2?" disabled":""}>${q.fin==="etched"?"Etched":"Foil"}</button>`:""}<button type="button" data-brm="1" aria-label="Remove">✕</button></div>`).join("")}</div>
+    <div class="row"><button type="button" class="primary" id="bGo"${cards?"":" disabled"}>Add ${plural(cards,"card")} to your collection</button><button type="button" id="bClear">Clear list</button><span class="meta">Picks Scryfall's default printing; change it on the card afterwards if yours differs.</span></div>`:""}</div>`;
+  const mic=$("bMic");if(mic)mic.onclick=()=>bOn?bStop():bStart();
+  $("bFind").onclick=()=>{const t=$("bText").value;if(t.trim()){bAdd(t,false);$("bText").value=""}};
+  if($("bGo"))$("bGo").onclick=()=>{let n=0;for(const q of BQ.filter(q=>q.card)){const ex=S.items.find(i=>!i.wish&&!i.example&&i.card.id===q.card.id&&i.finish===q.fin&&i.cond==="Near Mint");
+      if(ex){ex.qty+=q.n;queue(ex.id,"put")}else{const it={id:uid(),added:Date.now()-n,card:q.card,finish:q.fin,cond:"Near Mint",qty:q.n,tags:[],base:{...q.card.prices}};S.items.push(it);queue(it.id,"put")}n+=q.n}
+    BQ=BQ.filter(q=>!q.card);if(!S.updated)S.updated=Date.now();flag("bulk");changed();toast(`Added ${plural(n,"card")} to your collection`);pop("Added");drawBulk()};
+  if($("bClear"))$("bClear").onclick=()=>{BQ=[];drawBulk()}}
+function bStart(){if(!SR)return;bRec=new SR();bRec.lang="en-GB";bRec.continuous=true;bRec.interimResults=true;bOn=true;bHeard="";
+  bRec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)bAdd(r[0].transcript,true);else interim+=r[0].transcript}bHeard=interim;const h=$("bHeard");if(h)h.textContent=interim||"Listening…"};
+  bRec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){toast("Microphone blocked. Allow it in your browser's site settings, or use the list box.");bOn=false;drawBulk()}};
+  bRec.onend=()=>{if(bOn){try{bRec.start()}catch(_){}}};/* browsers stop after a pause; keep going until Stop */
+  try{bRec.start()}catch(_){}drawBulk()}
+function bStop(){bOn=false;try{bRec&&bRec.stop()}catch(_){}drawBulk()}
+$("bulk").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const row=b.closest("[data-bq]"),q=row&&BQ.find(x=>x.id===row.dataset.bq);if(!q)return;
+  if(b.dataset.bn){q.n=Math.max(1,Math.min(99,q.n+ +b.dataset.bn));drawBulk()}
+  else if(b.dataset.bfoil){const f=q.card.finishes,i=f.indexOf(q.fin);q.fin=f[(i+1)%f.length];drawBulk()}
+  else if(b.dataset.brm){BQ=BQ.filter(x=>x!==q);drawBulk()}
+  else if(b.dataset.bpick){q.name=b.dataset.bpick;q.status="looking";drawBulk();try{const j=await api("/cards/named?exact="+encodeURIComponent(q.name));if(!j||!j.id)throw new Error("no match");q.card=slim(j);q.status="ok";if(!q.card.finishes.includes(q.fin))q.fin=q.card.finishes[0]}catch(_){q.status="none"}drawBulk()}});
+$("bulkBtn").onclick=()=>{const v=$("bulk"),open=v.hidden;v.hidden=!open;$("bulkBtn").setAttribute("aria-expanded",open);if(open)drawBulk();else if(bOn)bStop()};
+$("addDlg").addEventListener("close",()=>{if(bOn)bStop()});
 /* Fill a short deck: from your collection (the builder's scoring), or from cheap cards you don't own (popular first, cheapest wins) */
 function fillOwned(d){const I=deckInfo(d);let need=d.size-I.total;if(need<=0)return 0;const per=maxCopies(d,null),inD=new Set(d.cards.map(c=>fname(c.name)));
   const cand=[...pool().values()].filter(x=>!inD.has(fname(x.name))&&!isLand(x.it.card)&&fits(x.it.card,d.cols)).sort((a,b)=>(themeHit(b.it.card,d.theme)-themeHit(a.it.card,d.theme))||((b.it.card.roles||[]).length-(a.it.card.roles||[]).length)||((a.it.card.cmc||0)-(b.it.card.cmc||0)));
@@ -1465,6 +1554,11 @@ $("deckView").addEventListener("click",async e=>{const b=e.target.closest("butto
   if(ds.open){DK=JSON.parse(JSON.stringify(D.list.find(x=>x.id===ds.open)));drawDeck();$("deckView").scrollTop=0;return}
   if(!d)return;
   if(ds.dq){const c=d.cards.find(x=>x.name===ds.dq);if(!c)return;if(+ds.d>0&&c.n>=maxCopies(d,cardOf(c,pool())))return;c.n+=+ds.d;if(c.n<=0){d.cards=d.cards.filter(x=>x!==c);if(DKSEL===c.name)DKSEL=""}drawKeep()}
+  else if(ds.dside){const c=d.cards.find(x=>x.name===ds.dside);if(!c)return;d.side=d.side||[];const sd=d.side.find(x=>fname(x.name)===fname(c.name));if(sd)sd.n++;else d.side.push({name:c.name,cid:c.cid,n:1});
+    c.n--;if(c.n<=0){d.cards=d.cards.filter(x=>x!==c);if(DKSEL===c.name)DKSEL=""}drawKeep()}
+  else if(ds.dmain||ds.dsrm){const sd=(d.side||[]).find(x=>x.name===(ds.dmain||ds.dsrm));if(!sd)return;
+    if(ds.dmain){const c=d.cards.find(x=>fname(x.name)===fname(sd.name));if(c)c.n++;else d.cards.push({name:sd.name,cid:sd.cid,n:1,why:""})}
+    sd.n--;if(sd.n<=0)d.side=d.side.filter(x=>x!==sd);drawKeep()}
   else if(ds.sadd||ds.wadd){const c=ds.sadd?DCARD.get(ds.sadd):WORTH.get(ds.waddk)?.find(x=>x.id===ds.wadd);if(!c||d.cards.some(o=>fname(o.name)===fname(c.name)))return;DCARD.set(c.id,c);
     const lnd=isLand(c);d.cards.push({name:c.name,cid:c.id,n:1,why:lnd?landWhy(c):whyOf(c,d.theme)});if(lnd){const k=d.cols.slice().sort((a,b)=>d.lands[b]-d.lands[a])[0];if(k&&d.lands[k]>0)d.lands[k]--}toast(`Added ${c.name}. You don't own it yet, so it's greyed out.`);drawKeep()}
   else if(ds.fill){b.disabled=true;try{const n=ds.fill==="own"?fillOwned(d):await fillAny(d);toast(n?`Added ${n} card${n===1?"":"s"}${ds.fill==="any"?" you don't own yet":""}`:ds.fill==="own"?"No more of your cards fit this deck. Try cards you don't own.":"Couldn't find cheap cards to add right now.");drawKeep()}catch(x){b.disabled=false;toast("Couldn't reach Scryfall right now.")}}
@@ -1475,7 +1569,8 @@ $("deckView").addEventListener("click",async e=>{const b=e.target.closest("butto
   else if(ds.dl){d.lands[ds.dl]=Math.max(0,d.lands[ds.dl]+ +ds.d);drawKeep()}
   else if(ds.da){const x=pool().get(fname(ds.da));if(x){const lnd=isLand(x.it.card);d.cards.push({name:x.name,cid:x.it.card.id,n:1,why:lnd?landWhy(x.it.card):whyOf(x.it.card,d.theme)});if(lnd){const c=d.cols.slice().sort((a,b)=>d.lands[b]-d.lands[a])[0];if(c&&d.lands[c]>0)d.lands[c]--}drawKeep()}}
   else if(ds.dz){const [kind,k]=ds.dz.split(":"),P=pool();let list,idx=+k;
-    if(kind==="d"){const items=d.cards.map(c=>P.get(fname(c.name))?.it||(DCARD.get(c.cid)?{card:DCARD.get(c.cid),finish:"nonfoil",qty:0}:null));list=items.filter(Boolean);idx=list.indexOf(items[+k])}else list=(D.spare||[]).map(x=>x.it);
+    if(kind==="s"){const items=(d.side||[]).map(c=>P.get(fname(c.name))?.it||(DCARD.get(c.cid)?{card:DCARD.get(c.cid),finish:"nonfoil",qty:0}:null));list=items.filter(Boolean);idx=list.indexOf(items[+k])}
+    else if(kind==="d"){const items=d.cards.map(c=>P.get(fname(c.name))?.it||(DCARD.get(c.cid)?{card:DCARD.get(c.cid),finish:"nonfoil",qty:0}:null));list=items.filter(Boolean);idx=list.indexOf(items[+k])}else list=(D.spare||[]).map(x=>x.it);
     if(idx>=0&&list.length){zf=list;zi=idx;zWho="";eBack=false;drawZoom();$("zoomDlg").showModal();fitZoom()}}
   else if(ds.wv){const c=WORTH.get(ds.wvk)?.find(x=>x.id===ds.wv);if(c)openEdit({card:c})}
   else if(ds.wish){const c=WORTH.get(ds.wishk)?.find(x=>x.id===ds.wish);if(!c)return;if(wishes().some(i=>i.card.id===c.id)){toast("Already on your wishlist");return}
@@ -1648,7 +1743,7 @@ const BADGES=[
     B("linked","🔗","Paper trail","Link an old game to a friend's account",1,c=>[c.flags.linked,1]),
   B("snoop","👀","Nosy neighbour","Compare collections 5 times",1,c=>[c.flags.compare,5]),B("wishmaker","🧞","Wish granter","Own a card that's on a friend's wishlist",2,c=>[c.flags.wishmaker,1])]],
  ["Learning & exploring",[B("rules","📖","Rules lawyer","Look up 10 different keywords",1,c=>[c.kws,10]),B("rules25","⚖️","Walking rulebook","Look up 25 different keywords",2,c=>[c.kws,25]),B("judge","🧑‍⚖️","Judge","Read the official rulings on 5 cards",2,c=>[c.flags.rulings,5]),
-  B("art","🖼️","Art lover","Download a card image",1,c=>[c.flags.download,1]),B("binder","📒","Binder flipper","Flip through your collection in Binder view",1,c=>[c.flags.binder,1]),B("csv","📥","Bulk loader","Import cards from a CSV",1,c=>[c.flags.csv,1]),
+  B("art","🖼️","Art lover","Download a card image",1,c=>[c.flags.download,1]),B("binder","📒","Binder flipper","Flip through your collection in Binder view",1,c=>[c.flags.binder,1]),B("csv","📥","Bulk loader","Import cards from a CSV",1,c=>[c.flags.csv,1]),B("rapid","🎙","Rapid fire","Add a batch of cards by voice or from a list",1,c=>[c.flags.bulk,1]),B("movingin","🧳","Moving in","Import a deck from Archidekt, Moxfield or Arena",1,c=>[c.flags.deckimp,1]),
   B("night","🦉","Night owl","Use Spellbinder between midnight and 5am",1,c=>[c.flags.night,1],1),B("early","🐓","Early bird","Use Spellbinder between 5am and 7am",1,c=>[c.flags.early,1],1),B("neg","💀","Overkill","Knock someone below 0 life on the life counter",1,c=>[c.flags.neg,1],1),B("bigdeal","🃏","Big spender","Log a pack that cost £20 or more",2,c=>[c.flags.big,1],1)]],
  ["Meta",[B("b10","🏵️","Achievement hunter","Unlock 10 badges",1,c=>[c.badges,10]),B("b25","🎗️","Trophy cabinet","Unlock 25 badges",2,c=>[c.badges,25]),B("b50","🏆","Hall of fame","Unlock 50 badges",3,c=>[c.badges,50]),B("b75","🌌","Spellbinder legend","Unlock 75 badges",4,c=>[c.badges,75])]]];
 const BLIST=BADGES.flatMap(([cat,l])=>l.map(b=>({...b,cat})));
@@ -1677,7 +1772,7 @@ function badgeCtx(){const o=own(),cnt=o.reduce((a,i)=>a+i.qty,0),cols=new Set(o.
   const mu30=gameStats(games).matchups.some(m=>m.w>=3&&m.l===0)?1:0;
   const inFriendLog=G.friends.filter(g=>g.players.some(p=>pkey(p)===me)).length,logged=G.mine.length,withFriends=mine.filter(g=>g.players.some(x=>x.uid&&frSet.has(x.uid))).length;
   let kws=0;try{kws=(JSON.parse(lsGet("spellbinder.kwseen")||"[]")||[]).length}catch(e){}
-  const F=flags(),fl={linked:+F.linked||0,podlog:+F.podlog||0,cmdkill:+F.cmdkill||0,wrapped:+F.wrapped||0,spin:+F.spin||0,sets:(F.sets||[]).length,life:+F.life||0,compare:+F.compare||0,wishmaker:+F.wishmaker||0,rulings:(F.rulings||[]).length,download:+F.download||0,binder:+F.binder||0,csv:+F.csv||0,night:+F.night||0,early:+F.early||0,neg:+F.neg||0,big:+F.big||0};
+  const F=flags(),fl={linked:+F.linked||0,bulk:+F.bulk||0,deckimp:+F.deckimp||0,podlog:+F.podlog||0,cmdkill:+F.cmdkill||0,wrapped:+F.wrapped||0,spin:+F.spin||0,sets:(F.sets||[]).length,life:+F.life||0,compare:+F.compare||0,wishmaker:+F.wishmaker||0,rulings:(F.rulings||[]).length,download:+F.download||0,binder:+F.binder||0,csv:+F.csv||0,night:+F.night||0,early:+F.early||0,neg:+F.neg||0,big:+F.big||0};
   const pk=PK.list,profits=pk.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(p=>p.paid>0&&packVal(p,true)>p.paid);let pr=0,prBest=0;for(const x of profits){pr=x?pr+1:0;prBest=Math.max(prBest,pr)}
   const pulled=pk.reduce((a,p)=>a+packVal(p,true),0),paid=pk.reduce((a,p)=>a+p.paid,0);
   const tot=cs.reduce((a,x)=>a+(x.c.gain||0),0);

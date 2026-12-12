@@ -18,6 +18,11 @@ class FakeScryfall {
     if (p === "/sets") return json({ data: this.sets.map(s => ({ code: s.code, name: s.name, printed_size: s.size, card_count: s.size, set_type: s.type || "expansion", released_at: s.released || "2024-01-01", digital: false, icon_svg_uri: `https://svgs.scryfall.io/sets/${s.code}.svg` })) });
     if (p === "/cards/autocomplete") { const q = url.searchParams.get("q").toLowerCase(); return json({ data: [...new Set(this.cards.map(c => c.name).filter(n => n.toLowerCase().includes(q)))] }); }
     if (p === "/cards/collection") { const ids = JSON.parse(route.request().postData()).identifiers; return json({ data: ids.map(i => this.find(i)).filter(Boolean), not_found: [] }); }
+    if (p === "/cards/named") { // fuzzy: every word of the query appears in the name; exact: same name
+      const fz = url.searchParams.get("fuzzy"), ex = url.searchParams.get("exact"), norm = t => t.toLowerCase().replace(/[^a-z0-9 ]/g, "");
+      const c = ex ? this.cards.find(c => c.name.toLowerCase() === ex.toLowerCase()) : this.cards.find(c => norm(fz).split(" ").filter(Boolean).every(w => norm(c.name).includes(w)));
+      return c ? json(c) : json({ object: "error", status: 404, details: "No cards found" }, 404);
+    }
     if (p === "/cards/search") {
       const q = url.searchParams.get("q") || "", e = q.match(/(?:^|\s)e:(\w+)/), name = q.match(/!?"([^"]+)"/);
       let list = this.cards.filter(c => (!e || c.set === e[1]) && (!name || c.name.toLowerCase() === name[1].toLowerCase()));
