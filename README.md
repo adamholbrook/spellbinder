@@ -6,15 +6,15 @@
 
 **Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/) · **Tests:** [63 automated checks](tests/README.md) on every push
 
-![Collection value, chart, value breakdown and plain-English collection summary](docs/portfolio.jpg)
+![Collection value over time, where the value is by colour, and biggest movers with what each card is worth now](docs/portfolio.jpg)
 
 Spellbinder started as a weekend side project: a nicer way for me and a friend to see what our Magic cards are worth. It grew into a full app covering collecting, deck building, trading, game tracking and achievements. It is one static HTML file plus a free Supabase backend, with no framework and no build step.
 
 I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair programmer. I set the direction, made the product calls and did the testing and bug-hunting. Claude wrote the code. It's a working example of using AI to go from a vague idea to something people actually use.
 
 <p>
-  <img src="docs/collection.jpg" alt="Card grid with prices, foil tags and deck tags" width="49%">
-  <img src="docs/card.jpg" alt="Card popup with rules text and keyword explanations" width="49%">
+  <img src="docs/collection.jpg" alt="Card grid with prices, gains and losses, foil and tag labels" width="49%">
+  <img src="docs/card.jpg" alt="Card popup with the full card, finish, condition, price and plain-English rules text" width="49%">
 </p>
 
 ---
@@ -24,16 +24,17 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 ### 📈 Your collection as a portfolio
 - **Live market prices** from Scryfall (Cardmarket or TCGplayer), converted to GBP and adjusted for card condition (Near Mint down to Damaged).
 - **Gain/loss** for each card and for the whole collection since you added it, plus a value-over-time chart with 1W, 1M, 3M and All ranges and a hover tooltip.
-- **Where the value is:** a breakdown donut by colour or set, plus a **Biggest movers** panel.
+- **Where the value is:** a breakdown donut by colour or set, plus a **Biggest movers** panel showing the change and what each card is worth now.
 - **Grid, Binder and Set views.** Binder view shows 3×3 pages laid out as a two-page spread. Set view shows completion per set, with set symbols and progress bars.
 - **Foil cards tilt and shimmer** under your cursor or finger. Click any card to see a full-resolution version and download it.
+- **Built for phones as well as desktop:** no zooming when you type, instant taps, drag a finger to tilt the enlarged card, and every popup closes with a tap outside or a pinned Close button.
 - **"Your collection says…":** a plain-English read that adapts to collection size. A new player hears how close they are to a first deck and what would help most next. A big collection gets its best decks to build, tribes with enough cards, possible Commander decks and spare copies to trade, each with a one-tap "Build it".
 - **"Since you were last here":** a summary of value changes, price spikes, wishlist bargains, cards your friends added, and new badges.
 
 ### ➕ Adding cards, fast
 - **Search by name**, then pick the exact printing. Each printing is labelled (Promo pack · Planeswalker stamp, Extended art, Prerelease · Foil only…) so you can tell near-identical cards apart.
 - **Set browser:** every card in any set, upcoming sets included, marked owned or missing. Sort by number, name, value or rarity.
-- **Pre-made decks:** add a whole boxed precon (e.g. a Warhammer 40K Commander deck) in one go, and remove it cleanly again. Removal takes off exactly what the deck added and never goes below zero. A weekly GitHub Action keeps a library of **2,290 official decklists** from MTGJSON up to date.
+- **Pre-made decks:** add a whole boxed precon (e.g. a Warhammer 40K Commander deck) in one go, and remove it cleanly again. Removal takes off exactly what the deck added and never goes below zero. A weekly GitHub Action keeps a library of **3,100+ official decklists** (including boxed sets like the Foundations Starter Collection) from MTGJSON up to date.
 - **CSV import** from a downloadable template, or straight from Manabox, Moxfield or Deckbox exports.
 - **Pack log:** record what you paid and pulled from a booster, add the pulls in one go, and track whether your packs pay for themselves.
 - Wishlist with **target-price alerts**, free-form **tags**, and **duplicate detection** that merges repeat adds instead of creating copies.
@@ -43,6 +44,11 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 - **Deck builder:** choose colours and an optional theme ("angels", "flying") and it builds a casual 60- or 40-card deck **from your own collection**. It includes dual and tri-lands you own, a mana curve, makeup stats and plain-English tips, and a "Cards worth getting" list of popular cheap cards you're missing, with one-tap wishlisting. Decks can also hold cards you **don't own yet**: search any card, or fill the gaps with cheap ones, and they show greyed out with "Need 2", a running "missing · about £x" total and a one-tap "Add missing to wishlist". Switch between a sectioned **List** and an MTG Arena-style **Curve** view (columns by mana value on desktop, sideways-scrolling rows on phones).
 - **Life counter:** 2–4 players, with poison counters and a flipped layout for playing across a table. It feeds straight into the game log.
 - **Game log:** a scoreboard with your record, recent form and your biggest rivalry, then each game night as a timeline of versus cards (winner in gold, mana pips for each deck). Pick friends as players and the game shows up in their log too, read-only, with duplicates merged if you both log it. Games typed before you were friends can be linked to their account in one tap.
+
+<p>
+  <img src="docs/deck-curve.jpg" alt="Deck in the Curve view: cards stacked in columns by mana value, MTG Arena style, with mana curve, makeup and tips" width="49%">
+  <img src="docs/game-log.jpg" alt="Game log: record and form, rivalry with Chris, deck win rates, and a game night as a timeline of versus cards" width="49%">
+</p>
 
 ### 🤝 Friends
 - **Friend requests:** add someone by name; when they accept, you can see each other's collections, wishlists and games, read-only. Under the hood a friendship is simply a share in each direction, so it's enforced by the database, not just hidden in the interface.
@@ -59,7 +65,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 
 | | |
 |---|---|
-| **Front end** | A single `index.html` (~215 KB) of hand-written HTML, CSS and vanilla JavaScript. No framework, no bundler, no build step. |
+| **Front end** | A single `index.html` (~255 KB) of hand-written HTML, CSS and vanilla JavaScript. No framework, no bundler, no build step. |
 | **Hosting** | GitHub Pages. |
 | **Accounts and sync** | Supabase (Postgres + Auth) on the free tier, using the public publishable key only. Works offline-first: changes queue locally and sync when you're back online. |
 | **Card data** | [Scryfall API](https://scryfall.com/docs/api), rate-limited client-side to stay within its published limits, with caching for prices, sets and rules text. |
