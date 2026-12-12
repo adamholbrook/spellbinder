@@ -59,7 +59,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 - **Compare:** each side's totals, then *"on his wishlist and you have it"* (instant trade ideas), what each of you has that the other doesn't, his biggest movers, and set completion side by side. You can jump from any of his cards into the full set browser with both of your counts shown.
 
 ### 🏆 Achievements
-- **142 badges** across eleven categories in **bronze, silver, gold and legendary** tiers, including secret badges that stay hidden until you find them.
+- **141 badges** across eleven categories in **bronze, silver, gold and legendary** tiers, including secret badges that stay hidden until you find them.
 - A full-screen **unlock animation**: a spinning medal, a shine sweep and confetti.
 - A Badges screen with tier tallies, progress bars and a "closest to unlocking" list.
 
