@@ -56,3 +56,21 @@ test("dragging a finger across the enlarged card tilts it, letting go settles it
   await page.touchscreen.tap(cx, cy);
   await expect(page.locator("#zoomDlg")).toBeHidden();
 });
+
+test("opening a screen doesn't leave a focus ring on its first button, tab rings sit inside the pill, and long set names wrap", async ({ page }) => {
+  const c = sfCard({ name: "Bothersome Quasit", set: "clb" }); c.set_name = "Commander Legends: Battle for Baldur's Gate";
+  await world(page, { scryfall: new FakeScryfall({ cards: [c], sets: [{ code: "clb", name: "Commander Legends: Battle for Baldur's Gate", size: 361 }] }) });
+  await openApp(page, { items: [item(c)] });
+  await page.click("#playBtn");
+  expect(await page.evaluate(() => document.activeElement.id)).toBe("playDlg"); // the dialog, not the Life counter tab
+  await page.keyboard.press("Tab"); // a keyboard user still gets a ring, drawn inside the pill
+  expect(await page.evaluate(() => [document.activeElement.dataset.pt, getComputedStyle(document.activeElement).outlineOffset])).toEqual(["life", "-2px"]);
+  await page.locator("#playDlg [data-close]").click();
+
+  await page.locator("#grid .card").first().click();
+  await page.locator("#eArt").click();
+  const link = page.locator("#zSet");
+  await expect(link).toBeVisible();
+  expect(await link.evaluate(b => b.scrollWidth <= b.clientWidth + 1)).toBe(true); // nothing clipped
+  await expect(link).toContainText("Baldur's Gate");
+});

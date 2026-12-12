@@ -100,7 +100,7 @@ dialog h2{font-family:var(--disp);margin:0}
 #eArt.zoomable::after{content:"Click to enlarge";position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:#000c;color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;opacity:0;transition:opacity .15s;pointer-events:none;white-space:nowrap}
 @media(hover:none){#eArt.zoomable::after{content:"Tap to enlarge";opacity:1}}
 #eArt.zoomable:hover::after,#eArt.zoomable:focus-visible::after{opacity:1}
-#zoomDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;background:#05050bf2;padding:16px max(16px,env(safe-area-inset-left)) calc(16px + env(safe-area-inset-bottom))}
+#zoomDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;background:#05050b;padding:16px max(16px,env(safe-area-inset-left)) calc(16px + env(safe-area-inset-bottom))}
 #zoomDlg[open]{display:flex;flex-direction:column;gap:12px}
 .zoomtop{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .zoomtop span{font:700 18px var(--disp);color:var(--fg);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -302,6 +302,12 @@ button,a,select,label,summary,[role=button],[data-id],[data-z],.mov,.mini{touch-
    content with padding instead of a max-width column. The negative margin cancels the dialog's side padding. */
 #logView,#deckView,#setView,#packView,#preView{--g:max(12px,env(safe-area-inset-left));--w:1100px;max-width:none;width:auto;margin-inline:calc(-1 * var(--g));padding-inline:max(var(--g),calc((100% - var(--w)) / 2 + var(--g)))}
 #setView{--w:1200px}#preView{--w:1000px}
+/* Enlarged card header: let a long card or set name wrap instead of being clipped */
+.zoomtop .ztl{white-space:normal;overflow:visible}.zoomtop #zTitle{white-space:normal;overflow-wrap:anywhere}.ztl .linkish{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+/* Segmented tabs: draw the focus ring inside the pill, so the neighbouring tab and the track edge can't clip it */
+.seg button:focus-visible{outline-offset:-2px}
+/* Dialogs take focus themselves when opened (autofocus on the dialog), so no button gets a stray focus ring */
+dialog:focus-visible{outline:none}
 </style>
 </head>
 <body>
@@ -1713,6 +1719,10 @@ $("bPrev").onclick=()=>{bAnim=true;bIdx--;renderBinder()};$("bNext").onclick=()=
 matchMedia("(min-width:900px)").addEventListener("change",()=>renderBinder());
 document.addEventListener("keydown",e=>{if(view!=="binder"||document.querySelector("dialog[open]")||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||!/^Arrow(Left|Right)$/.test(e.key))return;bAnim=true;bIdx+=e.key==="ArrowLeft"?-1:1;renderBinder()});
 
+/* When a dialog opens, browsers focus its first button, and iOS Safari then draws a focus ring on it (e.g. on the
+   Life counter tab). Focus the dialog itself instead; screens that want a field focused still do it straight after. */
+document.querySelectorAll("dialog").forEach(d=>d.tabIndex=-1);
+{const open=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){open.call(this);this.focus({preventScroll:true})}}
 account();render();
 if(db)db.auth.onAuthStateChange((ev,session)=>setTimeout(()=>{const was=authKnown;authKnown=true;const u=session?.user||null;if((u?.id||null)!==(user?.id||null))switchUser(u);else if(!was)afterFresh()},0));
 freshen();
