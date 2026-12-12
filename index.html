@@ -298,6 +298,10 @@ button,a,select,label,summary,[role=button],[data-id],[data-z],.mov,.mini{touch-
 .vfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.vfoot .acts{display:flex;gap:6px}
 .vnote{margin-top:6px;font-size:13px;color:var(--dim);font-style:italic}
 @media(max-width:560px){.recn{font-size:38px}.vn{font-size:16px}.nline{padding-left:12px}.vgame::before{left:-20px}}
+/* Full-screen views: scroll the whole width (scrollbar at the window edge, like the main page) and centre the
+   content with padding instead of a max-width column. The negative margin cancels the dialog's side padding. */
+#logView,#deckView,#setView,#packView,#preView{--g:max(12px,env(safe-area-inset-left));--w:1100px;max-width:none;width:auto;margin-inline:calc(-1 * var(--g));padding-inline:max(var(--g),calc((100% - var(--w)) / 2 + var(--g)))}
+#setView{--w:1200px}#preView{--w:1000px}
 </style>
 </head>
 <body>
@@ -1106,7 +1110,7 @@ async function linkName(key,to){const id=to==="me"?user.id:to;let n=0;
   return n}
 const longDate=d=>{const x=new Date(d+"T12:00:00");return isNaN(x)?d||"Undated":x.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"})};
 function gameCard(g,num){const me=meKey(),mineP=g.players.find(p=>pkey(p)===me),anyWin=g.players.some(p=>p.won),r=!mineP?"":anyWin?(mineP.won?"W":"L"):"D";
-  const tile=p=>`<div class="vt${p.won?" won":anyWin?" lost":""}">${p.won?'<div class="crown">♛ Winner</div>':'<div class="crown"></div>'}<div class="vn">${esc(pName(p))}${pkey(p)===me?' <span class="you">you</span>':""}</div><div class="vd">${pips(p.deck)}${p.deck?esc(p.deck):'<span class="meta">No deck noted</span>'}</div></div>`;
+  const tile=p=>`<div class="vt${p.won?" won":anyWin?" lost":""}">${p.won?'<div class="crown">♛ Winner</div>':'<div class="crown"></div>'}<div class="vn">${esc(pName(p))}${pkey(p)===me&&pName(p).toLowerCase()!=="you"?' <span class="you">you</span>':""}</div><div class="vd">${pips(p.deck)}${p.deck?esc(p.deck):'<span class="meta">No deck noted</span>'}</div></div>`;
   const two=g.players.length===2;
   return`<article class="vgame${r?" r"+r:""}">${two?`<div class="vs2">${tile(g.players[0])}<div class="vsx">VS</div>${tile(g.players[1])}</div>`:`<div class="vsn">${g.players.map(tile).join("")}</div>`}
     <div class="vfoot"><span class="meta">Game ${num}${g.format?" · "+esc(g.format):""}${r?` · <b class="${r==="W"?"up":r==="L"?"down":""}">${{W:"Win",L:"Loss",D:"Draw"}[r]}</b>`:""} · ${g.by?`logged by ${esc(FR.names[g.by]||"a friend")}`:"logged by you"}${g.also?` · ${esc(FR.names[g.also]||"a friend")} logged it too`:""}</span>
