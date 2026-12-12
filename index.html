@@ -377,6 +377,7 @@ dialog.scrolled>.dh{border-bottom-color:var(--line)}
 @keyframes bpulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--down) 25%,transparent)}}
 .bulk textarea{width:100%;font:13px/1.45 inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px}
 .blist{display:grid;gap:6px;max-height:50vh;overflow:auto}
+.bfail{margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--down) 14%,var(--panel));border:1px solid color-mix(in srgb,var(--down) 40%,var(--line));font-size:13px}
 .bq{display:flex;align-items:center;gap:10px;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px 8px}.bq img,.bq .ph{width:34px;border-radius:3px;flex:none;aspect-ratio:745/1040;background:var(--bg)}
 .bq .t{flex:1;min-width:0;display:flex;flex-direction:column}.bq .t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bq.pick{border-color:#ffe29a}.bq.none{border-color:var(--down)}
 .balts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.balts button{padding:2px 8px;font-size:12px;border-radius:99px}.bfoil.on{background:var(--foil);color:#11121d;border:0}
@@ -1468,7 +1469,9 @@ async function importDeck(text,name){const rows=parseList(text);if(!rows.length)
   return{d,bad,total,side:d.side.reduce((a,c)=>a+c.n,0)}}
 /* Bulk add: say card names out loud (browser speech recognition) or type / dictate / paste a list, one per line.
    Each name is matched with Scryfall's fuzzy search; you check the list, fix anything it misheard, then add the lot. */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let BQ=[],bRec=null,bOn=false,bHeard="";
+/* Brave exposes the speech API but switches off the service behind it (it fails with a "network" error), so treat it
+   as unsupported. Any browser whose speech service fails gets switched to the list box with a note saying why. */
+const isBrave=!!navigator.brave,SR=isBrave?null:(window.SpeechRecognition||window.webkitSpeechRecognition);let BQ=[],bRec=null,bOn=false,bHeard="",bFail="",bRestarts=0;
 const NUMW={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
 function parseSpoken(t){let s=" "+t.toLowerCase().replace(/[.,!?]/g," ").replace(/\s+/g," ")+" ",n=1,fin="nonfoil";
   if(/\b(foil|foiled)\b/.test(s)){fin="foil";s=s.replace(/\b(foil|foiled)\b/g," ")}if(/\betched\b/.test(s)){fin="etched";s=s.replace(/\betched\b/g," ")}
@@ -1483,7 +1486,7 @@ async function bMatch(q){q.status="looking";drawBulk();
 function bAdd(text,fromSpeech){for(const line of text.split(/\r?\n/)){let p;if(fromSpeech)p=parseSpoken(line);else{const r=parseList(line)[0];if(!r){continue}const sp=parseSpoken(r.name);p={name:sp.name,n:r.n>1?r.n:sp.n,fin:r.foil?"foil":sp.fin}}
     if(p.name.length<2)continue;const q={id:uid(),said:line.trim(),name:p.name,n:p.n,fin:p.fin,card:null,alts:[],status:"looking"};BQ.unshift(q);bMatch(q)}drawBulk()}
 function drawBulk(){const v=$("bulk");if(v.hidden)return;const ok=BQ.filter(q=>q.card),cards=ok.reduce((a,q)=>a+q.n,0);
-  v.innerHTML=`<div class="bulk">${SR?`<div class="bmic"><button type="button" id="bMic" class="${bOn?"on":""}" aria-pressed="${bOn}">${bOn?"⏹ Stop listening":"🎙 Start listening"}</button><span class="meta" id="bHeard">${bOn?(esc(bHeard)||"Say a card name, then pause. \"Three Lightning Bolt\", \"Sol Ring foil\"…"):"Read names off your cards, pausing between each. Your browser asks to use the microphone."}</span></div>`:`<p class="meta" style="margin:0 0 8px">This browser can't listen directly${/Brave/.test(navigator.userAgent)||navigator.brave?" (Brave turns speech recognition off)":""}, but you can dictate into the box below with your keyboard's mic, or type or paste a list.</p>`}
+  v.innerHTML=`<div class="bulk">${bFail?`<p class="bfail">${esc(bFail)}</p>`:""}${SR&&!bFail?`<div class="bmic"><button type="button" id="bMic" class="${bOn?"on":""}" aria-pressed="${bOn}">${bOn?"⏹ Stop listening":"🎙 Start listening"}</button><span class="meta" id="bHeard">${bOn?(esc(bHeard)||"Say a card name, then pause. \"Three Lightning Bolt\", \"Sol Ring foil\"…"):"Read names off your cards, pausing between each. Your browser asks to use the microphone."}</span></div>`:bFail?"":`<p class="meta" style="margin:0 0 8px">${isBrave?"Brave turns off the speech recognition this needs, so it can't listen directly. Open Spellbinder in Chrome, Edge or Safari for that, or":"This browser can't listen directly, but you can"} dictate into the box below with your keyboard's mic (on a phone, it's the mic on the keyboard), or type or paste a list.</p>`}
     <label class="meta" for="bText">Or type, dictate or paste a list, one card per line</label><textarea id="bText" rows="4" placeholder="3 Lightning Bolt&#10;Sol Ring foil&#10;1x Arcane Signet (clb) 297"></textarea><div class="row"><button type="button" id="bFind">Find these cards</button></div>
     ${BQ.length?`<div class="blist">${BQ.map(q=>`<div class="bq ${q.status}" data-bq="${q.id}">${q.card&&q.card.img?`<img src="${esc(q.card.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}
       <div class="t">${q.card?`<b>${esc(q.card.name)}</b><span class="meta">${esc(q.card.set)} · ${gbp(unit(q.card,q.fin)?.v)}${q.said&&fname(q.said).indexOf(fname(q.card.name))<0?` · heard “${esc(q.said)}”`:""}</span>`:q.status==="looking"?`<b>${esc(q.name)}</b><span class="meta">Looking…</span>`:q.status==="pick"?`<b>“${esc(q.said||q.name)}”</b><span class="meta">Did you mean:</span><span class="balts">${q.alts.map(a=>`<button type="button" data-bpick="${esc(a)}">${esc(a)}</button>`).join("")}</span>`:`<b>“${esc(q.said||q.name)}”</b><span class="meta">No card found. Try again or type it.</span>`}</div>
@@ -1495,10 +1498,13 @@ function drawBulk(){const v=$("bulk");if(v.hidden)return;const ok=BQ.filter(q=>q
       if(ex){ex.qty+=q.n;queue(ex.id,"put")}else{const it={id:uid(),added:Date.now()-n,card:q.card,finish:q.fin,cond:"Near Mint",qty:q.n,tags:[],base:{...q.card.prices}};S.items.push(it);queue(it.id,"put")}n+=q.n}
     BQ=BQ.filter(q=>!q.card);if(!S.updated)S.updated=Date.now();flag("bulk");changed();toast(`Added ${plural(n,"card")} to your collection`);pop("Added");drawBulk()};
   if($("bClear"))$("bClear").onclick=()=>{BQ=[];drawBulk()}}
-function bStart(){if(!SR)return;bRec=new SR();bRec.lang="en-GB";bRec.continuous=true;bRec.interimResults=true;bOn=true;bHeard="";
-  bRec.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)bAdd(r[0].transcript,true);else interim+=r[0].transcript}bHeard=interim;const h=$("bHeard");if(h)h.textContent=interim||"Listening…"};
-  bRec.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){toast("Microphone blocked. Allow it in your browser's site settings, or use the list box.");bOn=false;drawBulk()}};
-  bRec.onend=()=>{if(bOn){try{bRec.start()}catch(_){}}};/* browsers stop after a pause; keep going until Stop */
+function bStart(){if(!SR)return;bRec=new SR();bRec.lang="en-GB";bRec.continuous=true;bRec.interimResults=true;bOn=true;bHeard="";bRestarts=0;
+  bRec.onresult=e=>{bRestarts=0;let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)bAdd(r[0].transcript,true);else interim+=r[0].transcript}bHeard=interim;const h=$("bHeard");if(h)h.textContent=interim||"Listening…"};
+  bRec.onerror=e=>{const why={"not-allowed":"The microphone is blocked for this site. Allow it in your browser's site settings, or use the box below.","service-not-allowed":"This browser's speech recognition is switched off. Use the box below instead: type, paste, or dictate with your keyboard's mic.",
+      network:"This browser couldn't reach its speech recognition service (some browsers, like Brave, switch it off). Use the box below instead: type, paste, or dictate with your keyboard's mic.","audio-capture":"No microphone was found. Use the box below instead."}[e.error];
+    if(why){bFail=why;bOn=false;try{bRec.abort()}catch(_){}drawBulk();$("bText")?.focus()}};
+  /* browsers stop listening after a pause, so restart until Stop, but give up if it keeps ending straight away */
+  bRec.onend=()=>{if(!bOn)return;if(++bRestarts>8){bFail="Listening keeps stopping in this browser. Use the box below instead: type, paste, or dictate with your keyboard's mic.";bOn=false;drawBulk();return}setTimeout(()=>{if(bOn)try{bRec.start()}catch(_){}},250)};
   try{bRec.start()}catch(_){}drawBulk()}
 function bStop(){bOn=false;try{bRec&&bRec.stop()}catch(_){}drawBulk()}
 $("bulk").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const row=b.closest("[data-bq]"),q=row&&BQ.find(x=>x.id===row.dataset.bq);if(!q)return;

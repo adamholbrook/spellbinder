@@ -92,3 +92,37 @@ test("add cards by voice: say a name, pause, and it lands in the list", async ({
   expect(await page.evaluate(() => S.items.reduce((a, i) => a + i.qty, 0))).toBe(5);
   expect(await page.evaluate(() => flags().bulk)).toBe(1);
 });
+
+test("in Brave (speech switched off) there's no dead mic button: it explains and offers the list box", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "brave", { value: { isBrave: () => Promise.resolve(true) } });
+    window.webkitSpeechRecognition = class { start() { this.onerror?.({ error: "network" }); } }; // what Brave really does
+  });
+  await world(page, { scryfall: new FakeScryfall({ cards }) });
+  await openApp(page);
+  await page.click("#addBtn");
+  await page.click("#bulkBtn");
+  await expect(page.locator("#bMic")).toHaveCount(0);
+  await expect(page.locator("#bulk")).toContainText("Brave turns off the speech recognition");
+  await page.fill("#bText", "sol ring");
+  await page.click("#bFind");
+  await expect(page.locator(".bq.ok")).toHaveCount(1); // the list box still works
+});
+
+test("if a browser's speech service fails, listening stops cleanly with a reason instead of retrying forever", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__starts = 0;
+    window.SpeechRecognition = class { constructor() { window.__rec = this; } start() { window.__starts++; } stop() {} abort() {} };
+  });
+  await world(page, { scryfall: new FakeScryfall({ cards }) });
+  await openApp(page);
+  await page.click("#addBtn");
+  await page.click("#bulkBtn");
+  await page.click("#bMic");
+  await page.evaluate(() => { __rec.onerror({ error: "network" }); __rec.onend(); });
+  await expect(page.locator(".bfail")).toContainText("couldn't reach its speech recognition service");
+  await expect(page.locator("#bMic")).toHaveCount(0);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__starts)).toBe(1); // no restart loop
+  await expect(page.locator("#bText")).toBeFocused();
+});
