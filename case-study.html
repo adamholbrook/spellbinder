@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spellbinder: a case study in building with AI, tested like production</title>
+<meta name="description" content="How I built Spellbinder, a Magic: The Gathering collection tracker and games-night companion, with Claude as my pair programmer, and how a QA mindset kept it honest: 136 automated checks, bugs caught, and what I learned.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#11121d;--panel:#1a1c2b;--raised:#232639;--line:#30344b;--fg:#eef0fa;--dim:#9a9fbd;--accent:#8f7bff;--up:#4fd69c;--down:#ff7a85;--gold:#ffe29a;--disp:"Bricolage Grotesque",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#c3b8ff;text-underline-offset:3px}a:hover{color:#fff}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-left))}
+header.hero{padding:72px 0 40px;background:radial-gradient(ellipse at 20% 0%,#2a2350 0%,transparent 60%)}
+.kicker{font:700 13px/1 Figtree,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+h1{font:800 clamp(34px,6vw,56px)/1.05 var(--disp);margin:14px 0 18px;text-wrap:balance}
+h2{font:800 clamp(26px,4vw,34px)/1.15 var(--disp);margin:64px 0 14px;text-wrap:balance}
+h3{font:800 20px/1.3 var(--disp);margin:28px 0 8px}
+p{margin:0 0 16px}.lede{font-size:20px;color:#d6d8ea;max-width:62ch}
+.meta{color:var(--dim);font-size:14px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.btn{display:inline-block;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--fg);text-decoration:none;font-weight:700}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#11121d}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:34px 0 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.stat b{display:block;font:800 30px/1.1 var(--disp)}.stat span{color:var(--dim);font-size:14px}
+figure{margin:28px 0}figure img{width:100%;border-radius:16px;border:1px solid var(--line);display:block}
+figcaption{color:var(--dim);font-size:14px;margin-top:8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:640px){.pair{grid-template-columns:1fr}}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}@media(max-width:640px){.roles{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}.card h3{margin-top:0}
+.card ul{margin:0;padding-left:20px}.card li{margin:4px 0}
+.layers{display:grid;gap:10px;margin:18px 0}
+.layer{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:0 14px 14px 0;padding:14px 16px}
+.layer b{font:800 16px var(--disp)}.layer .n{display:block;color:var(--gold);font:700 13px Figtree,system-ui,sans-serif;margin-top:2px}
+@media(max-width:640px){.layer{grid-template-columns:1fr}}
+.bugs{width:100%;border-collapse:collapse;margin:16px 0;font-size:15px}
+.bugs th{text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:8px 10px;border-bottom:1px solid var(--line)}
+.bugs td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}.bugs td:first-child{font-weight:700;width:26%}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;margin-top:4px;white-space:nowrap}
+.t-me{background:#ffe29a22;color:var(--gold)}.t-test{background:#4fd69c22;color:var(--up)}.t-ci{background:#8f7bff2b;color:#c3b8ff}.t-friend{background:#ff7a8522;color:#ffb3ba}
+@media(max-width:640px){.bugs thead{display:none}.bugs tr{display:block;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 4px 8px;margin-bottom:10px}.bugs td{display:block;border:0;padding:6px 10px}.bugs td:first-child{width:auto;font-family:var(--disp);font-size:17px}}
+blockquote{margin:22px 0;padding:6px 0 6px 18px;border-left:3px solid var(--accent);color:#d6d8ea;font-size:19px}
+.principles{counter-reset:p;display:grid;gap:12px;margin:18px 0;padding:0;list-style:none}
+.principles li{counter-increment:p;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px 14px 56px;position:relative}
+.principles li::before{content:counter(p);position:absolute;left:16px;top:14px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#11121d;font:800 15px/28px var(--disp);text-align:center}
+.principles b{display:block;font-family:var(--disp)}
+footer{margin:80px 0 0;padding:28px 0 48px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--raised);padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <div class="kicker">Case study · December 2026</div>
+  <h1>Building with AI, tested like production</h1>
+  <p class="lede">Spellbinder started as a weekend idea: a nicer way for me and my friend Chris to see what our Magic: The Gathering cards are worth. Four days later it was a collection tracker, deck builder, games-night companion and achievement system that our group actually uses. Claude, Anthropic's AI model, wrote the code. I set the direction, made the product calls, and treated it the way I'd treat any product as a QA lead: nothing ships without tests that prove it works.</p>
+  <div class="links"><a class="btn primary" href="./">Open Spellbinder</a><a class="btn" href="https://github.com/adamholbrook/spellbinder">Code on GitHub</a><a class="btn" href="https://github.com/adamholbrook/spellbinder/tree/main/tests">How it's tested</a></div>
+  <div class="stats">
+    <div class="stat"><b>137</b><span>automated checks on every push</span></div>
+    <div class="stat"><b>60</b><span>commits in four days</span></div>
+    <div class="stat"><b>1</b><span>HTML file, no framework, no build step</span></div>
+    <div class="stat"><b>15+</b><span>real bugs caught before or right after release</span></div>
+  </div>
+</div></header>
+
+<main class="wrap">
+<figure><img src="docs/portfolio.jpg" alt="Spellbinder's main screen: collection value of £665.22 with a value-over-time chart, value by colour, and biggest movers with what each card is worth now"><figcaption>My collection: value over time, where the value is, and the biggest movers, with live prices from Scryfall.</figcaption></figure>
+
+<h2>What it does</h2>
+<p>Spellbinder tracks a Magic collection like an investment portfolio, with live prices, gain and loss, and value by colour and set. On top of that sit the things that make game night better: a deck builder that only uses cards you own (or tells you exactly what you're missing), a life counter that logs games by itself, a shared game log with rivalries and a monthly table, a combat helper that settles "what happens if I block with this?", and 141 achievements, because I live for achievements.</p>
+<div class="pair">
+  <figure><img src="docs/deck-curve.jpg" alt="A deck in the Curve view: cards stacked in columns by mana cost, like MTG Arena"><figcaption>Decks in an Arena-style curve view, with mana curve and plain-English tips.</figcaption></figure>
+  <figure><img src="docs/game-log.jpg" alt="Game log: a 2–2 record, rivalry with Chris, and a game night shown as versus cards"><figcaption>The game log after a real game night with Chris.</figcaption></figure>
+</div>
+
+<h2>How we worked</h2>
+<p>The split was simple. Claude was the engineer: it wrote every line of the app, the tests and the CI pipelines. I was the product owner and QA lead: I decided what to build, judged whether it was right, used it on real devices, and pushed back when something was off. Most features went through the same loop:</p>
+<div class="roles">
+  <div class="card"><h3>Me</h3><ul><li>Product direction and priorities, often from real use ("we played four games last night…")</li><li>Choosing between mockups before anything was built</li><li>Exploratory testing on my laptop and phone, with screenshots back to Claude</li><li>Saying no: we dropped trading and price alerts because our collections are our own</li></ul></div>
+  <div class="card"><h3>Claude</h3><ul><li>Implementation, in small commits with clear messages</li><li>A regression test for every bug, shown failing on the old code before the fix</li><li>Screenshots at desktop and phone width before saying "done"</li><li>Pushing, then watching CI until it went green</li></ul></div>
+</div>
+<p>Features came from real life. After our first proper game night, I asked for shared game history so Chris could see the games too. Claude proposed building friendships on top of the existing two-way sharing, which needed no database change and kept all four of that night's games intact. When my friend Sam sent a voice note asking for Archidekt imports and an easier way to add his two thousand cards, that became deck import plus adding cards by voice.</p>
+
+<h2>Testing strategy</h2>
+<p>I wanted the testing to look like what I'd build at work: fast, layered, and aimed at the risks that matter. For an app that shares data between friends, the biggest risk is security, so that's where it starts.</p>
+<div class="layers">
+  <div class="layer"><div><b>Database security</b><span class="n">7 tests · ~1 second</span></div><div>The real SQL schema and row-level security rules load into PGlite, an in-memory Postgres. The tests then act as different users to prove who can read and change what: a friend can read but never edit, a friend request only opens access once it's accepted, and nobody can forge a share. The rules live in the database, so that's where they're tested.</div></div>
+  <div class="layer"><div><b>Browser tests</b><span class="n">120 tests · ~2 minutes</span></div><div>Playwright drives the real page, while Scryfall, exchange rates and Supabase are replaced with in-memory fakes. Tests are fast, repeatable and never hit a real API. The fakes enforce the same limits as the real services (like a 16 KB row limit), so tests fail where production would.</div></div>
+  <div class="layer"><div><b>Accessibility</b><span class="n">34 scans</span></div><div>axe-core checks 16 app screens and popups, plus this page, at desktop and phone size against WCAG 2.2 AA. Any violation fails the build with the rule and element named.</div></div>
+  <div class="layer"><div><b>Lighthouse</b><span class="n">every push</span></div><div>Budgets for accessibility, best practices and SEO fail the build; performance warns. Scores land in each CI run's summary.</div></div>
+  <div class="layer"><div><b>Visual regression</b><span class="n">10 screens</span></div><div>Screenshots compared with approved baselines inside Playwright's Docker image, with the clock frozen, dice rolls seeded and animations off. Refreshing baselines after a deliberate design change is a one-click workflow.</div></div>
+</div>
+
+<h2>Bugs the process caught</h2>
+<p>Using AI to write code doesn't remove bugs. It moves where you find them. Here are the ones worth telling, and what caught each.</p>
+<div><table class="bugs">
+<thead><tr><th>Bug</th><th>What was going on</th><th>Caught by</th></tr></thead>
+<tbody>
+<tr><td>Achievements replaying on refresh</td><td>The page briefly started as a guest while the sign-in was still being restored. It judged badges against an empty guest list and celebrated ones I already had. Badges now wait until sign-in has been restored.</td><td><span class="tag t-me">Me, using it</span></td></tr>
+<tr><td>Adding a 387-card box failed</td><td>The Foundations Starter Collection hit a 16 KB per-row database limit. Big boxes are now split across rows, and the fake database enforces the same limit, so tests catch it.</td><td><span class="tag t-me">Me, using it</span></td></tr>
+<tr><td>Archidekt categories read as set codes</td><td><code>1x Sol Ring (cmm) 400 [Ramp]</code>: the trailing <code>[Ramp]</code> was taken as the card's set. Categories are now understood, and <code>[Commander]</code> puts the card in the commander slot.</td><td><span class="tag t-test">Test, before release</span></td></tr>
+<tr><td>Misheard words added as blank cards</td><td>Scryfall's "not found" came back as an empty result rather than an error, so a failed voice match was added as a nameless card.</td><td><span class="tag t-test">Test, before release</span></td></tr>
+<tr><td>Voice adding silently dead in Brave</td><td>Brave includes the speech recognition feature but switches off the service behind it, and the keep-listening logic quietly restarted forever. Brave now gets the type-or-dictate box with an explanation.</td><td><span class="tag t-me">Me, in my own browser</span></td></tr>
+<tr><td>A badge list overwritten across devices</td><td>Saving badges replaced the whole stored list, so a stale device could wipe badges earned elsewhere. Saves now merge.</td><td><span class="tag t-test">Test, while fixing the above</span></td></tr>
+<tr><td>"3 × £0.07 = £0.20"</td><td>The price per copy and the total were rounded separately. The total is now the rounded price times the quantity, so the maths adds up.</td><td><span class="tag t-me">Me, reading the numbers</span></td></tr>
+<tr><td>Tag filter did nothing</td><td>The tag dropdown wasn't wired up to re-filter the grid. One line, plus a regression test.</td><td><span class="tag t-me">Me, using it</span></td></tr>
+<tr><td>A test that passed on CI's slower machine only by luck</td><td>Badges are stored in the same table as games, and on GitHub's slower runners the badge save landed mid-count. The app was fine; the test was fragile.</td><td><span class="tag t-ci">CI</span></td></tr>
+<tr><td>Four accessibility issues</td><td>An unlabelled dropdown, no top-level heading, form fields labelled only by placeholders, and low-contrast text on the Wrapped cards. The contrast one only showed up once scans ran with animations off.</td><td><span class="tag t-ci">axe-core</span></td></tr>
+<tr><td>The visual suite missed a design change</td><td>See below. The tests themselves needed testing.</td><td><span class="tag t-ci">A canary</span></td></tr>
+</tbody></table></div>
+
+<h3>Testing the tests</h3>
+<p>The visual regression suite passed its first runs, and a passing suite proves very little on its own. So I had Claude open a throwaway pull request that nudged the accent colour from <code>#8f7bff</code> to <code>#7b8fff</code>. The suite passed it. The 1% pixel budget and the default colour tolerance were forgiving enough for a real design change to slip through. Because the screenshots render identically in Docker, we tightened the settings. The same canary then failed on 9 of 10 screens, while unchanged screens still passed run after run. Earlier in the project, the same idea, deliberately breaking the code to check a test notices, exposed a pre-made deck test that would have passed even if removal was broken.</p>
+<blockquote>A green build is a claim. A canary is how you check whether the claim means anything.</blockquote>
+
+<h2>Principles I'd take to any team</h2>
+<ol class="principles">
+  <li><b>Test rules where they live.</b> Database security is tested against the real SQL, not through the UI. A bug in the interface can't hide a hole in the database.</li>
+  <li><b>Fake the outside world, faithfully.</b> Fakes make tests fast and repeatable, but they have to enforce the real limits, or they'll happily pass things production rejects.</li>
+  <li><b>Every bug gets a test that fails first.</b> Each fix came with a regression test, run against the old code to prove it catches the bug before the fix went in.</li>
+  <li><b>Test the tests.</b> Canaries and deliberate breakage show whether a suite can actually fail.</li>
+  <li><b>Design out flakiness instead of retrying it away.</b> Frozen clocks, seeded randomness, fixed fonts and no animations beat "re-run until green".</li>
+  <li><b>Real use is a test layer.</b> The most valuable bugs came from using the app on game night and from friends' feedback. Exploratory testing still matters when the code is written by AI.</li>
+</ol>
+
+<h2>What I learned about building with AI</h2>
+<p>Claude moved fast and wrote clean, well-tested code, but it wasn't infallible. It confidently shipped voice input that didn't work in my own browser, voice matching that turned misheard words into blank cards, and a visual suite too forgiving to catch a colour change. Every one of those was caught because the process expected mistakes: tests written alongside features, screenshots checked before "done", CI on every push, and me using it for real.</p>
+<p>That's the part I find most interesting as a QA lead. AI doesn't make quality engineering less important. It makes it the thing that decides whether fast output is trustworthy output. The skills that mattered here were the ones I use at work: deciding what to test, designing tests that can actually fail, and knowing when "it passed" isn't the same as "it works".</p>
+
+<figure><img src="docs/card.jpg" alt="Card popup showing Bilbo, Thief in the Night with finish, condition, price, and a plain-English explanation of what the card does"><figcaption>Every card explains itself in plain English, made for a friend who's new to the game.</figcaption></figure>
+</main>
+
+<footer><div class="wrap">Built by Adam Holbrook with Claude, Anthropic's AI model. Card data and images from <a href="https://scryfall.com">Scryfall</a>. Spellbinder is unofficial fan content, not approved or endorsed by Wizards of the Coast. · <a href="./">Open Spellbinder</a> · <a href="https://github.com/adamholbrook/spellbinder">GitHub</a></div></footer>
+</body>
+</html>

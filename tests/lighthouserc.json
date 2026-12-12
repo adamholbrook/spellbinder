@@ -3,7 +3,7 @@
     "collect": {
       "startServerCommand": "node serve.js",
       "startServerReadyPattern": "serving",
-      "url": ["http://localhost:4173/index.html"],
+      "url": ["http://localhost:4173/index.html", "http://localhost:4173/case-study.html"],
       "numberOfRuns": 3,
       "settings": { "preset": "desktop", "chromeFlags": "--no-sandbox --headless=new" }
     },

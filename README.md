@@ -4,7 +4,7 @@
 
 [![Tests](https://github.com/adamholbrook/spellbinder/actions/workflows/tests.yml/badge.svg)](https://github.com/adamholbrook/spellbinder/actions/workflows/tests.yml)
 
-**Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/) · **Tests:** [126 automated checks](tests/README.md) on every push
+**Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/) · **Case study:** [how it was built and tested](https://adamholbrook.github.io/spellbinder/case-study.html) · **Tests:** [137 automated checks](tests/README.md) on every push
 
 ![Collection value over time, where the value is by colour, and biggest movers with what each card is worth now](docs/portfolio.jpg)
 
@@ -69,7 +69,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 
 | | |
 |---|---|
-| **Front end** | A single `index.html` (~255 KB) of hand-written HTML, CSS and vanilla JavaScript. No framework, no bundler, no build step. |
+| **Front end** | A single `index.html` (~320 KB) of hand-written HTML, CSS and vanilla JavaScript. No framework, no bundler, no build step. |
 | **Hosting** | GitHub Pages. |
 | **Accounts and sync** | Supabase (Postgres + Auth) on the free tier, using the public publishable key only. Works offline-first: changes queue locally and sync when you're back online. |
 | **Card data** | [Scryfall API](https://scryfall.com/docs/api), rate-limited client-side to stay within its published limits, with caching for prices, sets and rules text. |
@@ -87,7 +87,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 I work in quality engineering, so testing was part of every change rather than an afterthought. The suite lives in [`tests/`](tests/README.md) and runs in GitHub Actions on every push:
 
 - **7 database security tests** run the real SQL in an in-memory Postgres (PGlite). They prove a friend can read but never edit or delete, a friend request only opens up both ways once it's accepted, a share can't be forged, and signed-out visitors see nothing. The rules are tested where they live, in about a second (shift-left).
-- **119 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
+- **120 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
 - **Accessibility, Lighthouse and visual checks** on every push: axe-core scans every screen against WCAG 2.2 AA, Lighthouse holds accessibility, best-practice and SEO budgets, and a visual regression suite (run in Playwright's Docker image for stable screenshots) compares ten key screens with approved baselines.
 - **Every bug found in real use became a regression test:** the foil effect showing on the wrong card, duplicate entries, scroll flicker, and the "don't go below zero" edge case.
 - **The tests are themselves tested.** Old bugs were put back on purpose to confirm the right test goes red. That's how a weak test was found and fixed.
