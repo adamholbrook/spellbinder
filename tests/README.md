@@ -1,6 +1,6 @@
 # Spellbinder's tests
 
-There are 48 automated checks in two layers. Together they run in about a minute, locally or on every push through GitHub Actions.
+There are 51 automated checks in two layers. Together they run in about a minute, locally or on every push through GitHub Actions.
 
 ```bash
 cd tests
@@ -27,7 +27,7 @@ They load the real `setup.sql`, `friends.sql` and `games.sql` into **PGlite**, a
 
 **Why test here and not through the browser?** The rules live in the database, so that's where they're tested. A bug in the interface can't hide a hole in the database, and these tests run in about a second with no Supabase account. That's shift-left in practice: the cheapest, fastest check sits closest to the thing it protects.
 
-### 2. Browser tests (`e2e/`, 42 tests, about a minute)
+### 2. Browser tests (`e2e/`, 45 tests, about a minute)
 These use **Playwright** to drive the real `index.html` in Chromium the way a person would: clicking, typing, uploading files and reading what's on screen. Each spec file covers one area:
 
 | File | What it proves |
@@ -46,7 +46,7 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 | `precons.spec.js` | Adding a pre-made deck, removing it without ever going below zero, and very large boxes that need several database rows |
 | `badges.spec.js` | Unlock animation, no replays, progress, the "since you were last here" summary |
 | `rendering.spec.js` | Price updates keep card images in place (the scroll-flicker fix) |
-| `mobile.spec.js` | Phone layout: nothing scrolls sideways, touch wording |
+| `mobile.spec.js` | Phone layout: nothing scrolls sideways, typing never triggers iOS zoom, taps are instant, and a finger can tilt the enlarged card without it sticking or closing |
 
 ---
 

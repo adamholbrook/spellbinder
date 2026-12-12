@@ -260,7 +260,13 @@ footer .row{margin-bottom:14px}
 .bnav{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:16px;color:var(--dim)}
 @media(max-width:700px){.hero,.split,.insights{grid-template-columns:minmax(0,1fr)}.split .viewcol{width:min(280px,100%);margin:auto}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.mov .r .now{color:var(--fg);white-space:nowrap}</style>
+.mov .r .now{color:var(--fg);white-space:nowrap}/* Phones and tablets: iOS zooms into any text box under 16px, so give them 16px; drop the double-tap-zoom
+   wait on everything tappable, and show a press so a tap visibly lands */
+button,a,select,label,summary,[role=button],[data-id],[data-z],.mov,.mini{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+@media(pointer:coarse){input,select,textarea{font-size:max(16px,1em)}
+  button:active,.mov:active,[role=button]:active{transform:scale(.97);filter:brightness(1.15);transition:transform .05s}
+  .zwrap{touch-action:none}}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -692,10 +698,18 @@ const safeImg=u=>typeof u==="string"&&u.startsWith("https://cards.scryfall.io/")
 const hiRes=u=>u.replace("/normal/","/png/").replace(/\.jpg(\?.*)?$/,".png");
 let cur=null,eBack=false,order=[];
 function attachTilt(el){if(el._tilt)return;el._tilt=true;el.classList.add("tilt");
-  el.addEventListener("pointermove",e=>{const r=el.getBoundingClientRect(),px=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),py=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
+  /* Touch: a small card in a scrolling dialog ignores fingers (they're for scrolling). The enlarged card (touch-action:none)
+     follows the finger while it's down and settles back when it lifts, so it never sticks mid-tilt. */
+  const drag=el.classList.contains("zwrap");let sx=0,sy=0;
+  const settle=()=>{el.classList.remove("tilting");el.style.transform=""};
+  el.addEventListener("pointerdown",e=>{sx=e.clientX;sy=e.clientY;el._moved=false;if(drag&&e.pointerType!=="mouse")try{el.setPointerCapture(e.pointerId)}catch(_){}});
+  el.addEventListener("pointerup",e=>{if(e.pointerType==="mouse")return;settle();
+    /* a still finger is a tap: say so directly, since browsers can skip the click after a drag */
+    if(drag&&!el._moved){el._tapAt=Date.now();el.dispatchEvent(new CustomEvent("cardtap",{bubbles:true}))}});el.addEventListener("pointercancel",settle);
+  el.addEventListener("pointermove",e=>{if(e.pointerType!=="mouse"){if(!drag||!e.buttons&&e.pressure===0)return;if(Math.hypot(e.clientX-sx,e.clientY-sy)>8)el._moved=true}const r=el.getBoundingClientRect(),px=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),py=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
     el.style.setProperty("--px",px);el.style.setProperty("--py",py);el.classList.add("tilting");
     if(!matchMedia("(prefers-reduced-motion: reduce)").matches)el.style.transform=`perspective(900px) rotateX(${((.5-py)*12).toFixed(2)}deg) rotateY(${((px-.5)*12).toFixed(2)}deg)`});
-  el.addEventListener("pointerleave",()=>{el.classList.remove("tilting");el.style.transform=""})}
+  el.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")settle()})}
 function addFx(el,f=$("finish").value){for(const c of["glare","rainbow"]){const sp=document.createElement("span");sp.className="fx "+c;el.append(sp)}el.classList.toggle("isfoil",f!=="nonfoil")}
 function drawEditArt(){const c=cur.card,src=eBack?c.back:c.img,box=$("eArt");box.textContent="";
   $("eFlip").hidden=!safeImg(c.back);
@@ -727,7 +741,8 @@ window.addEventListener("resize",()=>{if($("zoomDlg").open)fitZoom()});
 function openZoom(){if(!$("eArt").classList.contains("zoomable"))return;zf=null;drawZoom();$("zoomDlg").showModal();fitZoom()}
 $("eArt").onclick=openZoom;
 $("eArt").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openZoom()}};
-$("zImg").onclick=()=>$("zoomDlg").close();$("zClose").onclick=()=>$("zoomDlg").close();
+$("zImg").onclick=()=>{const w=$("zImg").firstElementChild;if(w&&(w._moved||Date.now()-(w._tapAt||0)<700)){w._moved=false;return}$("zoomDlg").close()};
+$("zImg").addEventListener("cardtap",()=>$("zoomDlg").close());$("zClose").onclick=()=>$("zoomDlg").close();
 $("zoomDlg").onclick=e=>{if(e.target===$("zoomDlg"))$("zoomDlg").close()};
 const zStep=d=>{if(zf){zi=(zi+d+zf.length)%zf.length;eBack=false;drawZoom()}else step(d)};
 $("zPrev").onclick=()=>zStep(-1);$("zNext").onclick=()=>zStep(1);

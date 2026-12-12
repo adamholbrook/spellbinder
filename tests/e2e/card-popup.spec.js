@@ -57,3 +57,17 @@ test("enlarged view steps through your cards", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#zTitle")).toHaveText("Two");
 });
+
+test("with a mouse, the enlarged card tilts under the pointer and settles when it leaves", async ({ page }) => {
+  await world(page);
+  await openApp(page, { items: [item(sfCard())] });
+  await page.locator("#grid .card").first().click();
+  await page.locator("#eArt").click();
+  const card = page.locator("#zImg .zwrap");
+  const b = await card.boundingBox();
+  await page.mouse.move(b.x + b.width * 0.8, b.y + b.height * 0.2);
+  await expect.poll(() => card.evaluate(el => el.style.transform)).toContain("rotateY");
+  await page.mouse.move(2, 2);
+  await expect.poll(() => card.evaluate(el => el.style.transform)).toBe("");
+  await expect(page.locator("#zoomDlg")).toBeVisible();
+});

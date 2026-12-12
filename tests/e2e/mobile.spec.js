@@ -22,3 +22,37 @@ test("main screens fit a phone without sideways scrolling", async ({ page }) => 
   await expect(page.locator("#eArt")).toHaveClass(/zoomable/);
   expect(await page.locator("#eArt").evaluate(el => getComputedStyle(el, "::after").content)).toContain("Tap to enlarge"); // touch wording, not "Click"
 });
+
+test("typing doesn't make the phone zoom in, and taps don't wait for a double-tap", async ({ page }) => {
+  await world(page);
+  await openApp(page, { items: [item(sfCard())] });
+  // iOS Safari zooms into any focused text box under 16px.
+  const small = await page.evaluate(() => [...document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea")]
+    .filter(el => parseFloat(getComputedStyle(el).fontSize) < 16).map(el => el.id || el.outerHTML.slice(0, 60)));
+  expect(small).toEqual([]);
+  const slow = await page.evaluate(() => [...document.querySelectorAll("button")].filter(b => getComputedStyle(b).touchAction !== "manipulation").map(b => b.id || b.textContent));
+  expect(slow).toEqual([]);
+});
+
+test("dragging a finger across the enlarged card tilts it, letting go settles it, and only a tap closes it", async ({ page }) => {
+  await world(page);
+  await openApp(page, { items: [item(sfCard())] });
+  await page.locator("#grid .card").first().click();
+  await page.locator("#eArt").click();
+  const card = page.locator("#zImg .zwrap");
+  await expect(card).toBeVisible();
+  const b = await card.boundingBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+
+  await touch("touchStart", cx, cy);
+  for (let i = 1; i <= 6; i++) await touch("touchMove", cx + i * 15, cy - i * 20);
+  await expect.poll(() => card.evaluate(el => el.style.transform)).toContain("rotateY"); // follows the finger
+  await touch("touchEnd");
+  await expect.poll(() => card.evaluate(el => el.style.transform)).toBe(""); // never stuck mid-tilt
+  await page.waitForTimeout(400);
+  await expect(page.locator("#zoomDlg")).toBeVisible(); // a drag isn't a tap
+
+  await page.touchscreen.tap(cx, cy);
+  await expect(page.locator("#zoomDlg")).toBeHidden();
+});
