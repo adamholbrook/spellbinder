@@ -1,5 +1,6 @@
 # Runs the whole test suite on every push and pull request.
 # Database security tests run first: they're fastest and guard the most important rules.
+# Lighthouse runs alongside, scoring the real page for performance, accessibility, best practices and SEO.
 name: Tests
 on:
   push:
@@ -33,4 +34,28 @@ jobs:
         with:
           name: playwright-report
           path: tests/playwright-report
+          retention-days: 14
+
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: npm ci
+      - name: Lighthouse (fails below the budgets in tests/lighthouserc.json)
+        run: npx lhci autorun
+      - name: Keep the Lighthouse report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: tests/lighthouse-report
           retention-days: 14

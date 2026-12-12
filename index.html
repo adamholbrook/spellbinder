@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Spellbinder: a Magic: The Gathering collection tracker, deck builder and games-night companion. Live prices, decks from your own cards, a life counter, game log, and achievements.">
 <title>Spellbinder</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;700&display=swap">
 <style>
@@ -15,7 +16,7 @@
 body{margin:0;background:radial-gradient(900px 420px at 12% -10%,#2b2358 0,transparent 70%),var(--bg);background-color:var(--bg);color:var(--fg);font:15px/1.5 var(--body);min-height:100vh}
 .wrap{max-width:1180px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left));padding-block:20px 60px}
 header{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
-.logo{font:800 24px var(--disp);margin-right:auto}
+.logo{font:800 24px var(--disp);margin:0 auto 0 0}
 @media(max-width:480px){header{gap:8px}header .logo{flex-basis:100%;margin-bottom:4px}header button{flex:1 1 auto}}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-weight:500}
@@ -212,7 +213,7 @@ footer .row{margin-bottom:14px}
 .prrow b{display:block}.prrow .sym img{width:26px;height:26px;filter:invert(1)}.prrow>span:first-child{display:flex;align-items:center;gap:12px;min-width:0}
 #prPaste{width:100%;min-height:180px;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:10px}
 .since{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,var(--panel)),var(--panel));border:1px solid var(--line);border-radius:22px;padding:18px 56px 18px 22px;margin-top:28px;position:relative;animation:sinceIn .5s ease both}
-.since h3{margin:0 0 8px;font:700 16px var(--disp)}.since ul{margin:0;padding-left:18px;line-height:1.7}.since .x{position:absolute;top:14px;right:14px;padding:4px 10px}
+.since h3,.since h2{margin:0 0 8px;font:700 16px var(--disp)}.since ul{margin:0;padding-left:18px;line-height:1.7}.since .x{position:absolute;top:14px;right:14px;padding:4px 10px}
 @keyframes sinceIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 #bdgView{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}#bdgView h3{grid-column:1/-1;margin:10px 0 0;font:700 15px var(--disp);color:var(--dim)}
 .bdg{border:1px solid var(--line);border-radius:16px;padding:14px 10px;text-align:center;background:var(--bg);display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -242,7 +243,7 @@ footer .row{margin-bottom:14px}
 .kwx{background:var(--bg);border-radius:12px;padding:10px 12px;margin:6px 0 10px;line-height:1.5}.rules details{margin-top:6px}.rules summary{cursor:pointer;color:var(--dim)}.rules li{margin:8px 0;line-height:1.5}
 .insights{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px}
 .panel2{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:20px;min-width:0}
-.ihead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.ihead h3{margin:0;font:700 17px var(--disp)}
+.ihead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.ihead h3,.ihead h2{margin:0;font:700 17px var(--disp)}
 .ringwrap{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.ringwrap svg{width:150px;height:150px;flex:none}
 .legend{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;flex:1 1 170px}.legend div{display:flex;align-items:center;gap:8px;font-size:14px;font-variant-numeric:tabular-nums;min-width:0}.legend div>span:not(.nm){flex:none;white-space:nowrap}
 .sw{width:12px;height:12px;border-radius:50%;flex:none}.legend .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc{color:var(--dim);min-width:3ch;text-align:right}
@@ -361,7 +362,7 @@ dialog.scrolled>.dh{border-bottom-color:var(--line)}
 .wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .wcard{border-radius:18px;padding:16px;min-height:130px;display:flex;flex-direction:column;justify-content:space-between;color:#11121d;animation:wIn .5s ease both}
 .wcard:nth-child(n){animation-delay:calc(var(--i,0)*60ms)}
-.wcard .k{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.75}.wcard .big{font:800 30px/1.1 var(--disp);margin:8px 0;overflow-wrap:anywhere}.wcard .sub{font-size:13px;font-weight:600;opacity:.8}.wcard .mp{box-shadow:0 0 0 1px #0005}
+.wcard .k{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#1c1830}.wcard .big{font:800 30px/1.1 var(--disp);margin:8px 0;overflow-wrap:anywhere}.wcard .sub{font-size:13px;font-weight:600;color:#1c1830}.wcard .mp{box-shadow:0 0 0 1px #0005}
 .w1{background:linear-gradient(135deg,#8f7bff,#c3b8ff)}.w2{background:linear-gradient(135deg,#ff9a6b,#ffd29a)}.w3{background:linear-gradient(135deg,#4fd69c,#b6f2d6)}.w4{background:linear-gradient(135deg,#ffe29a,#fff3cf)}
 .w5{background:linear-gradient(135deg,#5ab0ff,#bfe0ff)}.w6{background:linear-gradient(135deg,#ff7a85,#ffc4c9)}.w7{background:linear-gradient(135deg,#c9a0ff,#ead9ff)}.w8{background:linear-gradient(135deg,#9aa0bd,#dfe2f0)}
 .w9{background:linear-gradient(135deg,#ff9ad5,#ffd3ec)}.w10{background:linear-gradient(135deg,#8dfcc8,#d6fff0)}.w11{background:linear-gradient(135deg,#ffb86b,#ffe1bd)}.w12{background:linear-gradient(135deg,#e6d36b,#f6efc0)}
@@ -431,7 +432,7 @@ dialog.scrolled>.dh{border-bottom-color:var(--line)}
 <body>
 <div class="wrap">
 <header>
-  <div class="logo">Spellbinder</div>
+  <h1 class="logo">Spellbinder</h1>
   <button id="badgeBtn" aria-label="Badges">🏆 <span id="badgeN">Badges</span></button>
   <button id="deckBtn">Decks</button>
   <button id="playBtn">Play</button>
@@ -456,8 +457,8 @@ dialog.scrolled>.dh{border-bottom-color:var(--line)}
     <div class="chart" id="chart"></div>
   </section>
   <section class="insights" id="insights" hidden>
-    <div class="panel2"><div class="ihead"><h3>Where the value is</h3><div class="seg" id="brkSeg"><button type="button" data-b="colour">Colour</button><button type="button" data-b="set">Set</button></div></div><div class="ringwrap" id="ring"></div></div>
-    <div class="panel2"><div class="ihead"><h3>Biggest movers</h3></div><div id="movList"></div></div>
+    <div class="panel2"><div class="ihead"><h2>Where the value is</h2><div class="seg" id="brkSeg"><button type="button" data-b="colour">Colour</button><button type="button" data-b="set">Set</button></div></div><div class="ringwrap" id="ring"></div></div>
+    <div class="panel2"><div class="ihead"><h2>Biggest movers</h2></div><div id="movList"></div></div>
     <div class="panel2 says" id="says"></div>
   </section>
   <div class="bar">
@@ -471,7 +472,7 @@ dialog.scrolled>.dh{border-bottom-color:var(--line)}
     <button id="refresh">Refresh prices</button>
   </div>
   <section class="panel2 sets" id="setsSec" hidden>
-    <div class="ihead"><h3>Sets</h3><div class="seg" id="setSeg"><button type="button" data-s="mine">Your sets</button><button type="button" data-s="all">All sets</button></div></div>
+    <div class="ihead"><h2>Sets</h2><div class="seg" id="setSeg"><button type="button" data-s="mine">Your sets</button><button type="button" data-s="all">All sets</button></div></div>
     <input id="setQ" type="search" placeholder="Find a set" aria-label="Find a set" hidden>
     <div class="setlist" id="setList"></div>
     <button type="button" id="setMore" hidden>Show more</button>
@@ -748,7 +749,7 @@ function renderSays(){const el=$("says");if(!el)return;const R=collectionRead();
     if(R.spareKinds)more.push(`<b>Spare copies:</b> ${fmt(R.spare)} cards beyond a playset of 4, across ${R.spareKinds} different cards. Good trade fodder. Tag them "trade binder" so they show up when you Compare.`);
     if(R.avg>3.6)more.push(`Your spells average ${R.avg.toFixed(1)} mana, on the expensive side, so cheap 1–2 mana cards are what decks from this collection will miss first.`);
   }
-  el.innerHTML=`<div class="ihead"><h3>Your collection says…</h3><button type="button" id="saysBtn" aria-expanded="${saysOpen}">${saysOpen?"Less":"More"}</button></div><p>${head}</p>`+
+  el.innerHTML=`<div class="ihead"><h2>Your collection says…</h2><button type="button" id="saysBtn" aria-expanded="${saysOpen}">${saysOpen?"Less":"More"}</button></div><p>${head}</p>`+
     (saysOpen?more.map(x=>`<p>${x}</p>`).join("")+'<p class="meta">Worked out from card types and rules text, so treat it as a rough guide. "Playable" counts up to 4 copies of each card.</p>':"");
   $("saysBtn").onclick=()=>{saysOpen=!saysOpen;lsSet("spellbinder.says",saysOpen?"1":"0");renderSays()};
   el.querySelectorAll("[data-bc]").forEach(b=>b.onclick=()=>{dkForm.cols=b.dataset.bc?b.dataset.bc.split(""):[];dkForm.theme=b.dataset.bt||"";dkForm.size=60;DK=null;$("deckDlg").showModal();if(!D.loaded)loadDecks().catch(()=>{});
@@ -1291,7 +1292,7 @@ async function drawLog(){const v=$("logView");if(!G.loaded){v.innerHTML='<p clas
   const form=GF?`<form class="gform" id="gForm"><div class="top"><label>Date<input type="date" id="gDate" value="${esc(GF.date)}" required></label><label>Format<input id="gFmt" list="gFmts" value="${esc(GF.format)}" maxlength="30"></label></div>
     <div class="meta">${user?(friendIds().length?"Tap a friend to add them, so the game shows up in their log too. Type a name for anyone else.":"Add friends in Friends to pick them here and share games with them. For now, type each player's name."):"Players: type a name, pick who won."}</div>
     ${chips.length?`<div class="gchips">${chips.map(([id,n])=>`<button type="button" class="gchip" data-addf="${esc(id)}"><span class="av">${initial(n)}</span>+ ${esc(n)}</button>`).join("")}</div>`:""}
-    ${GF.players.map((p,i)=>`<div class="pl"><label><input type="radio" name="gWon" value="${i}"${p.won?" checked":""}> Won</label><input class="pn${p.uid?" linked":""}" data-i="${i}" list="gNames" placeholder="Player name" value="${esc(p.uid?pName(p):p.name)}" maxlength="24" required${p.uid?' readonly title="Linked to their Spellbinder account"':""}><input class="deck" data-i="${i}" list="gDecks" placeholder="Deck (optional)" value="${esc(p.deck)}" maxlength="40"><button type="button" data-rmp="${i}"${GF.players.length<=2?" disabled":""} aria-label="Remove player">✕</button></div>`).join("")}
+    ${GF.players.map((p,i)=>`<div class="pl"><label><input type="radio" name="gWon" value="${i}"${p.won?" checked":""} aria-label="Player ${i+1} won"> Won</label><input class="pn${p.uid?" linked":""}" data-i="${i}" list="gNames" placeholder="Player name" aria-label="Player ${i+1} name" value="${esc(p.uid?pName(p):p.name)}" maxlength="24" required${p.uid?' readonly title="Linked to their Spellbinder account"':""}><input class="deck" data-i="${i}" list="gDecks" placeholder="Deck (optional)" aria-label="Player ${i+1} deck" value="${esc(p.deck)}" maxlength="40"><button type="button" data-rmp="${i}"${GF.players.length<=2?" disabled":""} aria-label="Remove player">✕</button></div>`).join("")}
     <div class="row"><button type="button" id="gAddP"${GF.players.length>=6?" disabled":""}>Add player</button><label style="display:flex;align-items:center;gap:6px"><input type="radio" name="gWon" value="-1"${GF.players.every(p=>!p.won)?" checked":""} style="width:auto"> Draw</label></div>
     <label>Note<input id="gNote" maxlength="300" value="${esc(GF.note)}" placeholder="Lyra carried, Ben forgot his trigger"></label>
     <div class="row"><button class="primary">${GF.id?"Save changes":"Save game"}</button><button type="button" id="gCancel">Cancel</button></div></form>`:"";
@@ -1425,7 +1426,7 @@ function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck"
     v.innerHTML=`<div class="dbuild"><h3 style="margin:0;font-family:var(--disp)">Build a deck from your collection</h3>
       <div><div class="meta" style="margin-bottom:6px">Colours (leave all off and it picks your best two)</div><div class="pips">${"WUBRG".split("").map(c=>`<button type="button" class="pip ${c}" data-pc="${c}" aria-pressed="${dkForm.cols.includes(c)}" title="${CNAME[c]}">${c}</button>`).join("")}</div></div>
       <label>Theme (optional)<input id="dkTheme" maxlength="30" value="${esc(dkForm.theme)}" placeholder="angels, elves, flying, lifelink, zombies…"></label>
-      <div class="row"><select id="dkSize" style="width:auto"><option value="60"${dkForm.size===60?" selected":""}>60 cards (normal)</option><option value="40"${dkForm.size===40?" selected":""}>40 cards (quick games)</option></select><button type="button" class="primary" id="dkGo"${n?"":" disabled"}>Build from my cards</button><button type="button" id="dkGoAny"${n?"":" disabled"}>Build, filling gaps with cards I don't own</button></div>
+      <div class="row"><select id="dkSize" style="width:auto" aria-label="Deck size"><option value="60"${dkForm.size===60?" selected":""}>60 cards (normal)</option><option value="40"${dkForm.size===40?" selected":""}>40 cards (quick games)</option></select><button type="button" class="primary" id="dkGo"${n?"":" disabled"}>Build from my cards</button><button type="button" id="dkGoAny"${n?"":" disabled"}>Build, filling gaps with cards I don't own</button></div>
       ${n?'<p class="meta" style="margin:0">"Build from my cards" uses only your collection. The other fills any gaps with cheap cards you don\'t own yet, shown greyed out so you know what to pick up. Basic lands are added for you (they\'re free at most shops). Kitchen-table rules: no format checks.</p>':'<p class="meta" style="margin:0">Add some cards to your collection first.</p>'}</div>
       <details class="dimport"${dkImpOpen?" open":""}><summary>Import a deck from Archidekt, Moxfield or Arena</summary>
         <p class="meta">In Archidekt use Export → Text (Moxfield: Export → Text; Arena: Export) and paste it here. Your sideboard or maybeboard comes in as the deck's sideboard. Nothing is added to your collection; cards you don't own show greyed out.</p>
@@ -2039,7 +2040,7 @@ async function sinceCheck(){let prev=null;try{prev=JSON.parse(lsGet(sKey())||"nu
     for(const f in fr){const was=(prev.fr||{})[f];if(was!=null&&fr[f]>was)L.push(`${esc(FR.names[f]||"Your friend")} added ${fr[f]-was} card${fr[f]-was===1?"":"s"}.`)}
     if(prev.nb!=null&&nb>prev.nb)L.push(`🏆 You unlocked ${nb-prev.nb} new badge${nb-prev.nb===1?"":"s"}.`);
     if(L.length){const h=Math.round((Date.now()-prev.at)/36e5),ago=h<24?`${h} hour${h===1?"":"s"} ago`:`${Math.round(h/24)} day${Math.round(h/24)===1?"":"s"} ago`;
-      const el=$("since");el.innerHTML=`<button type="button" class="x" aria-label="Dismiss">✕</button><h3>Since you were last here <span class="meta" style="font-weight:500">· ${ago}</span></h3><ul>${L.map(x=>`<li>${x}</li>`).join("")}</ul>`;el.hidden=false;el.querySelector(".x").onclick=()=>el.hidden=true}}
+      const el=$("since");el.innerHTML=`<button type="button" class="x" aria-label="Dismiss">✕</button><h2>Since you were last here <span class="meta" style="font-weight:500">· ${ago}</span></h2><ul>${L.map(x=>`<li>${x}</li>`).join("")}</ul>`;el.hidden=false;el.querySelector(".x").onclick=()=>el.hidden=true}}
   lsSet(sKey(),JSON.stringify(now))}
 
 /* after prices are fresh: load play data quietly, then badges and the since-you-were-here card */

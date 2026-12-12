@@ -1,6 +1,6 @@
 # Spellbinder's tests
 
-There are 94 automated checks in two layers. Together they run in about a minute, locally or on every push through GitHub Actions.
+There are 126 automated checks in two layers. Together they run in about a minute, locally or on every push through GitHub Actions.
 
 ```bash
 cd tests
@@ -28,13 +28,14 @@ They load the real `setup.sql`, `friends.sql` and `games.sql` into **PGlite**, a
 
 **Why test here and not through the browser?** The rules live in the database, so that's where they're tested. A bug in the interface can't hide a hole in the database, and these tests run in about a second with no Supabase account. That's shift-left in practice: the cheapest, fastest check sits closest to the thing it protects.
 
-### 2. Browser tests (`e2e/`, 87 tests, about a minute)
+### 2. Browser tests (`e2e/`, 119 tests, about a minute)
 These use **Playwright** to drive the real `index.html` in Chromium the way a person would: clicking, typing, uploading files and reading what's on screen. Each spec file covers one area:
 
 | File | What it proves |
 |---|---|
 | `collection.spec.js` | Searching, choosing a printing, adding, merging duplicates, condition pricing, gain/loss |
 | `card-popup.spec.js` | Foil effect, rules text and keywords, rulings, opening and closing, the enlarged view |
+| `a11y.spec.js` | Accessibility: axe-core scans 16 screens and popups at desktop and phone size against WCAG 2.2 AA and best practices; any violation fails with the rule and element named |
 | `learn.spec.js` | The combat helper's rules engine against 14 known fights (first strike, deathtouch + trample, menace, double strike…), Goldfish dealing, London mulligans, verdicts and the 1,000-hand test, and upgrade paths staying within budget |
 | `import-voice.spec.js` | Importing an Archidekt deck into Decks with its sideboard, adding cards from a typed list, and adding cards by voice (with a stand-in microphone) |
 | `import.spec.js` | The CSV template, Manabox, Moxfield and Archidekt exports, Archidekt deck text with category tags, helpful errors |

@@ -6,10 +6,14 @@
     "test": "npm run test:db && npm run test:e2e",
     "test:e2e": "playwright test",
     "test:db": "node --test db/*.test.mjs",
-    "report": "playwright show-report"
+    "report": "playwright show-report",
+    "test:a11y": "playwright test e2e/a11y.spec.js",
+    "lighthouse": "lhci autorun"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
     "@electric-sql/pglite": "0.3.15",
+    "@lhci/cli": "0.14.0",
     "@playwright/test": "1.63.0",
     "@supabase/supabase-js": "2.119.2"
   }
