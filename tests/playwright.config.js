@@ -10,7 +10,9 @@ module.exports = defineConfig({
   use: { baseURL: "http://localhost:4173", trace: "retain-on-failure", screenshot: "only-on-failure" },
   // Visual baselines live next to the visual tests, one set (made in Playwright's Docker image, see visual.yml)
   snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01 } },
+  // Strict on purpose: rendering is identical inside the Docker image, so tiny colour or layout shifts are real.
+  // (A looser 1% budget let a deliberate accent-colour change through; see the canary note in tests/README.md.)
+  expect: { toHaveScreenshot: { threshold: 0.05, maxDiffPixels: 100 } },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 } }, testIgnore: /mobile\.spec/ },
     { name: "phone", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec/ },
