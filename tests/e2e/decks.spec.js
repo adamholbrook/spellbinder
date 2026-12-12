@@ -38,6 +38,7 @@ test("two-colour decks use dual lands you own, and suggestions open the card", a
   await expect(page.locator("#dkLands")).toContainText("Rugged Highlands");
 
   const view = page.locator("#deckView");
+  await expect(page.locator("#dkUp")).not.toContainText("Working out"); // let background sections settle first
   await view.evaluate(v => (v.scrollTop = v.scrollHeight));
   const y = await view.evaluate(v => v.scrollTop);
   await page.locator("#dkWorth [data-wv]").first().click();
@@ -90,7 +91,7 @@ test.describe("cards you don't own", () => {
     // A tiny collection can't fill a deck on its own; filling with cards you don't own does
     await page.evaluate(() => { DK.cards = []; drawDeck(); });
     await page.click('[data-fill="any"]');
-    await expect(page.locator(".dneed")).toContainText("4 cards missing");
+    await expect(page.locator(".dneed")).toContainText("4 cards missing", { timeout: 10000 }); // Scryfall calls are rate-limited
     const any = await page.evaluate(() => DK.cards.map(c => [c.name, c.n]));
     expect(any).toEqual([["Cheap Cleric", 2], ["Budget Pegasus", 2]]); // cheapest first, 2 copies each
     await expect(page.locator(".drow.need", { hasText: "Cheap Cleric" })).toContainText("You don't own this yet · need 2");

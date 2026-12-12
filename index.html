@@ -300,7 +300,7 @@ button,a,select,label,summary,[role=button],[data-id],[data-z],.mov,.mini{touch-
 @media(max-width:560px){.recn{font-size:38px}.vn{font-size:16px}.nline{padding-left:12px}.vgame::before{left:-20px}}
 /* Full-screen views: scroll the whole width (scrollbar at the window edge, like the main page) and centre the
    content with padding instead of a max-width column. The negative margin cancels the dialog's side padding. */
-#logView,#deckView,#setView,#packView,#preView{--g:max(12px,env(safe-area-inset-left));--w:1100px;max-width:none;width:auto;margin-inline:calc(-1 * var(--g));padding-inline:max(var(--g),calc((100% - var(--w)) / 2 + var(--g)))}
+#logView,#combatView,#deckView,#setView,#packView,#preView,#fishView{--g:max(12px,env(safe-area-inset-left));--w:1100px;max-width:none;width:auto;margin-inline:calc(-1 * var(--g));padding-inline:max(var(--g),calc((100% - var(--w)) / 2 + var(--g)))}
 #setView{--w:1200px}#preView{--w:1000px}
 /* Enlarged card header: let a long card or set name wrap instead of being clipped */
 .zoomtop .ztl{white-space:normal;overflow:visible}.zoomtop #zTitle{white-space:normal;overflow-wrap:anywhere}.ztl .linkish{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
@@ -383,6 +383,49 @@ dialog.scrolled>.dh{border-bottom-color:var(--line)}
 .balts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.balts button{padding:2px 8px;font-size:12px;border-radius:99px}.bfoil.on{background:var(--foil);color:#11121d;border:0}
 @media(prefers-reduced-motion:reduce){.bmic button.on{animation:none}}
 .dpick:empty{display:none}
+/* Goldfish */
+#fishDlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:12px max(12px,env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 120%,#2a2350 0%,var(--bg) 60%)}
+#fishDlg[open]{display:flex;flex-direction:column;gap:12px}
+.fwrap{display:grid;gap:14px;padding-bottom:20px}
+.fbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.fhint{margin:0}
+.fverdict{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+.fverdict .fv{font:800 18px var(--disp);white-space:nowrap}.fverdict.keep{border-color:color-mix(in srgb,var(--up) 50%,var(--line))}.fverdict.keep .fv{color:var(--up)}
+.fverdict.risky{border-color:#ffe29a80}.fverdict.risky .fv{color:#ffe29a}.fverdict.mull{border-color:color-mix(in srgb,var(--down) 50%,var(--line))}.fverdict.mull .fv{color:var(--down)}
+.fhand{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(128px,28vw),1fr));gap:12px;perspective:1400px}
+.fc{all:unset;cursor:pointer;display:block;aspect-ratio:745/1040;border-radius:4.8% / 3.5%;position:relative;transition:transform .18s ease,filter .18s}
+.fc:hover{transform:translateY(-6px) rotate(-1deg)}.fc:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.fc.bottom{transform:translateY(10px) scale(.94);filter:grayscale(.8) brightness(.55)}.fc.bottom::after{content:"Bottom";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#11121de6;color:#fff;font:800 13px var(--disp);padding:4px 10px;border-radius:99px}
+.fcin{position:absolute;inset:0;transform-style:preserve-3d;animation:fdeal .75s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*110ms)}
+.fc.still .fcin{animation:none}
+.fcb,.fcf{position:absolute;inset:0;border-radius:4.8% / 3.5%;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;box-shadow:0 10px 24px -10px #000}
+.fcf img{width:100%;height:100%;display:block;object-fit:cover}
+.fcb{transform:rotateY(180deg);background:radial-gradient(circle at 50% 50%,#ffe29a 0 7%,transparent 7.5%),repeating-conic-gradient(from 0deg,#3a2f7a 0 10deg,#2a2160 10deg 20deg),#2a2160;border:6px solid #17142e;display:grid;place-items:center}
+.fcb i{font-style:normal;font:800 clamp(18px,4vw,34px) var(--disp);color:#11121d;position:relative;top:-1px}
+.fcb::before{content:"";position:absolute;inset:8%;border:2px solid #ffe29a66;border-radius:40%/30%}
+.fbasic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:100%;background:var(--raised);font:800 14px var(--disp);color:var(--fg);text-align:center;padding:8px}.fbasic .msym{width:44px;height:44px}
+.fbasic.LW{background:linear-gradient(160deg,#4a4532,#2b2a20)}.fbasic.LU{background:linear-gradient(160deg,#25406a,#172338)}.fbasic.LB{background:linear-gradient(160deg,#3a3140,#1d1a22)}.fbasic.LR{background:linear-gradient(160deg,#5a2a20,#2c1612)}.fbasic.LG{background:linear-gradient(160deg,#21492f,#13261a)}
+@keyframes fdeal{0%{transform:translate3d(-30vw,-45vh,0) rotateY(180deg) rotateZ(-25deg) scale(.55);opacity:0}25%{opacity:1}70%{transform:translate3d(0,-14px,0) rotateY(10deg) rotateZ(2deg) scale(1.04)}100%{transform:none}}
+.fsim{display:grid;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px}.fsim>button{justify-self:start}
+.simbar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--raised)}.simbar span{height:100%}.simbar .keep,.simk i.keep{background:var(--up)}.simbar .risky,.simk i.risky{background:#ffe29a}.simbar .mull,.simk i.mull{background:var(--down)}
+.simk{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}.simk i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+@media(prefers-reduced-motion:reduce){.fcin{animation:none}}
+/* Upgrade paths */
+.uplist{display:grid;gap:8px}.upr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
+.upo,.upi{display:flex;gap:10px;align-items:center;min-width:0}.upo img,.upi img{width:40px;border-radius:3px;flex:none}.upo>div,.upi>div{display:flex;flex-direction:column;min-width:0}.upo b,.upi b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upo{opacity:.7}.upo b{text-decoration:line-through;text-decoration-color:var(--down)}.upi b{color:var(--up)}.uparrow{font:800 18px var(--disp);color:var(--dim)}
+@media(max-width:640px){.upr{grid-template-columns:minmax(0,1fr) auto}.uparrow{display:none}.upi{grid-column:1}.upr>button{grid-column:2;grid-row:1/3}}
+/* Combat helper */
+.cbwrap{display:grid;gap:12px;padding-bottom:20px}.cbgrid{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:start}.cbvs{align-self:center;font:800 18px var(--disp);color:var(--dim)}
+.cbgrid .lbl{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}.cbgrid>div>button{margin-top:8px}
+.cbslot{display:flex;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:8px}.cbslot img{width:92px;border-radius:5px;flex:none;align-self:flex-start}
+.cbph{width:92px;aspect-ratio:745/1040;border-radius:6px;background:var(--raised);display:grid;place-items:center;font-size:28px;color:var(--dim);flex:none}
+.cbf{display:grid;gap:8px;min-width:0;flex:1}.cbn{flex:1;min-width:0}.cbx{flex:none}.cbpt{display:flex;gap:8px}.cbpt label{font-size:12px;color:var(--dim);display:grid;gap:3px}.cbpt input{width:80px}
+.cbkw{display:flex;flex-wrap:wrap;gap:5px}.cbk{padding:3px 9px;border-radius:99px;font-size:12px;opacity:.7}.cbk[aria-pressed=true]{opacity:1;background:var(--accent);color:#11121d;border-color:var(--accent);font-weight:700}
+.cbres{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:8px}
+.cbout{display:flex;flex-wrap:wrap;gap:8px}.cbout span{font:800 14px var(--disp);padding:6px 12px;border-radius:99px}.cbout .dies{background:color-mix(in srgb,var(--down) 22%,transparent);color:var(--down)}.cbout .lives{background:color-mix(in srgb,var(--up) 20%,transparent);color:var(--up)}
+.cbout .pl{background:color-mix(in srgb,#ffb86b 22%,transparent);color:#ffb86b}.cbout .ll{background:color-mix(in srgb,#8dfcc8 18%,transparent);color:#8dfcc8}
+.cbsteps{margin:0;padding-left:20px;line-height:1.6}.cbnote{margin:0;padding:8px 10px;border-radius:10px;background:var(--raised);font-size:14px}
+@media(max-width:700px){.cbgrid{grid-template-columns:minmax(0,1fr)}.cbvs{justify-self:center}.cbslot img,.cbph{width:70px}}
 </style>
 </head>
 <body>
@@ -484,14 +527,15 @@ dialog.scrolled>.dh{border-bottom-color:var(--line)}
     <div id="sentWrap" hidden><h3>Waiting for them to accept</h3><div class="flist" id="sentList"></div></div>
   </div>
 </dialog>
-<dialog id="playDlg" aria-label="Play"><div class="ptop"><div class="seg" id="playTabs"><button type="button" data-pt="life">Life counter</button><button type="button" data-pt="log">Game log</button></div><button type="button" data-close>Close</button></div>
-  <div id="lifeView"></div><div id="logView" hidden></div>
+<dialog id="playDlg" aria-label="Play"><div class="ptop"><div class="seg" id="playTabs"><button type="button" data-pt="life">Life counter</button><button type="button" data-pt="log">Game log</button><button type="button" data-pt="combat">Combat</button></div><button type="button" data-close>Close</button></div>
+  <div id="lifeView"></div><div id="logView" hidden></div><div id="combatView" hidden></div>
 </dialog>
 <dialog id="deckDlg" aria-label="Decks"><div class="ptop"><h2 id="dkTitle" style="margin:0;font-family:var(--disp)">Decks</h2><button type="button" data-close>Close</button></div><div id="deckView"></div></dialog>
 <dialog id="setDlg" aria-label="Set"><div class="ptop"><div class="sethead"><span class="sym" id="sdSym"></span><div><h2 id="sdName" style="margin:0;font-family:var(--disp)"></h2><div class="meta" id="sdCount"></div></div></div><button type="button" data-close>Close</button></div>
   <div id="setView"></div></dialog>
 <dialog id="packDlg" aria-label="Packs"><div class="ptop"><h2 id="pkTitle" style="margin:0;font-family:var(--disp)">Packs</h2><button type="button" data-close>Close</button></div><div id="packView"></div></dialog>
 <dialog id="badgeDlg" aria-label="Badges"><div class="dh"><div><h2 style="margin:0">Badges</h2><div class="meta" id="bdgCount"></div></div><button data-close>Close</button></div><div id="bdgView"></div></dialog>
+<dialog id="fishDlg" aria-label="Goldfish"><div class="ptop"><h2 id="fishTitle" style="margin:0;font-family:var(--disp)">Goldfish</h2><button type="button" data-close>Close</button></div><div id="fishView"></div></dialog>
 <dialog id="wrapDlg" aria-label="Spellbinder Wrapped"><div class="dh"><div><h2 style="margin:0" id="wrapTitle">Spellbinder Wrapped</h2><div class="meta" id="wrapSub"></div></div><button data-close>Close</button></div><div id="wrapView"></div></dialog>
 <div id="bdgPop" popover="manual" aria-live="polite"></div>
 <dialog id="preDlg" aria-label="Pre-made decks"><div class="ptop"><h2 id="prTitle" style="margin:0;font-family:var(--disp)">Pre-made decks</h2><button type="button" data-close>Close</button></div><div id="preView"></div></dialog>
@@ -935,7 +979,7 @@ document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("di
 /* Tap the dimmed backdrop to close any popup. Full-screen views (Play, Decks, Set, Packs, Pre-made) have no backdrop,
    and the enlarged card closes on its own tap, so they're left out. New popups get this automatically. */
 document.querySelectorAll("dialog").forEach(d=>d.addEventListener("scroll",()=>d.classList.toggle("scrolled",d.scrollTop>4),{passive:true}));
-const FULL=new Set(["playDlg","deckDlg","setDlg","packDlg","preDlg","zoomDlg"]);
+const FULL=new Set(["fishDlg","playDlg","deckDlg","setDlg","packDlg","preDlg","zoomDlg"]);
 for(const d of document.querySelectorAll("dialog")){if(FULL.has(d.id))continue;let downOut=false;
   const out=e=>{if(e.target!==d)return false;const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
   d.addEventListener("pointerdown",e=>downOut=out(e));d.addEventListener("click",e=>{if(downOut&&out(e))d.close();downOut=false})}
@@ -1299,14 +1343,14 @@ $("logView").addEventListener("click",async e=>{const b=e.target.closest("button
   if(b.dataset.ge){const g=G.mine.find(x=>x.id===b.dataset.ge);if(g){GF=JSON.parse(JSON.stringify(g));drawLog();$("logView").scrollTop=0}}
   if(b.dataset.gd){if(gDelArm!==b.dataset.gd){gDelArm=b.dataset.gd;b.textContent="Tap again to delete";setTimeout(()=>{if(gDelArm===b.dataset.gd){gDelArm="";b.textContent="Delete"}},3000);return}
     gDelArm="";try{await delGame(b.dataset.gd);toast("Game deleted");drawLog()}catch(x){toast(x.message||"Couldn't delete.")}}});
-function setPT(t){document.querySelectorAll("#playTabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.pt===t));$("lifeView").hidden=t!=="life";$("logView").hidden=t!=="log";lsSet("spellbinder.playTab",t);t==="life"?drawLife():drawLog()}
+function setPT(t){if(!["life","log","combat"].includes(t))t="life";document.querySelectorAll("#playTabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.pt===t));$("lifeView").hidden=t!=="life";$("logView").hidden=t!=="log";$("combatView").hidden=t!=="combat";lsSet("spellbinder.playTab",t);t==="life"?drawLife():t==="log"?drawLog():drawCombat()}
 $("playTabs").onclick=e=>{const b=e.target.closest("[data-pt]");if(b)setPT(b.dataset.pt)};
 $("playBtn").onclick=()=>{G.loaded=false;if(!D.loaded)loadDecks().catch(()=>{});if(L.p[0]&&/^you$/i.test(L.p[0].name)&&user){L.p[0].name=FR.me||"You";L.p[0].uid=user.id;saveL()}$("playDlg").showModal();setPT(lsGet("spellbinder.playTab")||"life")};
 
 
 /* Deck builder: casual decks built only from your own collection, plus "cards worth getting" from Scryfall */
 const CNAME={W:"White",U:"Blue",B:"Black",R:"Red",G:"Green"},BASIC={W:"Plains",U:"Island",B:"Swamp",R:"Mountain",G:"Forest"};
-let dkImpOpen=false,D={list:[],loaded:false},DK=null,dkForm={cols:[],theme:"",size:60},WORTH=new Map(),zWho="";
+let dkBudget=5,dkUpKeep=null,dkImpOpen=false,D={list:[],loaded:false},DK=null,dkForm={cols:[],theme:"",size:60},WORTH=new Map(),zWho="";
 const DKEY="spellbinder.decks";
 /* Decks can hold cards you don't own. They're stored as name + Scryfall id like any other card; their details are
    fetched from Scryfall into DCARD when the deck opens, and "owned / need" is worked out live from your collection. */
@@ -1403,15 +1447,17 @@ function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck"
   const sec=(title,rows)=>rows.length?`<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a,r)=>a+r.n,0)})</span></h3>${rows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n<maxCopies(d,r.c)?"":" disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one to the sideboard" aria-label="Move one ${esc(r.name)} to the sideboard">⇣</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}</div>`:"";
   const cre=I.rows.filter(r=>r.c&&/\bCreature\b/.test(r.c.type)&&!isLand(r.c)),sp=I.rows.filter(r=>!(r.c&&(/\bCreature\b/.test(r.c.type)||isLand(r.c))));
   const inDeck=new Set(d.cards.map(c=>fname(c.name))),spare=[...P.values()].filter(x=>!inDeck.has(fname(x.name))&&(isLand(x.it.card)?landFits(x.it.card,d.cols):fits(x.it.card,d.cols))).sort((a,b)=>(themeHit(b.it.card,d.theme)-themeHit(a.it.card,d.theme))||((b.it.card.roles||[]).length-(a.it.card.roles||[]).length));
-  const keepW=DK&&$("dkWorth")&&v.dataset.deck===d.id?$("dkWorth").innerHTML:"",keepL=$("dkLands")&&v.dataset.deck===d.id?$("dkLands").innerHTML:"";v.dataset.deck=d.id;dkSig=ownSig();
+  const keepU=$("dkUp")&&v.dataset.deck===d.id?$("dkUp").innerHTML:"",keepW=DK&&$("dkWorth")&&v.dataset.deck===d.id?$("dkWorth").innerHTML:"",keepL=$("dkLands")&&v.dataset.deck===d.id?$("dkLands").innerHTML:"";v.dataset.deck=d.id;dkSig=ownSig();
   v.innerHTML=`<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name"><button type="button" id="dkBack">‹ All decks</button>${saved?`<button type="button" id="dkDel">Delete</button>`:`<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
     <div class="dbar"><p class="meta" style="margin:0">${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total!==d.size?` (aim for ${d.size})`:""}${NE.n?` · ${I.total-NE.n} owned`:""}${saved?" · saved, changes save automatically":" · not saved yet"}</p>
-      <div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV==="list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV==="curve"}">Curve</button></div></div>
+      <span class="row"><button type="button" id="dkFish" title="Shuffle and draw a sample opening hand">🐟 Goldfish</button><div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV==="list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV==="curve"}">Curve</button></div></span></div>
     ${NE.n?`<div class="dneed"><span>${NE.n} card${NE.n===1?"":"s"} missing${NE.gbp?` · about ${gbp(NE.gbp)}`:""}</span><button type="button" class="primary" data-wishall="1">Add missing to wishlist</button></div>`:""}
     ${I.total<d.size?`<div class="dfill"><span>${d.size-I.total} short of ${d.size}. Fill the gaps with:</span><button type="button" data-fill="own">Cards I own</button><button type="button" data-fill="any">Cards I don't own (cheapest first)</button></div>`:""}
     <div class="dstats"><div><div class="meta">Mana curve</div><div class="curve">${I.curve.map((k,i)=>`<div><span>${k||""}</span><i style="height:${k/mx*70}px"></i>${i===6?"6+":i}</div>`).join("")}</div></div>
       <div><div class="meta">Makeup</div><table style="width:100%;font-size:14px">${Object.entries(I.types).filter(([,k])=>k).map(([t,k])=>`<tr><td>${t}</td><td style="text-align:right">${k}</td></tr>`).join("")}<tr><td>Removal</td><td style="text-align:right">${I.rem}</td></tr><tr><td>Card draw</td><td style="text-align:right">${I.draw}</td></tr><tr><td>Ramp</td><td style="text-align:right">${I.ramp}</td></tr><tr><td>Average mana value</td><td style="text-align:right">${I.avg.toFixed(1)}</td></tr></table></div>
       <div class="dtips"><div class="meta">Tips</div>${tips.map(x=>`<p>${esc(x)}</p>`).join("")}</div></div>
+    <div class="dsec dup"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Upgrade paths</h3><label class="meta">Budget <select id="dkBudget" style="width:auto">${[2,5,10,20].map(b=>`<option value="${b}"${b===dkBudget?" selected":""}>£${b}</option>`).join("")}</select></label></div>
+      <p class="meta">Specific swaps that make this deck better: the weakest card out, a better one in, and why. Cards you already own are free upgrades, so they come first.</p><div id="dkUp"><p class="meta">Working out swaps…</p></div></div>
     ${DKV==="curve"?curveView(d,I,P):`${sec("Creatures",cre)}${sec("Spells",sp)}
     <div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${I.lrows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n<maxCopies(d,r.c)?"":" disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one to the sideboard" aria-label="Move one ${esc(r.name)} to the sideboard">⇣</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}${"WUBRG".split("").filter(c=>d.cols.includes(c)||d.lands[c]).map(c=>`<div class="drow"><span class="lsym ${c}">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">Basic land for ${CNAME[c].toLowerCase()} mana</span></span><span class="qc"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c]}</span><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>`}
     ${sideHtml(d,P)}
@@ -1426,12 +1472,13 @@ function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck"
       box.innerHTML=l.length?`<div class="meta" style="margin:10px 0 4px">Not in your collection</div>`+l.map(c=>`<div class="drow need">${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${esc(c.type)} · ${gbp(unit(c,c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0])?.v)}</span></span><button type="button" data-sadd="${esc(c.id)}">Add</button></div>`).join(""):""}catch(e){if($("dkAny"))box.innerHTML='<p class="meta">No other cards match.</p>'}},400)};
   pick();$("dkFind").oninput=()=>{pick();anyFind()};D.spare=spare;
   $("dkName").onchange=e=>{d.name=e.target.value.trim().slice(0,40)||"Untitled deck";autosave()};
-  $("dkBack").onclick=()=>{DK=null;drawDeck()};
+  $("dkBack").onclick=()=>{DK=null;drawDeck()};$("dkFish").onclick=()=>openFish(d);
   if($("dkSave"))$("dkSave").onclick=async()=>{try{d.name=$("dkName").value.trim()||d.name;await saveDeck(cleanDeck(d));DK=D.list.find(x=>x.id===d.id);toast("Deck saved");pop("Saved");drawDeck()}catch(x){toast(x.message||"Couldn't save the deck.")}};
   if($("dkDel"))$("dkDel").onclick=async e=>{const b=e.target;if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Tap again to delete";setTimeout(()=>{b.dataset.arm="";b.textContent="Delete"},3000);return}
     try{await delDeck(d.id);DK=null;toast("Deck deleted");drawDeck()}catch(x){toast(x.message||"Couldn't delete.")}};
-  if(keepW)$("dkWorth").innerHTML=keepW;if(keepL&&$("dkLands"))$("dkLands").innerHTML=keepL;
-  loadWorth(d);fetchDeckCards(d)}
+  if(keepW)$("dkWorth").innerHTML=keepW;if(keepU)$("dkUp").innerHTML=keepU;if(keepL&&$("dkLands"))$("dkLands").innerHTML=keepL;
+  $("dkBudget").onchange=e=>{dkBudget=+e.target.value;loadUpgrades(d)};
+  fetchDeckCards(d);loadWorth(d).finally(()=>loadUpgrades(d))}
 /* Sideboard: substitutions kept with the deck but not counted in it */
 function sideHtml(d,P){const side=d.side||[];if(!side.length)return"";const n=side.reduce((a,c)=>a+c.n,0);
   return`<div class="dsec dside"><h3>Sideboard <span class="meta">(${n})</span></h3><p class="meta" style="margin-top:0">Substitutions you can swap in. They don't count towards the ${d.size}.</p>${side.map((o,k)=>{const x=P.get(fname(o.name)),c=cardOf(o,P),own_=x?x.owned:0;
@@ -1514,6 +1561,88 @@ $("bulk").addEventListener("click",async e=>{const b=e.target.closest("button");
   else if(b.dataset.bpick){q.name=b.dataset.bpick;q.status="looking";drawBulk();try{const j=await api("/cards/named?exact="+encodeURIComponent(q.name));if(!j||!j.id)throw new Error("no match");q.card=slim(j);q.status="ok";if(!q.card.finishes.includes(q.fin))q.fin=q.card.finishes[0]}catch(_){q.status="none"}drawBulk()}});
 $("bulkBtn").onclick=()=>{const v=$("bulk"),open=v.hidden;v.hidden=!open;$("bulkBtn").setAttribute("aria-expanded",open);if(open)drawBulk();else if(bOn)bStop()};
 $("addDlg").addEventListener("close",()=>{if(bOn)bStop()});
+/* Upgrade paths: rank the deck's cards by how much they do (theme, removal / draw / ramp, sensible cost), then pair the
+   weakest with cards that fill what the deck lacks. Owned cards cost nothing; the rest stay within the budget. */
+function cardWorth(c,d){if(!c)return 0;const r=c.roles||[],t=d.theme;let s=0;if(themeHit(c,t))s+=5;if(r.includes("removal"))s+=3;if(r.includes("draw"))s+=1.6;if(r.includes("ramp"))s+=1.2;if(r.includes("counter"))s+=.8;
+  if(/\bCreature\b/.test(c.type))s+=1;s+={mythic:.7,rare:.5,uncommon:.25}[c.rarity]||0;if((c.cmc||0)>4)s-=((c.cmc||0)-4)*.7;if((c.cmc||0)<=2&&/\bCreature\b/.test(c.type))s+=.4;return s}
+function weakWhy(c,d){const r=c.roles||[],bits=[];if(!r.length&&!themeHit(c,d.theme))bits.push(d.theme?`not part of the ${d.theme} plan`:"doesn't remove, draw or ramp");if((c.cmc||0)>=5)bits.push(`costs ${c.cmc}`);return bits.length?bits.join(", "):"one of the weakest cards here"}
+async function loadUpgrades(d){const box=$("dkUp");if(!box)return;const P=pool(),I=deckInfo(d),inD=new Set(d.cards.map(o=>fname(o.name)));
+  const weak=d.cards.map(o=>({o,c:cardOf(o,P)})).filter(x=>x.c&&!isLand(x.c)&&x.o.why!=="Commander").map(x=>({...x,w:cardWorth(x.c,d)})).sort((a,b)=>a.w-b.w);
+  const needRem=I.rem<({40:3,60:5,100:8}[d.size]||5),needEarly=I.curve[1]+I.curve[2]<({40:6,60:10,100:12}[d.size]||10),price=c=>unit(c,(c.finishes||["nonfoil"]).includes("nonfoil")?"nonfoil":c.finishes[0])?.v;
+  const ownC=[...P.values()].filter(x=>!inD.has(fname(x.name))&&!isLand(x.it.card)&&fits(x.it.card,d.cols)).map(x=>({c:x.it.card,own:true,w:cardWorth(x.it.card,d)}));
+  /* reuse the searches "Cards worth getting" already made (cached), plus at most one more for cheap early plays,
+     so upgrades never queue up Scryfall calls in front of things you click */
+  const ci=(d.cols.join("")||"c").toLowerCase(),base=`id<=${ci} -t:land game:paper usd<=4 `,t=d.theme.toLowerCase().replace(/[^a-z' -]/g,"").trim(),w=t.replace(/s$/,"");
+  let web=[];try{const qs=[t?base+`(t:"${w}" or kw:"${t}" or o:"${w}")`:needRem?base+"otag:removal":base+"t:creature",needEarly?base+"t:creature cmc<=2":""].filter(Boolean);
+    for(const q of qs){const {list}=await sfList([q]);web.push(...list)}}catch(e){}
+  if(DK!==d||!$("dkUp"))return;const ownd=new Set(own().map(i=>fname(i.card.name)));
+  const cand=[...ownC,...web.filter(c=>!inD.has(fname(c.name))&&!ownd.has(fname(c.name))&&fits(c,d.cols)).map(c=>({c,own:false,w:cardWorth(c,d)}))];
+  const seen=new Set(),uniq=cand.filter(x=>!seen.has(fname(x.c.name))&&seen.add(fname(x.c.name)));
+  /* what the deck needs most decides what goes in first */
+  const need=x=>{const r=x.c.roles||[];return(needRem&&r.includes("removal")?3:0)+(needEarly&&(x.c.cmc||0)<=2&&/\bCreature\b/.test(x.c.type)?2:0)+(themeHit(x.c,d.theme)?1.5:0)};
+  uniq.sort((a,b)=>(b.own-a.own)||(need(b)+b.w)-(need(a)+a.w)||((price(a.c)??99)-(price(b.c)??99)));
+  const swaps=[],used=new Set();let spent=0;
+  for(const x of uniq){if(swaps.length>=6)break;const p=x.own?0:price(x.c);if(p==null||spent+p>dkBudget)continue;
+    const out=weak.find(y=>!used.has(y.o.name)&&y.w<x.w+need(x)-.3);if(!out)break;used.add(out.o.name);spent+=p;swaps.push({out,inC:x.c,own:x.own,p})}
+  dkUpKeep=swaps;
+  box.innerHTML=swaps.length?`<div class="uplist">${swaps.map((s,k)=>`<div class="upr"><div class="upo">${s.out.c.img?`<img src="${esc(s.out.c.img)}" alt="">`:""}<div><span class="meta">Out</span><b>${esc(s.out.o.name)}</b><span class="meta">${esc(weakWhy(s.out.c,d))}</span></div></div><span class="uparrow" aria-hidden="true">→</span>
+      <div class="upi">${s.inC.img?`<img src="${esc(s.inC.img)}" alt="">`:""}<div><span class="meta">In · ${s.own?"you own it":gbp(s.p)}</span><b>${esc(s.inC.name)}</b><span class="meta">${esc(whyOf(s.inC,d.theme))}${s.inC.cmc!=null?` · ${s.inC.cmc} mana`:""}</span></div></div>
+      <button type="button" class="primary" data-upgo="${k}">Swap</button></div>`).join("")}</div><p class="meta">${swaps.length} swap${swaps.length===1?"":"s"} for ${spent?gbp(spent):"nothing (all from your collection)"}${needRem?" · this deck is short on removal":""}${needEarly?" · and on cheap early plays":""}.</p>`
+    :`<p class="meta">No clear upgrades within £${dkBudget}. ${dkBudget<20?"Try a bigger budget, or ":""}it may already be in good shape.</p>`}
+/* Combat helper: an exact, rules-based answer to "what happens if I block with this?" for the common combat keywords.
+   Cards are looked up on Scryfall for power, toughness and keywords; everything can be tweaked for pumps and counters. */
+const CKW=["Flying","Reach","Menace","First strike","Double strike","Deathtouch","Trample","Lifelink","Indestructible","Defender"];
+const cbSlot=()=>({name:"",img:"",p:2,t:2,kw:new Set(),loading:false,err:""});let CB={att:Object.assign(cbSlot(),{name:"Attacker"}),blk:[Object.assign(cbSlot(),{name:"Blocker"})]};
+async function cbLoad(slot,name){slot.loading=true;slot.err="";drawCombat();
+  try{let j=await api("/cards/named?exact="+encodeURIComponent(name));if(!j||!j.id)j=await api("/cards/named?fuzzy="+encodeURIComponent(name));if(!j||!j.id)throw new Error("Couldn't find that card.");
+    const f=j.card_faces?j.card_faces[0]:j;if(f.power==null){slot.err=`${j.name} isn't a creature, so it can't fight. Set power and toughness yourself if it becomes one.`}
+    slot.name=j.name;slot.img=(j.image_uris||f.image_uris||{}).normal||"";slot.p=parseInt(f.power)||0;slot.t=parseInt(f.toughness)||0;slot.kw=new Set((j.keywords||[]).map(k=>CKW.find(x=>x.toLowerCase()===k.toLowerCase())).filter(Boolean))}
+  catch(e){slot.err=e.message||"Couldn't look that card up."}slot.loading=false;drawCombat()}
+function resolveCombat(A,Bs){const has=(x,k)=>x.kw.has(k),steps=[],out={playerDmg:0,gain:{att:0,blk:0},dead:new Set(),notes:[]},nm=x=>x.name||"Creature";
+  if(has(A,"Defender")){out.notes.push(`${nm(A)} has defender, so it can't attack.`);return out}
+  let blk=Bs.filter(b=>{if(has(A,"Flying")&&!has(b,"Flying")&&!has(b,"Reach")){out.notes.push(`${nm(b)} can't block: ${nm(A)} has flying, and only creatures with flying or reach can block it.`);return false}return true});
+  if(has(A,"Menace")&&blk.length===1){out.notes.push(`${nm(A)} has menace, so it can't be blocked by just one creature. It's unblocked.`);blk=[]}
+  const st=new Map([A,...blk].map(x=>[x,{dmg:0,dt:false}])),alive=x=>!out.dead.has(x);
+  if(!blk.length){const m=has(A,"Double strike")?2:1,d=A.p*m;out.playerDmg=d;if(has(A,"Lifelink"))out.gain.att=d;steps.push(`Unblocked: ${nm(A)} deals ${d} damage to the defending player${m===2?" (double strike hits twice)":""}${has(A,"Lifelink")?`, and its controller gains ${d} life (lifelink)`:""}.`);out.steps=steps;return out}
+  const fsAny=[A,...blk].some(x=>has(x,"First strike")||has(x,"Double strike")),phases=fsAny?["first","regular"]:["regular"];
+  const acts=(x,ph)=>ph==="first"?has(x,"First strike")||has(x,"Double strike"):!has(x,"First strike")||has(x,"Double strike");
+  for(const ph of phases){if(!alive(A)&&blk.every(b=>!alive(b)))break;const lines=[],deal=[];
+    if(alive(A)&&acts(A,ph)&&A.p>0){let left=A.p;const live=blk.filter(alive);
+      live.forEach((b,i)=>{const s=st.get(b),need=has(A,"Deathtouch")?1:Math.max(0,b.t-s.dmg),give=i===live.length-1&&!has(A,"Trample")?left:Math.min(left,need);if(give>0){deal.push([A,b,give]);left-=give}});
+      if(left>0&&has(A,"Trample"))deal.push([A,"player",left])}
+    for(const b of blk)if(alive(b)&&acts(b,ph)&&b.p>0&&alive(A))deal.push([b,A,b.p]);
+    for(const [src,tgt,n] of deal){if(tgt==="player"){out.playerDmg+=n;lines.push(`${nm(src)} tramples over for ${n} to the defending player.`)}else{const s=st.get(tgt);s.dmg+=n;if(has(src,"Deathtouch"))s.dt=true;lines.push(`${nm(src)} deals ${n} to ${nm(tgt)}${has(src,"Deathtouch")?" (deathtouch: any damage is lethal)":""}.`)}
+      if(has(src,"Lifelink")){if(src===A)out.gain.att+=n;else out.gain.blk+=n}}
+    const died=[];for(const x of [A,...blk]){if(!alive(x))continue;const s=st.get(x);if((s.dmg>=x.t&&x.t>=0&&s.dmg>0||s.dt&&s.dmg>0)&&!has(x,"Indestructible")){out.dead.add(x);died.push(x)}else if(s.dmg>=x.t&&s.dmg>0&&has(x,"Indestructible"))lines.push(`${nm(x)} takes lethal damage but is indestructible, so it survives.`)}
+    if(died.length)lines.push(`${died.map(nm).join(" and ")} ${died.length>1?"die":"dies"}${ph==="first"&&phases.length>1?" before dealing regular damage":""}.`);
+    steps.push(`${phases.length>1?(ph==="first"?"First-strike damage: ":"Regular damage: "):""}${lines.join(" ")||"No damage is dealt."}`)}
+  if(out.gain.att)steps.push(`Lifelink: the attacking player gains ${out.gain.att} life.`);if(out.gain.blk)steps.push(`Lifelink: the defending player gains ${out.gain.blk} life.`);
+  out.steps=steps;out.blk=blk;return out}
+function cbSlotHtml(x,role,i){return`<div class="cbslot" data-cbs="${role}${i!=null?":"+i:""}">${x.img?`<img src="${esc(x.img)}" alt="">`:'<span class="cbph">⚔</span>'}
+  <div class="cbf"><div class="row" style="flex-wrap:nowrap"><input class="cbn" list="cbNames" value="${esc(x.name)}" placeholder="Type a card name" aria-label="${role==="att"?"Attacker":"Blocker"} card">${role==="blk"?`<button type="button" class="cbx" aria-label="Remove blocker">✕</button>`:""}</div>
+    ${x.loading?'<span class="meta">Looking it up…</span>':x.err?`<span class="meta" style="color:var(--down)">${esc(x.err)}</span>`:""}
+    <div class="cbpt"><label>Power<input type="number" class="cbp" value="${x.p}" min="0" max="99"></label><label>Toughness<input type="number" class="cbt" value="${x.t}" min="0" max="99"></label></div>
+    <div class="cbkw">${CKW.filter(k=>role==="att"?k!=="Reach":k!=="Menace"&&k!=="Defender").map(k=>`<button type="button" class="cbk" data-kw="${k}" aria-pressed="${x.kw.has(k)}">${k}</button>`).join("")}</div></div></div>`}
+function drawCombat(){const v=$("combatView");if(v.hidden)return;const r=resolveCombat(CB.att,CB.blk),A=CB.att,focus=document.activeElement&&v.contains(document.activeElement)?document.activeElement.closest("[data-cbs]")?.dataset.cbs+"|"+[...document.activeElement.classList].join("."):"";
+  const names=[...new Set(own().filter(i=>/\bCreature\b/.test(i.card.type||"")).map(i=>i.card.name))].slice(0,200);
+  v.innerHTML=`<datalist id="cbNames">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><div class="cbwrap"><h2 style="margin:0;font-family:var(--disp)">What happens in this fight?</h2>
+    <p class="meta" style="margin:0">Pick the attacker and who blocks it. Cards fill in their power, toughness and keywords; change anything for pump spells, counters or auras.</p>
+    <div class="cbgrid"><div><div class="lbl">Attacking</div>${cbSlotHtml(A,"att")}</div><div class="cbvs">VS</div><div><div class="lbl">Blocking ${CB.blk.length?`(${CB.blk.length})`:"(nobody)"}</div>${CB.blk.map((b,i)=>cbSlotHtml(b,"blk",i)).join("")}${CB.blk.length<3?'<button type="button" id="cbAdd">+ Add a blocker</button>':""}</div></div>
+    <div class="cbres"><div class="cbout">
+      <span class="${r.dead.has(A)?"dies":"lives"}">${esc(A.name||"Attacker")}: ${r.dead.has(A)?"dies":"survives"}</span>
+      ${(r.blk||[]).map(b=>`<span class="${r.dead.has(b)?"dies":"lives"}">${esc(b.name||"Blocker")}: ${r.dead.has(b)?"dies":"survives"}</span>`).join("")}
+      ${r.playerDmg?`<span class="pl">Defending player takes ${r.playerDmg}</span>`:""}${r.gain.att?`<span class="ll">Attacker gains ${r.gain.att} life</span>`:""}${r.gain.blk?`<span class="ll">Defender gains ${r.gain.blk} life</span>`:""}</div>
+      ${r.notes.map(n=>`<p class="cbnote">${esc(n)}</p>`).join("")}<ol class="cbsteps">${(r.steps||[]).map(s=>`<li>${esc(s)}</li>`).join("")}</ol>
+      <p class="meta" style="margin:0">Covers flying, reach, menace, first strike, double strike, deathtouch, trample, lifelink, indestructible and defender. Cards with unusual abilities may change the result; tap a card in your collection for its rulings.</p></div></div>`;
+  if(focus){const [slot,cls]=focus.split("|");const el=v.querySelector(`[data-cbs="${slot}"] .${cls.split(".")[0]}`);if(el){el.focus();if(el.select&&el.type!=="number")try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}}}
+  if($("cbAdd"))$("cbAdd").onclick=()=>{CB.blk.push(Object.assign(cbSlot(),{name:"Blocker "+(CB.blk.length+1)}));drawCombat()}}
+const cbOf=el=>{const k=el.closest("[data-cbs]")?.dataset.cbs;if(!k)return null;return k==="att"?CB.att:CB.blk[+k.split(":")[1]]};
+$("combatView").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const x=cbOf(b);
+  if(b.classList.contains("cbk")&&x){const k=b.dataset.kw;x.kw.has(k)?x.kw.delete(k):x.kw.add(k);if(k==="Double strike"&&x.kw.has(k))x.kw.delete("First strike");if(k==="First strike"&&x.kw.has(k))x.kw.delete("Double strike");flag("combat");drawCombat()}
+  else if(b.classList.contains("cbx")){CB.blk.splice(+b.closest("[data-cbs]").dataset.cbs.split(":")[1],1);drawCombat()}});
+$("combatView").addEventListener("change",e=>{const x=cbOf(e.target);if(!x)return;
+  if(e.target.classList.contains("cbn")){const n=e.target.value.trim();if(n.length>=2&&n!==x.name){flag("combat");cbLoad(x,n)}}
+  else if(e.target.classList.contains("cbp")){x.p=Math.max(0,Math.min(99,parseInt(e.target.value)||0));drawCombat()}else if(e.target.classList.contains("cbt")){x.t=Math.max(0,Math.min(99,parseInt(e.target.value)||0));drawCombat()}});
 /* Fill a short deck: from your collection (the builder's scoring), or from cheap cards you don't own (popular first, cheapest wins) */
 function fillOwned(d){const I=deckInfo(d);let need=d.size-I.total;if(need<=0)return 0;const per=maxCopies(d,null),inD=new Set(d.cards.map(c=>fname(c.name)));
   const cand=[...pool().values()].filter(x=>!inD.has(fname(x.name))&&!isLand(x.it.card)&&fits(x.it.card,d.cols)).sort((a,b)=>(themeHit(b.it.card,d.theme)-themeHit(a.it.card,d.theme))||((b.it.card.roles||[]).length-(a.it.card.roles||[]).length)||((a.it.card.cmc||0)-(b.it.card.cmc||0)));
@@ -1522,6 +1651,57 @@ async function fillAny(d){const I=deckInfo(d);let need=d.size-I.total;if(need<=0
   const base=`id<=${ci} -t:land game:paper usd<=1 `,{list}=await sfList(t?[base+`(t:"${w}" or kw:"${t}" or o:"${w}")`,base+"t:creature"]:[base+"t:creature",base]),inD=new Set(d.cards.map(c=>fname(c.name))),ownd=new Set(own().map(i=>fname(i.card.name)));
   const per=d.size===100?1:2,price=c=>unit(c,"nonfoil")?.v??99,cand=list.filter(c=>!inD.has(fname(c.name))&&!ownd.has(fname(c.name))&&fits(c,d.cols)).slice(0,30).sort((a,b)=>price(a)-price(b));
   let added=0;for(const c of cand){if(need<=0)break;const k=Math.min(per,need);DCARD.set(c.id,c);d.cards.push({name:c.name,cid:c.id,n:k,why:whyOf(c,d.theme)});need-=k;added+=k}return added}
+/* Goldfish: shuffle a deck, deal an opening seven (with a proper flip), mulligan the London way, and get a plain-English
+   verdict on whether to keep, plus a 1,000-hand test of how often the deck gives you a good start. */
+let FS=null;
+function fishLib(d){const P=pool(),lib=[],cz=[];let k=0;
+  for(const o of d.cards){const c=cardOf(o,P),it=P.get(fname(o.name))?.it;const one=()=>({k:k++,name:o.name,c,it});
+    if(d.size===100&&o.why==="Commander"){cz.push(one());continue}for(let i=0;i<o.n;i++)lib.push(one())}
+  for(const col of "WUBRG")for(let i=0;i<(d.lands[col]||0);i++)lib.push({k:k++,name:BASIC[col],basic:col,c:null});return{lib,cz}}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fIsLand=x=>x.basic||(x.c&&isLand(x.c)),fCmc=x=>x.c?+x.c.cmc||0:0;
+const fMakes=x=>x.basic?[x.basic]:x.c&&isLand(x.c)?(x.c.pm||[]).filter(c=>c!=="C"):[];
+function judge(hand,d){const lands=hand.filter(fIsLand),spells=hand.filter(x=>!fIsLand(x)),L=lands.length,cmdr=d.size===100,makes=new Set(lands.flatMap(fMakes));
+  const castable=x=>!x.c||!x.c.colors.length||x.c.colors.every(c=>makes.has(c)),cheap=spells.filter(x=>fCmc(x)<=2),cheapOk=cheap.filter(castable),ramp=spells.filter(x=>(x.c?.roles||[]).includes("ramp")).length;
+  const missing=[...new Set(spells.filter(x=>fCmc(x)<=3).flatMap(x=>x.c?x.c.colors:[]).filter(c=>!makes.has(c)))];
+  const lo=cmdr?3:2,hi=cmdr?5:4,why=[],plural_=(n,w)=>`${n} ${w}${n===1?"":"s"}`;let v;
+  if(L<lo-1||L===0){v="mull";why.push(`Only ${plural_(L,"land")}. You'd need to draw lands on the next few turns just to cast anything, so this is a mulligan.`)}
+  else if(L>=hi+2){v="mull";why.push(`${L} lands and only ${plural_(spells.length,"spell")}. You'll run out of things to do, so most players mulligan this.`)}
+  else if(L<lo){v=cheapOk.length>=2||ramp?"risky":"mull";why.push(v==="risky"?`${plural_(L,"land")} is light, but ${ramp?"you have ramp":`you have ${cheapOk.length} cheap plays`} to keep you going. A risky keep: you need to draw a land soon.`:`${plural_(L,"land")} and nothing cheap to cast. Too slow, so mulligan.`)}
+  else if(L>hi){v="risky";why.push(`${L} lands is a lot for an opening hand. It'll cast what you have, but you may run out of gas.`)}
+  else{v="keep";why.push(`${plural_(L,"land")}: a healthy number.`);if(cheapOk.length)why.push(`${plural_(cheapOk.length,"play")} you can make on turn 1 or 2.`);else{why.push("Nothing to cast until turn 3, so it starts a bit slowly.");if(!cmdr&&spells.every(x=>fCmc(x)>=4))v="risky"}}
+  if(missing.length&&v!=="mull"){why.push(`Your lands don't make ${missing.map(c=>CNAME[c].toLowerCase()).join(" or ")} yet, which some of your early spells need.`);if(v==="keep"&&missing.length&&!cheapOk.length)v="risky"}
+  return{v,why,L,cheap:cheapOk.length}}
+function openFish(d){const {lib,cz}=fishLib(d);if(lib.length<7){toast("This deck needs at least 7 cards to draw a hand.");return}
+  FS={d,all:lib,cz,lib:[],hand:[],mull:0,bottom:new Set(),kept:false,turn:0,deal:0,sim:null};flag("fish");newHand(true);$("fishTitle").textContent=`Goldfish · ${d.name}`;$("fishDlg").showModal()}
+function newHand(fresh){if(fresh)FS.mull=0;FS.lib=shuffle(FS.all.slice());FS.hand=FS.lib.splice(0,7);FS.bottom=new Set();FS.kept=false;FS.turn=0;FS.deal++;drawFish()}
+function fishCard(x,i,extra){const back='<span class="fcb" aria-hidden="true"><i>✦</i></span>',img=x.c&&x.c.img?`<img src="${esc(x.c.img)}" alt="${esc(x.name)}" draggable="false">`:x.basic?`<span class="fbasic L${x.basic}">${msym(x.basic)}<b>${esc(x.name)}</b></span>`:`<span class="fbasic"><b>${esc(x.name)}</b></span>`;
+  return`<button type="button" class="fc${extra||""}" style="--i:${i}" data-fk="${x.k}" aria-label="${esc(x.name)}"><span class="fcin">${back}<span class="fcf">${img}</span></span></button>`}
+function drawFish(){const f=FS,v=$("fishView");if(!f)return;const toBottom=f.mull,choosing=!f.kept&&toBottom>0,J=judge(f.hand.filter(x=>!f.bottom.has(x.k)),f.d),keepN=7-toBottom;
+  const verdict={keep:["Keep","👍"],risky:["Risky keep","🤔"],mull:["Mulligan","🔄"]}[J.v];
+  v.innerHTML=`<div class="fwrap">
+    <div class="fbar"><div><b>${f.kept?`Turn ${f.turn||1}`:f.mull?`Mulligan ${f.mull}: keep ${keepN}`:"Opening hand"}</b><span class="meta"> · library ${f.lib.length}${f.cz.length?` · ${esc(f.cz.map(x=>x.name).join(" & "))} in the command zone`:""}</span></div>
+      <div class="row">${f.kept?`<button type="button" class="primary" id="fDraw"${f.lib.length?"":" disabled"}>Draw for turn ${f.turn+1}</button>`:`<button type="button" class="primary" id="fKeep"${choosing&&f.bottom.size!==toBottom?" disabled":""}>Keep${choosing?` (${f.bottom.size}/${toBottom} chosen)`:""}</button><button type="button" id="fMull"${f.mull>=6?" disabled":""}>Mulligan</button>`}<button type="button" id="fNew">New hand</button></div></div>
+    ${choosing?`<p class="meta fhint">London mulligan: you drew 7 again. Tap ${toBottom===1?"one card":`${toBottom} cards`} to put on the bottom of your library, then keep.</p>`:""}
+    ${!f.kept?`<div class="fverdict ${J.v}"><span class="fv">${verdict[1]} ${verdict[0]}</span><span>${J.why.map(esc).join(" ")}</span></div>`:""}
+    <div class="fhand" data-deal="${f.deal}">${f.hand.map((x,i)=>fishCard(x,i,f.bottom.has(x.k)?" bottom":"")).join("")}</div>
+    <div class="fsim">${f.sim?simHtml(f.sim):`<button type="button" id="fSim">Test 1,000 opening hands</button><span class="meta">How often does this deck give you a hand worth keeping?</span>`}</div></div>`;
+  /* animate a new deal once, and a newly drawn card; any other re-render (picking cards for the bottom) stays still */
+  const firstShow=f.shown!==f.deal;f.shown=f.deal;v.querySelectorAll(".fc").forEach(el=>{const x=f.hand.find(y=>y.k===+el.dataset.fk);if(x&&x.fresh){el.style.setProperty("--i",0);x.fresh=false}else if(!firstShow)el.classList.add("still")});
+  $("fNew").onclick=()=>newHand(true);
+  if($("fMull"))$("fMull").onclick=()=>{f.mull++;if(f.mull===2)flag("mull5");newHand(false)};
+  if($("fKeep"))$("fKeep").onclick=()=>{if(choosing){const b=f.hand.filter(x=>f.bottom.has(x.k));f.hand=f.hand.filter(x=>!f.bottom.has(x.k));f.lib.push(...b);f.bottom=new Set()}f.kept=true;f.turn=1;drawFish()};
+  if($("fDraw"))$("fDraw").onclick=()=>{const c=f.lib.shift();if(!c)return;f.turn++;c.fresh=true;f.hand.push(c);drawFish()};
+  if($("fSim"))$("fSim").onclick=()=>{f.sim=simulate(f);flag("sim");drawFish()}}
+function simulate(f){const N=1000,r={keep:0,risky:0,mull:0,lands:0,early:0,n:N};for(let i=0;i<N;i++){const h=shuffle(f.all.slice()).slice(0,7),j=judge(h,f.d);r[j.v]++;r.lands+=j.L;if(j.cheap)r.early++}return r}
+function simHtml(r){const p=k=>Math.round(r[k]/r.n*100);
+  return`<div class="simbar" role="img" aria-label="${p("keep")}% keep, ${p("risky")}% risky, ${p("mull")}% mulligan"><span class="keep" style="width:${p("keep")}%"></span><span class="risky" style="width:${p("risky")}%"></span><span class="mull" style="width:${p("mull")}%"></span></div>
+    <div class="simk"><span><i class="keep"></i>${p("keep")}% keep</span><span><i class="risky"></i>${p("risky")}% risky</span><span><i class="mull"></i>${p("mull")}% mulligan</span><span>${(r.lands/r.n).toFixed(1)} lands on average</span><span>${p("early")}% have a turn 1–2 play</span></div>
+    <p class="meta" style="margin:6px 0 0">${p("mull")>25?"That's a lot of mulligans. Usually it means too few or too many lands, or not enough cheap spells.":p("keep")>=65?"A consistent deck: most hands are good to go.":"Reasonable. A few more cheap spells or a land-count tweak would smooth it out."}</p>`}
+$("fishView").addEventListener("click",e=>{const b=e.target.closest(".fc");if(!b||!FS)return;const k=+b.dataset.fk,f=FS;
+  if(!f.kept&&f.mull>0){if(f.bottom.has(k))f.bottom.delete(k);else if(f.bottom.size<f.mull)f.bottom.add(k);drawFish();return}
+  const items=f.hand.filter(x=>x.c).map(x=>x.it||{card:x.c,finish:"nonfoil",qty:0}),x=f.hand.find(x=>x.k===k);if(!x||!x.c)return;
+  zf=items;zi=f.hand.filter(y=>y.c).indexOf(x);zWho="";eBack=false;drawZoom();$("zoomDlg").showModal();fitZoom()});
 /* Spellbinder Wrapped: the year so far in games, decks, rivals, packs and collection value */
 function openWrapped(allG){const yr=today().slice(0,4),me=meKey(),games=allG.filter(g=>g.date.startsWith(yr)),st=gameStats(games),mine=games.filter(g=>g.players.some(p=>pkey(p)===me)).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
   let run=0,best=0;for(const g of mine){const p=g.players.find(p=>pkey(p)===me);if(p.won){run++;best=Math.max(best,run)}else run=0}
@@ -1560,6 +1740,9 @@ $("deckView").addEventListener("click",async e=>{const b=e.target.closest("butto
   if(ds.open){DK=JSON.parse(JSON.stringify(D.list.find(x=>x.id===ds.open)));drawDeck();$("deckView").scrollTop=0;return}
   if(!d)return;
   if(ds.dq){const c=d.cards.find(x=>x.name===ds.dq);if(!c)return;if(+ds.d>0&&c.n>=maxCopies(d,cardOf(c,pool())))return;c.n+=+ds.d;if(c.n<=0){d.cards=d.cards.filter(x=>x!==c);if(DKSEL===c.name)DKSEL=""}drawKeep()}
+  else if(ds.upgo!=null){const s=(dkUpKeep||[])[+ds.upgo];if(!s)return;const o=d.cards.find(x=>x.name===s.out.o.name);if(!o)return;o.n--;if(o.n<=0)d.cards=d.cards.filter(x=>x!==o);
+    DCARD.set(s.inC.id,s.inC);const ex=d.cards.find(x=>fname(x.name)===fname(s.inC.name));if(ex)ex.n++;else d.cards.push({name:s.inC.name,cid:s.inC.id,n:1,why:whyOf(s.inC,d.theme)});flag("upgrade");
+    toast(`Swapped ${s.out.o.name} for ${s.inC.name}${s.own?"":". It's greyed until you own it"}`);drawKeep()}
   else if(ds.dside){const c=d.cards.find(x=>x.name===ds.dside);if(!c)return;d.side=d.side||[];const sd=d.side.find(x=>fname(x.name)===fname(c.name));if(sd)sd.n++;else d.side.push({name:c.name,cid:c.cid,n:1});
     c.n--;if(c.n<=0){d.cards=d.cards.filter(x=>x!==c);if(DKSEL===c.name)DKSEL=""}drawKeep()}
   else if(ds.dmain||ds.dsrm){const sd=(d.side||[]).find(x=>x.name===(ds.dmain||ds.dsrm));if(!sd)return;
@@ -1583,7 +1766,11 @@ $("deckView").addEventListener("click",async e=>{const b=e.target.closest("butto
     const it={id:uid(),added:Date.now(),wish:true,card:c,finish:c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0],cond:"Near Mint",qty:1,tags:[d.name.slice(0,24)],target:null,base:{...c.prices}};S.items.push(it);queue(it.id,"put");changed();toast(`Added ${c.name} to your wishlist`);pop("Wishlist");b.disabled=true;b.textContent="On wishlist"}});
 function drawKeep(noSave){const y=$("deckView").scrollTop;drawDeck();$("deckView").scrollTop=y;if(!noSave)autosave()}
 const worthRow=(c,key,wished,why)=>`<div class="drow">${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<button type="button" class="t" data-wv="${esc(c.id)}" data-wvk="${esc(key)}"><b>${esc(c.name)}</b><span class="why">${esc(why)} · ${gbp(unit(c,c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0])?.v)} · tap to read</span></button><span class="row" style="flex-wrap:nowrap"><button type="button" data-wadd="${esc(c.id)}" data-waddk="${esc(key)}"${DK&&DK.cards.some(o=>fname(o.name)===fname(c.name))?" disabled":""}>${DK&&DK.cards.some(o=>fname(o.name)===fname(c.name))?"In deck":"Add to deck"}</button><button type="button" data-wish="${esc(c.id)}" data-wishk="${esc(key)}"${wished.has(c.id)?" disabled":""}>${wished.has(c.id)?"On wishlist":"Wishlist"}</button></span></div>`;
-async function sfList(qs){for(const q of qs){const key=q;let list=WORTH.get(key);if(list)return{key,list};try{const j=await api("/cards/search?order=edhrec&unique=cards&q="+encodeURIComponent(q));list=(j.data||[]).slice(0,40).map(slim);WORTH.set(key,list);if(list.length)return{key,list}}catch(e){}}return{key:qs[0],list:[]}}
+/* identical searches share one request: the deck view redraws often, and Scryfall is rate-limited */
+const WORTHP=new Map();
+async function sfList(qs){for(const q of qs){const key=q;let list=WORTH.get(key);if(list)return{key,list};
+  try{if(!WORTHP.has(key))WORTHP.set(key,api("/cards/search?order=edhrec&unique=cards&q="+encodeURIComponent(q)).then(j=>{const l=(j.data||[]).slice(0,40).map(slim);WORTH.set(key,l);return l}).finally(()=>WORTHP.delete(key)));
+    list=await WORTHP.get(key);if(list.length)return{key,list}}catch(e){}}return{key:qs[0],list:[]}}
 async function loadWorth(d){const box=$("dkWorth"),ci=(d.cols.join("")||"c").toLowerCase(),t=d.theme.toLowerCase().replace(/[^a-z' -]/g,"").trim(),w=t.replace(/s$/,"");
   const I=deckInfo(d),needRem=I.rem<(d.size===40?3:5),base=`id<=${ci} -t:land game:paper usd<=4 `;
   const qs=t?[base+`(t:"${w}" or kw:"${t}" or o:"${w}")`]:needRem?[base+"otag:removal",base+`(o:"destroy target creature" or o:"exile target creature" or o:"damage to any target")`]:[base+"t:creature"];
@@ -1739,7 +1926,7 @@ const BADGES=[
     B("wrapped","🎁","That's a wrap","Open your Spellbinder Wrapped",1,c=>[c.flags.wrapped,1]),B("spin","🎡","Spin the wheel","Let Spellbinder pick who goes first",1,c=>[c.flags.spin,1],1),B("table","❤️","Table ready","Finish a game with the life counter",1,c=>[c.flags.life,1])]],
  ["Decks",[B("deck","🛠️","Deckbuilder","Save your first deck",1,c=>[c.decks,1]),B("deck3","🧰","Toolbox","Save 3 decks",2,c=>[c.decks,3]),B("deck10","🏗️","Architect","Save 10 decks",3,c=>[c.decks,10]),
   B("mono","⚪","Purist","Save a mono-colour deck",1,c=>[c.monoDeck,1]),B("tri","🔺","Rainbow road","Save a deck with 3 or more colours",2,c=>[c.triDeck,1]),B("quick","⏱️","Quick draw","Save a 40-card deck",1,c=>[c.quickDeck,1]),
-  B("deckwin","🧪","It works!","Win with a deck you built in Spellbinder",2,c=>[c.deckWin,1]),B("deckwin5","🎯","Deck master","Win 5 games with the same deck",3,c=>[c.deckBest,5]),B("decks3win","🎭","Versatile","Win with 3 different decks",3,c=>[c.decksWon,3])]],
+  B("upgrade","⬆️","Glow up","Make a swap from Upgrade paths",1,c=>[c.flags.upgrade,1]),B("combat","⚔️","Combat trick","Work out a fight with the combat helper",1,c=>[c.flags.combat,1]),B("goldfish","🐟","Goldfish","Draw a sample hand from one of your decks",1,c=>[c.flags.fish,1]),B("crunch","🎲","Number cruncher","Test 1,000 opening hands of a deck",1,c=>[c.flags.sim,1]),B("mull5","🙈","Down to five","Mulligan twice in Goldfish",1,c=>[c.flags.mull5,1],1),B("deckwin","🧪","It works!","Win with a deck you built in Spellbinder",2,c=>[c.deckWin,1]),B("deckwin5","🎯","Deck master","Win 5 games with the same deck",3,c=>[c.deckBest,5]),B("decks3win","🎭","Versatile","Win with 3 different decks",3,c=>[c.decksWon,3])]],
  ["Packs",[B("pack","📦","Crack a pack","Log a pack you opened",1,c=>[c.packs,1]),B("pack10","🎁","Pack addict","Log 10 packs",2,c=>[c.packs,10]),B("pack25","🐀","Pack rat","Log 25 packs",3,c=>[c.packs,25]),
   B("profit","📈","Paid for itself","Open a pack worth more than you paid",1,c=>[c.profit,1]),B("hot","🌶️","Hot streak","Open 3 profitable packs in a row",3,c=>[c.profitRun,3]),B("jackpot","🎰","Jackpot","Pull a card worth £10+ from a pack",3,c=>[c.packTop,10]),
   B("collector","💠","Fancy","Log a collector booster",1,c=>[c.collector,1]),B("foilpull","✨","Foil pull","Pull a foil from a pack",1,c=>[c.foilPull,1]),B("box","📊","Box breaker","Pull £100 of cards from packs in total",3,c=>[c.pulled,100]),
@@ -1778,7 +1965,7 @@ function badgeCtx(){const o=own(),cnt=o.reduce((a,i)=>a+i.qty,0),cols=new Set(o.
   const mu30=gameStats(games).matchups.some(m=>m.w>=3&&m.l===0)?1:0;
   const inFriendLog=G.friends.filter(g=>g.players.some(p=>pkey(p)===me)).length,logged=G.mine.length,withFriends=mine.filter(g=>g.players.some(x=>x.uid&&frSet.has(x.uid))).length;
   let kws=0;try{kws=(JSON.parse(lsGet("spellbinder.kwseen")||"[]")||[]).length}catch(e){}
-  const F=flags(),fl={linked:+F.linked||0,bulk:+F.bulk||0,deckimp:+F.deckimp||0,podlog:+F.podlog||0,cmdkill:+F.cmdkill||0,wrapped:+F.wrapped||0,spin:+F.spin||0,sets:(F.sets||[]).length,life:+F.life||0,compare:+F.compare||0,wishmaker:+F.wishmaker||0,rulings:(F.rulings||[]).length,download:+F.download||0,binder:+F.binder||0,csv:+F.csv||0,night:+F.night||0,early:+F.early||0,neg:+F.neg||0,big:+F.big||0};
+  const F=flags(),fl={linked:+F.linked||0,combat:+F.combat||0,upgrade:+F.upgrade||0,fish:+F.fish||0,sim:+F.sim||0,mull5:+F.mull5||0,bulk:+F.bulk||0,deckimp:+F.deckimp||0,podlog:+F.podlog||0,cmdkill:+F.cmdkill||0,wrapped:+F.wrapped||0,spin:+F.spin||0,sets:(F.sets||[]).length,life:+F.life||0,compare:+F.compare||0,wishmaker:+F.wishmaker||0,rulings:(F.rulings||[]).length,download:+F.download||0,binder:+F.binder||0,csv:+F.csv||0,night:+F.night||0,early:+F.early||0,neg:+F.neg||0,big:+F.big||0};
   const pk=PK.list,profits=pk.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(p=>p.paid>0&&packVal(p,true)>p.paid);let pr=0,prBest=0;for(const x of profits){pr=x?pr+1:0;prBest=Math.max(prBest,pr)}
   const pulled=pk.reduce((a,p)=>a+packVal(p,true),0),paid=pk.reduce((a,p)=>a+p.paid,0);
   const tot=cs.reduce((a,x)=>a+(x.c.gain||0),0);
@@ -1992,7 +2179,7 @@ async function freshen(){await loadFx();await sync();
   if(S.items.length&&(Date.now()-S.updated>864e5||S.items.some(i=>!i.card.roles||!i.card.pm)))await refresh(false);else if(S.items.length){snapshot();persist();render()}
   afterFresh()}
 function switchUser(u){if((u?.id||null)===(user?.id||null))return;
-  document.querySelectorAll("#editDlg[open],#friendDlg[open],#cmpDlg[open],#playDlg[open],#deckDlg[open],#setDlg[open],#packDlg[open],#badgeDlg[open],#preDlg[open]").forEach(d=>d.close());D={list:[],loaded:false};DK=null;G={mine:[],friends:[],loaded:false,err:""};GF=null;PK={list:[],friends:[],loaded:false};PN=null;PRE={idx:null,idxErr:"",added:[],loaded:false};PV=null;BG=null;badgesReady=false;bdgQ=[];$("since").hidden=true;FR={me:"",in:[],out:[],names:{}};
+  document.querySelectorAll("#editDlg[open],#friendDlg[open],#cmpDlg[open],#playDlg[open],#deckDlg[open],#fishDlg[open],#setDlg[open],#packDlg[open],#badgeDlg[open],#preDlg[open]").forEach(d=>d.close());D={list:[],loaded:false};DK=null;G={mine:[],friends:[],loaded:false,err:""};GF=null;PK={list:[],friends:[],loaded:false};PN=null;PRE={idx:null,idxErr:"",added:[],loaded:false};PV=null;BG=null;badgesReady=false;bdgQ=[];$("since").hidden=true;FR={me:"",in:[],out:[],names:{}};
   const fx=S.fx;user=u;S=read(storeKey());S.fx=S.fx||fx;syncState="";$("source").value=S.source;account();render();freshen()}
 $("accBtn").hidden=!db;$("accBtn").onclick=()=>{account();$("authDlg").showModal()};
 async function auth(create){if(!$("authForm").reportValidity())return;
