@@ -56,6 +56,19 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 
 ---
 
+### 3. Quality gates beyond "does it work"
+
+**Accessibility** (`e2e/a11y.spec.js`, part of the browser tests). axe-core scans 16 screens and popups at desktop and phone size against WCAG 2.2 AA plus best practices. The first run found four real problems: an unlabelled select, no top-level heading, form fields labelled only by placeholders, and low-contrast text on the Wrapped cards. All are fixed, and any new violation fails the build with the rule and element named. Scans run with reduced motion so they check finished screens, not mid-animation ones (the contrast issue only showed up that way).
+
+**Lighthouse** (a separate CI job, budgets in `lighthouserc.json`). Scores the real page three times on every push. Accessibility below 95, best practices below 90 or SEO below 90 fail the build; performance below 80 warns. Scores appear in the run summary, and the full report is kept as an artifact.
+
+**Visual regression** (`visual/`, its own workflow). Screenshots of ten key screens are compared with approved baselines. Visual suites have a reputation for flakiness, so this one is built to avoid the usual causes:
+- It only runs inside Playwright's official Docker image, so fonts and rendering are identical on every run. It's not part of `npm test`, because your laptop renders text slightly differently.
+- All outside data is faked, the clock is frozen at a fixed date, shuffles use a fixed random seed, and animations are off.
+- A 1% pixel tolerance absorbs anti-aliasing noise without hiding real changes.
+- **When you change the design on purpose:** Actions → Visual → Run workflow, tick "update", and it commits fresh baselines. New screens get a baseline automatically the first time they run.
+- When it fails, the `visual-diffs` artifact shows expected, actual and the difference side by side.
+
 ## Principles worth stealing
 
 **1. Fake the outside world, not the app.** `helpers/world.js` answers every request the page makes: Scryfall, exchange rates, images and Supabase. The app itself runs exactly as shipped. Tests are therefore fast, never flaky because a real API was slow, never rate-limited, and free to run a thousand times. The fakes copy the shape of the real responses closely enough that the app can't tell the difference.

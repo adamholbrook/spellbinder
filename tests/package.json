@@ -4,11 +4,12 @@
   "description": "Automated tests for Spellbinder: browser tests (Playwright) and database security tests (PGlite).",
   "scripts": {
     "test": "npm run test:db && npm run test:e2e",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=desktop --project=phone",
     "test:db": "node --test db/*.test.mjs",
     "report": "playwright show-report",
     "test:a11y": "playwright test e2e/a11y.spec.js",
-    "lighthouse": "lhci autorun"
+    "lighthouse": "lhci autorun",
+    "test:visual": "playwright test --project=visual"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.10.2",

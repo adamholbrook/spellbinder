@@ -1,0 +1,50 @@
+# Visual regression: screenshots of key screens compared with approved baselines.
+# Runs inside Playwright's official Docker image, so fonts and rendering are identical on every run (the usual
+# source of flaky visual diffs). Screens without a baseline get one automatically; after an intended design
+# change, run this workflow by hand with "update" ticked and it commits fresh baselines.
+name: Visual
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      update:
+        description: "Replace all baselines with fresh screenshots (after an intended design change)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - name: Compare screenshots with the baselines
+        run: npx playwright test --project=visual --update-snapshots=${{ inputs.update && 'all' || 'missing' }}
+      - name: Save new or updated baselines
+        if: github.event_name != 'pull_request'
+        working-directory: .
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/visual/__screenshots__
+          if git diff --cached --quiet; then echo "Baselines unchanged."; else git commit -m "Visual baselines: ${{ inputs.update && 'refresh' || 'add new screens' }}" && git push; fi
+      - name: Keep the diff report if screenshots changed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diffs
+          path: tests/playwright-report
+          retention-days: 14
