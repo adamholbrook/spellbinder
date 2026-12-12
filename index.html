@@ -266,6 +266,38 @@ button,a,select,label,summary,[role=button],[data-id],[data-z],.mov,.mini{touch-
 @media(pointer:coarse){input,select,textarea{font-size:max(16px,1em)}
   button:active,.mov:active,[role=button]:active{transform:scale(.97);filter:brightness(1.15);transition:transform .05s}
   .zwrap{touch-action:none}}
+#friendsBtn.ping{border-color:var(--accent);color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+/* Game log: scoreboard, rivalry, game nights and versus cards */
+.gchips{display:flex;flex-wrap:wrap;gap:8px}.gchip{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:99px}
+.av{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font:800 13px var(--disp);background:var(--up);color:#11121d;flex:none}.av.me{background:var(--accent)}
+.gform .pn.linked{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.glink{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0;padding:12px 14px;border:1px solid var(--accent);border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,var(--panel))}.glink span{flex:1 1 240px}.glink select{width:auto}
+.gboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
+.gcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.gcard .lbl{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.gcard.rec{background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 34%,var(--panel)),var(--panel) 75%);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.recn{font:800 46px/1.05 var(--disp)}.recn i{font-style:normal;color:var(--dim);margin:0 2px}
+.form{display:flex;gap:5px;margin:8px 0 6px}.form span{font:700 12px var(--disp);width:24px;height:24px;border-radius:7px;display:grid;place-items:center}
+.form .fW{background:color-mix(in srgb,var(--up) 22%,transparent);color:var(--up)}.form .fL{background:color-mix(in srgb,var(--down) 22%,transparent);color:var(--down)}.form .fD{background:var(--raised);color:var(--dim)}
+.rivrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 10px}.rw{display:flex;align-items:center;gap:8px;font-weight:700;min-width:0}.rivn{font:800 24px var(--disp);white-space:nowrap}
+.rivbar{height:8px;border-radius:99px;background:var(--up);overflow:hidden;margin-bottom:8px}.rivbar span{display:block;height:100%;background:var(--accent);border-radius:99px 0 0 99px}
+.gcard table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}.gcard td{padding:5px 0;border-bottom:1px solid var(--line)}.gcard td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mp{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;vertical-align:0;box-shadow:0 0 0 1px #0006}.mp:last-of-type{margin-right:7px}
+.gnight{margin-top:18px}.nhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.nday{font:800 20px var(--disp)}.nrec{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--accent) 22%,transparent);color:#cfc6ff}
+.nline{display:grid;gap:10px;border-left:2px solid var(--line);margin-left:6px;padding-left:16px}
+.vgame{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px}
+.vgame::before{content:"";position:absolute;left:-24px;top:26px;width:12px;height:12px;border-radius:50%;background:var(--line);border:2px solid var(--bg)}.vgame.rW::before{background:var(--up)}.vgame.rL::before{background:var(--down)}
+.vs2{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}.vsn{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.vsx{align-self:center;font:800 14px var(--disp);color:var(--dim)}
+.vt{background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.vt.won{border:1.5px solid #ffe29a;background:color-mix(in srgb,#ffe29a 10%,var(--raised));box-shadow:0 0 22px -10px #ffe29a}.vt.lost{opacity:.72}
+.crown{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#ffe29a;min-height:15px}
+.vn{font:800 19px var(--disp);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:2px 0}.you{font:700 11px var(--body,inherit);color:var(--dim);vertical-align:2px}
+.vd{font-size:13px;color:#cfd2e8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.vfoot .acts{display:flex;gap:6px}
+.vnote{margin-top:6px;font-size:13px;color:var(--dim);font-style:italic}
+@media(max-width:560px){.recn{font-size:38px}.vn{font-size:16px}.nline{padding-left:12px}.vgame::before{left:-20px}}
 </style>
 </head>
 <body>
@@ -358,10 +390,11 @@ button,a,select,label,summary,[role=button],[data-id],[data-z],.mov,.mini{touch-
   <p class="meta" id="fMsg"></p>
   <div id="fBody" hidden>
     <form class="frow" id="nameForm"><label>Your name, so friends can find you<input id="myName" maxlength="24" minlength="2" required autocomplete="nickname"></label><button>Save name</button></form>
-    <form class="frow" id="shareForm"><label>Share your collection with<input id="shareName" maxlength="24" required placeholder="Their Spellbinder name"></label><button class="primary">Share</button></form>
-    <p class="meta">They'll be able to see your cards and wishlist but can't change anything. To see theirs, they share with you too.</p>
-    <h3>Shared with you</h3><div class="flist" id="inList"></div>
-    <h3>You share with</h3><div class="flist" id="outList"></div>
+    <form class="frow" id="shareForm"><label>Add a friend<input id="shareName" maxlength="24" required placeholder="Their Spellbinder name"></label><button class="primary">Send request</button></form>
+    <p class="meta">Sending a request lets them see your collection straight away (they can't change anything). When they accept, you're friends: you can see each other's collections, and games you log together show up for both of you.</p>
+    <div id="reqWrap" hidden><h3>Friend requests</h3><div class="flist" id="reqList"></div></div>
+    <h3>Friends</h3><div class="flist" id="frList"></div>
+    <div id="sentWrap" hidden><h3>Waiting for them to accept</h3><div class="flist" id="sentList"></div></div>
   </div>
 </dialog>
 <dialog id="playDlg" aria-label="Play"><div class="ptop"><div class="seg" id="playTabs"><button type="button" data-pt="life">Life counter</button><button type="button" data-pt="log">Game log</button></div><button type="button" data-close>Close</button></div>
@@ -892,11 +925,16 @@ async function loadFriends(){const me=user.id;
   const ids=[...new Set([me,...sh.flatMap(x=>[x.owner,x.viewer])])];
   const pr=ok(await db.from("profiles").select("user_id,name").in("user_id",ids));
   FR.names=Object.fromEntries(pr.map(p=>[p.user_id,p.name]));FR.me=FR.names[me]||"";
-  FR.in=sh.filter(x=>x.viewer===me).map(x=>x.owner);FR.out=sh.filter(x=>x.owner===me).map(x=>x.viewer)}
+  FR.in=sh.filter(x=>x.viewer===me).map(x=>x.owner);FR.out=sh.filter(x=>x.owner===me).map(x=>x.viewer);drawFriendDot()}
+/* A friendship is simply a share in both directions: someone shares with you (a request), you share back (accept) */
+const friendIds=()=>FR.out.filter(id=>FR.in.includes(id)),requestIds=()=>FR.in.filter(id=>!FR.out.includes(id));
+function drawFriendDot(){const n=user?requestIds().length:0;$("friendsBtn").textContent=n?`Friends · ${n}`:"Friends";$("friendsBtn").classList.toggle("ping",!!n)}
 const nameOf=id=>FR.names[id]||"Your friend";
-function drawFriends(){$("myName").value=FR.me;
-  $("inList").innerHTML=FR.in.length?FR.in.map(id=>`<div><span class="nm">${esc(nameOf(id))}</span><span class="row"><button class="primary" data-cmp="${esc(id)}">Compare</button><button data-drop="${esc(id)}">Remove</button></span></div>`).join(""):`<p class="meta">No one yet. Ask a friend to share with "${esc(FR.me||"your name")}".</p>`;
-  $("outList").innerHTML=FR.out.length?FR.out.map(id=>`<div><span class="nm">${esc(nameOf(id))}</span><button data-stop="${esc(id)}">Stop sharing</button></div>`).join(""):`<p class="meta">You aren't sharing with anyone.</p>`}
+function drawFriends(){$("myName").value=FR.me;const fr=friendIds(),req=requestIds(),sent=FR.out.filter(id=>!FR.in.includes(id));
+  const row=(id,btns)=>`<div><span class="nm">${esc(nameOf(id))}</span><span class="row">${btns}</span></div>`;
+  $("reqWrap").hidden=!req.length;$("reqList").innerHTML=req.map(id=>row(id,`<button class="primary" data-acc="${esc(id)}">Accept</button><button data-cmp="${esc(id)}">Compare</button><button data-drop="${esc(id)}">Decline</button>`)).join("");
+  $("frList").innerHTML=fr.length?fr.map(id=>row(id,`<button class="primary" data-cmp="${esc(id)}">Compare</button><button data-unf="${esc(id)}">Unfriend</button>`)).join(""):`<p class="meta">No friends yet. Send a request to their Spellbinder name, or ask them to add "${esc(FR.me||"your name")}".</p>`;
+  $("sentWrap").hidden=!sent.length;$("sentList").innerHTML=sent.map(id=>row(id,`<button data-stop="${esc(id)}">Cancel request</button>`)).join("");drawFriendDot()}
 async function openFriends(){if(!db||!user)return;$("fBody").hidden=true;fmsg("Loading…");$("friendDlg").showModal();
   try{await loadFriends();drawFriends();$("fBody").hidden=false;fmsg(FR.me?"":"Start by saving a name so your friend can find you.")}
   catch(e){fmsg(/profiles|shares|schema cache|42P01|PGRST20/.test(e.message+e.code)?"Friends isn't set up yet. Run friends.sql in the Supabase SQL Editor (see the README), then try again.":e.message||"Couldn't load friends.")}}
@@ -909,12 +947,18 @@ $("shareForm").onsubmit=async e=>{e.preventDefault();const n=$("shareName").valu
   try{const hit=ok(await db.from("profiles").select("user_id,name").ilike("name",n.replace(/[\\%_]/g,"\\$&")).limit(1))[0];
     if(!hit)return fmsg(`No one is called "${n}". Check they've saved a name in Friends.`);
     if(hit.user_id===user.id)return fmsg("That's you.");
-    if(FR.out.includes(hit.user_id))return fmsg(`You already share with ${hit.name}.`);
-    ok(await db.from("shares").insert({owner:user.id,viewer:hit.user_id}));FR.names[hit.user_id]=hit.name;FR.out.push(hit.user_id);queueBadges();$("shareName").value="";drawFriends();fmsg(`${hit.name} can now see your collection.`)}
-  catch(x){fmsg(x.message||"Couldn't share.")}};
+    if(FR.out.includes(hit.user_id))return fmsg(FR.in.includes(hit.user_id)?`You and ${hit.name} are already friends.`:`You've already sent ${hit.name} a request.`);
+    ok(await db.from("shares").insert({owner:user.id,viewer:hit.user_id}));FR.names[hit.user_id]=hit.name;FR.out.push(hit.user_id);queueBadges();$("shareName").value="";G.loaded=false;drawFriends();
+    fmsg(FR.in.includes(hit.user_id)?`You and ${hit.name} are friends now.`:`Request sent. ${hit.name} can see your collection now, and you'll be friends when they accept.`)}
+  catch(x){fmsg(x.message||"Couldn't send the request.")}};
+let unfArm="";
 $("friendDlg").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   try{if(d.stop){ok(await db.from("shares").delete().eq("owner",user.id).eq("viewer",d.stop));FR.out=FR.out.filter(x=>x!==d.stop);drawFriends();fmsg("Stopped sharing.")}
-    if(d.drop){ok(await db.from("shares").delete().eq("owner",d.drop).eq("viewer",user.id));FR.in=FR.in.filter(x=>x!==d.drop);drawFriends();fmsg("Removed. They can share again later.")}
+    if(d.drop){ok(await db.from("shares").delete().eq("owner",d.drop).eq("viewer",user.id));FR.in=FR.in.filter(x=>x!==d.drop);drawFriends();fmsg("Declined. They can send another request later.")}
+    if(d.acc){ok(await db.from("shares").insert({owner:user.id,viewer:d.acc}));FR.out.push(d.acc);G.loaded=false;queueBadges();drawFriends();fmsg(`You and ${nameOf(d.acc)} are friends now. Games you log together show up for both of you.`)}
+    if(d.unf){if(unfArm!==d.unf){unfArm=d.unf;b.textContent="Tap again to unfriend";setTimeout(()=>{if(unfArm===d.unf){unfArm="";b.textContent="Unfriend"}},3000);return}
+      unfArm="";ok(await db.from("shares").delete().eq("owner",user.id).eq("viewer",d.unf));ok(await db.from("shares").delete().eq("owner",d.unf).eq("viewer",user.id));
+      FR.out=FR.out.filter(x=>x!==d.unf);FR.in=FR.in.filter(x=>x!==d.unf);G.loaded=false;drawFriends();fmsg("Unfriended. Games you logged together stay in your own log.")}
     if(d.cmp)compare(d.cmp)}catch(x){fmsg(x.message||"Something went wrong.")}};
 /* friend data is someone else's JSON: keep only the shape we use */
 function cleanItem(it){const c=it&&it.card;if(!c||typeof c.name!=="string")return null;
@@ -1026,44 +1070,93 @@ function meKey(){return user?"u:"+user.id:"n:"+myName().toLowerCase()}
 function linkPlayer(p){const nm=p.name.trim(),lc=nm.toLowerCase();p.name=nm;
   if(user&&(lc==="you"||lc==="me"||lc===(FR.me||"").toLowerCase())){p.uid=user.id;p.name=FR.me||"You";return p}
   if(user){const hit=Object.entries(FR.names).find(([id,n])=>n.toLowerCase()===lc);if(hit)p.uid=hit[0]}return p}
+/* The same game can be logged by two friends: keep one copy (yours), and note that they logged it too */
+const gSig=g=>g.date+"|"+g.players.map(pkey).sort().join(",")+"|"+g.players.filter(p=>p.won).map(pkey).sort().join(",");
+function allGames(){const mine=new Map(G.mine.map(g=>[gSig(g),g])),out=G.mine.map(g=>({...g,also:""}));
+  for(const g of G.friends){const k=gSig(g);if(mine.has(k)){const m=out.find(x=>gSig(x)===k);if(m)m.also=g.by}else out.push(g)}return out}
 function gameStats(games){const me=meKey(),mine=games.filter(g=>g.players.some(p=>pkey(p)===me)).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
   const res=g=>{const p=g.players.find(p=>pkey(p)===me);return g.players.some(x=>x.won)?(p.won?"W":"L"):"D"};
   const w=mine.filter(g=>res(g)==="W").length,l=mine.filter(g=>res(g)==="L").length;let st=0,sk="";for(let i=mine.length-1;i>=0;i--){const r=res(mine[i]);if(!sk)sk=r;if(r!==sk)break;st++}
   const h2h=new Map(),decks=new Map();
   for(const g of mine){const r=res(g),p=g.players.find(p=>pkey(p)===me);
-    for(const o of g.players)if(pkey(o)!==me){const k=pkey(o),x=h2h.get(k)||{name:o.uid&&FR.names[o.uid]||o.name,w:0,l:0,d:0};x[r==="W"?"w":r==="L"?"l":"d"]++;h2h.set(k,x)}
+    for(const o of g.players)if(pkey(o)!==me){const k=pkey(o),x=h2h.get(k)||{name:o.uid&&FR.names[o.uid]||o.name,w:0,l:0,d:0,dk:new Map()};x[r==="W"?"w":r==="L"?"l":"d"]++;
+      if(p.deck){const dk=x.dk.get(p.deck.toLowerCase())||{name:p.deck,w:0,l:0};if(r==="W")dk.w++;if(r==="L")dk.l++;x.dk.set(p.deck.toLowerCase(),dk)}h2h.set(k,x)}
     if(p.deck){const k=p.deck.toLowerCase(),x=decks.get(k)||{name:p.deck,n:0,w:0};x.n++;if(r==="W")x.w++;decks.set(k,x)}}
-  return{n:mine.length,w,l,streak:st?`${st} ${sk==="W"?"win":sk==="L"?"loss":"draw"}${st>1?(sk==="L"?"es":"s"):""}`:"",h2h:[...h2h.values()].sort((a,b)=>(b.w+b.l+b.d)-(a.w+a.l+a.d)),decks:[...decks.values()].sort((a,b)=>b.n-a.n)}}
+  return{n:mine.length,w,l,form:mine.slice(-5).map(res),streak:st?`${st} ${sk==="W"?"win":sk==="L"?"loss":"draw"}${st>1?(sk==="L"?"es":"s"):""}`:"",sk,st,
+    h2h:[...h2h.values()].sort((a,b)=>(b.w+b.l+b.d)-(a.w+a.l+a.d)),decks:[...decks.values()].sort((a,b)=>b.n-a.n)}}
 function nameList(){const s=new Set([myName()]);Object.values(FR.names).forEach(n=>s.add(n));[...G.mine,...G.friends].forEach(g=>g.players.forEach(p=>s.add(p.name)));L.p.forEach(p=>s.add(p.name));return[...s].filter(Boolean).slice(0,60)}
 function deckList(){const s=new Set();[...G.mine,...G.friends].forEach(g=>g.players.forEach(p=>p.deck&&s.add(p.deck)));D.list.forEach(d=>s.add(d.name));own().forEach(i=>(i.tags||[]).forEach(t=>/deck/i.test(t)&&s.add(t)));return[...s].slice(0,80)}
+/* Mana pips for a deck: a saved deck's own colours, otherwise colour words in its name ("Mono white", "Blue / Black", "WG lifegain") */
+const MANA={W:"#f3ecd2",U:"#4a8be8",B:"#a08aa8",R:"#ec5b45",G:"#45b066"};
+function deckCols(name){if(!name)return[];const d=D.list.find(x=>x.name.toLowerCase()===name.toLowerCase());if(d&&d.cols.length)return d.cols;
+  const out=[],t=name.toLowerCase(),add=c=>{if(!out.includes(c))out.push(c)};
+  [["white","W"],["blue","U"],["black","B"],["red","R"],["green","G"]].forEach(([w,c])=>{if(new RegExp("\\b"+w+"\\b").test(t))add(c)});
+  for(const tok of name.split(/[\s/,+-]+/))if(/^[WUBRG]{1,5}$/.test(tok))[...tok].forEach(add);return"WUBRG".split("").filter(c=>out.includes(c))}
+const pips=name=>deckCols(name).map(c=>`<span class="mp" style="background:${MANA[c]}" title="${{W:"White",U:"Blue",B:"Black",R:"Red",G:"Green"}[c]}"></span>`).join("");
+const pName=p=>p.uid&&FR.names[p.uid]||p.name;
+const initial=n=>esc((String(n||"?").trim()[0]||"?").toUpperCase());
+/* Old games typed "Chris" before he was linked: offer to link those names to a friend (or to you) */
+function unlinkedNames(){if(!user)return[];let ign=[];try{ign=JSON.parse(lsGet("spellbinder.nolink")||"[]")||[]}catch(e){}
+  const m=new Map();for(const g of G.mine)for(const p of g.players)if(!p.uid){const k=p.name.trim().toLowerCase();if(!k||ign.includes(k))continue;const x=m.get(k)||{key:k,name:p.name.trim(),n:0};x.n++;m.set(k,x)}
+  return[...m.values()].sort((a,b)=>b.n-a.n).slice(0,3)}
+function guessFriend(n){const lc=n.toLowerCase(),fr=friendIds();return fr.find(id=>nameOf(id).toLowerCase()===lc)||fr.find(id=>nameOf(id).toLowerCase().split(/\s+/)[0]===lc.split(/\s+/)[0])||""}
+async function linkName(key,to){const id=to==="me"?user.id:to;let n=0;
+  for(const g of G.mine){if(!g.players.some(p=>!p.uid&&p.name.trim().toLowerCase()===key))continue;const c=JSON.parse(JSON.stringify(g));
+    c.players.forEach(p=>{if(!p.uid&&p.name.trim().toLowerCase()===key){p.uid=id;p.name=to==="me"?(FR.me||p.name):nameOf(id)}});await saveGame(c);n++}
+  return n}
+const longDate=d=>{const x=new Date(d+"T12:00:00");return isNaN(x)?d||"Undated":x.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"short"})};
+function gameCard(g,num){const me=meKey(),mineP=g.players.find(p=>pkey(p)===me),anyWin=g.players.some(p=>p.won),r=!mineP?"":anyWin?(mineP.won?"W":"L"):"D";
+  const tile=p=>`<div class="vt${p.won?" won":anyWin?" lost":""}">${p.won?'<div class="crown">♛ Winner</div>':'<div class="crown"></div>'}<div class="vn">${esc(pName(p))}${pkey(p)===me?' <span class="you">you</span>':""}</div><div class="vd">${pips(p.deck)}${p.deck?esc(p.deck):'<span class="meta">No deck noted</span>'}</div></div>`;
+  const two=g.players.length===2;
+  return`<article class="vgame${r?" r"+r:""}">${two?`<div class="vs2">${tile(g.players[0])}<div class="vsx">VS</div>${tile(g.players[1])}</div>`:`<div class="vsn">${g.players.map(tile).join("")}</div>`}
+    <div class="vfoot"><span class="meta">Game ${num}${g.format?" · "+esc(g.format):""}${r?` · <b class="${r==="W"?"up":r==="L"?"down":""}">${{W:"Win",L:"Loss",D:"Draw"}[r]}</b>`:""} · ${g.by?`logged by ${esc(FR.names[g.by]||"a friend")}`:"logged by you"}${g.also?` · ${esc(FR.names[g.also]||"a friend")} logged it too`:""}</span>
+    ${g.by?'<span class="meta">Read only</span>':`<span class="acts"><button type="button" data-ge="${esc(g.id)}">Edit</button><button type="button" data-gd="${esc(g.id)}">Delete</button></span>`}</div>${g.note?`<div class="vnote">${esc(g.note)}</div>`:""}</article>`}
 async function drawLog(){const v=$("logView");if(!G.loaded){v.innerHTML='<p class="meta">Loading your games…</p>';await loadGames()}
   if(G.err==="setup"){v.innerHTML='<p class="meta">The game log isn\'t set up yet. Run games.sql in the Supabase SQL Editor (it\'s in the repo), then reopen this.</p>';return}
-  const all_=[...G.mine,...G.friends].sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)),st=gameStats(all_),pct=st.n?Math.round(st.w/st.n*100):0;
+  const all_=allGames().sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id)),st=gameStats(all_),pct=st.n?Math.round(st.w/st.n*100):0;
+  const chips=GF&&user?[[user.id,FR.me||"You"],...friendIds().map(id=>[id,nameOf(id)])].filter(([id])=>!GF.players.some(p=>p.uid===id)):[];
   const form=GF?`<form class="gform" id="gForm"><div class="top"><label>Date<input type="date" id="gDate" value="${esc(GF.date)}" required></label><label>Format<input id="gFmt" list="gFmts" value="${esc(GF.format)}" maxlength="30"></label></div>
-    <div class="meta">Players: type a name, pick who won. Use your friends' Spellbinder names so the game shows up for them too.</div>
-    ${GF.players.map((p,i)=>`<div class="pl"><label><input type="radio" name="gWon" value="${i}"${p.won?" checked":""}> Won</label><input class="pn" data-i="${i}" list="gNames" placeholder="Player name" value="${esc(p.name)}" maxlength="24" required><input class="deck" data-i="${i}" list="gDecks" placeholder="Deck (optional)" value="${esc(p.deck)}" maxlength="40"><button type="button" data-rmp="${i}"${GF.players.length<=2?" disabled":""} aria-label="Remove player">✕</button></div>`).join("")}
+    <div class="meta">${user?(friendIds().length?"Tap a friend to add them, so the game shows up in their log too. Type a name for anyone else.":"Add friends in Friends to pick them here and share games with them. For now, type each player's name."):"Players: type a name, pick who won."}</div>
+    ${chips.length?`<div class="gchips">${chips.map(([id,n])=>`<button type="button" class="gchip" data-addf="${esc(id)}"><span class="av">${initial(n)}</span>+ ${esc(n)}</button>`).join("")}</div>`:""}
+    ${GF.players.map((p,i)=>`<div class="pl"><label><input type="radio" name="gWon" value="${i}"${p.won?" checked":""}> Won</label><input class="pn${p.uid?" linked":""}" data-i="${i}" list="gNames" placeholder="Player name" value="${esc(p.uid?pName(p):p.name)}" maxlength="24" required${p.uid?' readonly title="Linked to their Spellbinder account"':""}><input class="deck" data-i="${i}" list="gDecks" placeholder="Deck (optional)" value="${esc(p.deck)}" maxlength="40"><button type="button" data-rmp="${i}"${GF.players.length<=2?" disabled":""} aria-label="Remove player">✕</button></div>`).join("")}
     <div class="row"><button type="button" id="gAddP"${GF.players.length>=6?" disabled":""}>Add player</button><label style="display:flex;align-items:center;gap:6px"><input type="radio" name="gWon" value="-1"${GF.players.every(p=>!p.won)?" checked":""} style="width:auto"> Draw</label></div>
-    <label>Note<input id="gNote" maxlength="300" value="${esc(GF.note)}" placeholder="e.g. Lyra carried, Ben forgot his trigger"></label>
+    <label>Note<input id="gNote" maxlength="300" value="${esc(GF.note)}" placeholder="Lyra carried, Ben forgot his trigger"></label>
     <div class="row"><button class="primary">${GF.id?"Save changes":"Save game"}</button><button type="button" id="gCancel">Cancel</button></div></form>`:"";
-  const res=g=>{const p=g.players.find(p=>pkey(p)===meKey());return!p?"":g.players.some(x=>x.won)?(p.won?"W":"L"):"D"};
+  const ul=GF?[]:unlinkedNames(),fr=friendIds();
+  const links=ul.length&&(fr.length||ul.some(u=>u.key===(FR.me||"").toLowerCase()))?ul.map(u=>{const gs=guessFriend(u.name);return`<div class="glink"><span>“${esc(u.name)}” in ${plural(u.n,"game")} isn't linked to an account yet.</span>
+      <select data-lk="${esc(u.key)}" aria-label="Who is ${esc(u.name)}?"><option value="">Who is this?</option><option value="me">That's me</option>${fr.map(id=>`<option value="${esc(id)}"${id===gs?" selected":""}>${esc(nameOf(id))}</option>`).join("")}</select>
+      <button type="button" class="primary" data-lkgo="${esc(u.key)}">Link</button><button type="button" data-lkno="${esc(u.key)}">Not on Spellbinder</button></div>`}).join(""):"";
+  const top=st.h2h[0],dkTop=top?[...top.dk.values()].sort((a,b)=>b.w-a.w||a.l-b.l)[0]:null,share=top&&top.w+top.l?Math.round(top.w/(top.w+top.l)*100):50;
+  const board=st.n?`<div class="gboard">
+      <div class="gcard rec"><div class="lbl">Your record</div><div class="recn">${st.w}<i>–</i>${st.l}${st.n-st.w-st.l?`<i>–</i>${st.n-st.w-st.l}`:""}</div>
+        <div class="form">${st.form.map(r=>`<span class="f${r}">${r}</span>`).join("")}</div><div class="meta">${plural(st.n,"game")} · ${pct}% wins${st.streak?` · on a ${st.streak} streak`:""}</div></div>
+      ${top?`<div class="gcard riv"><div class="lbl">Rivalry</div><div class="rivrow"><span class="rw"><span class="av me">${initial(FR.me||"You")}</span>You</span><span class="rivn">${top.w} – ${top.l}</span><span class="rw">${esc(top.name)}<span class="av">${initial(top.name)}</span></span></div>
+        <div class="rivbar"><span style="width:${share}%"></span></div><div class="meta">${dkTop&&dkTop.w?`Best deck against ${esc(top.name)}: ${esc(dkTop.name)}, ${dkTop.w}–${dkTop.l}`:`${plural(top.w+top.l+top.d,"game")} played`}</div>
+        ${st.h2h.length>1?`<table>${st.h2h.slice(1,5).map(h=>`<tr><td>${esc(h.name)}</td><td>${h.w}–${h.l}${h.d?"–"+h.d:""}</td></tr>`).join("")}</table>`:""}</div>`:""}
+      ${st.decks.length?`<div class="gcard"><div class="lbl">Your decks</div><table>${st.decks.slice(0,6).map(d=>`<tr><td>${pips(d.name)}${esc(d.name)}</td><td>${d.w}/${d.n} · ${Math.round(d.w/d.n*100)}%</td></tr>`).join("")}</table></div>`:""}</div>`:(GF?"":'<p class="meta">No games yet. Log one here, or finish a game in the Life counter and pick the winner.</p>');
+  const nights=new Map();for(const g of all_){if(!nights.has(g.date))nights.set(g.date,[]);nights.get(g.date).push(g)}
+  const nightHtml=[...nights].map(([d,gs])=>{const asc=gs.slice().sort((a,b)=>a.id.localeCompare(b.id)),ns=gameStats(gs),opp=[...new Set(gs.flatMap(g=>g.players.filter(p=>pkey(p)!==meKey()).map(pName)))];
+    return`<section class="gnight"><div class="nhead"><div><span class="nday">${esc(longDate(d))}</span> <span class="meta">· ${plural(gs.length,"game")}${opp.length?" with "+esc(opp.slice(0,3).join(", "))+(opp.length>3?" and others":""):""}</span></div>${ns.n>1?`<span class="nrec">Night: ${ns.w}–${ns.l}${ns.n-ns.w-ns.l?"–"+(ns.n-ns.w-ns.l):""}</span>`:""}</div>
+      <div class="nline">${gs.map(g=>gameCard(g,asc.indexOf(g)+1)).join("")}</div></section>`}).join("");
   v.innerHTML=`<datalist id="gNames">${nameList().map(n=>`<option value="${esc(n)}">`).join("")}</datalist><datalist id="gDecks">${deckList().map(n=>`<option value="${esc(n)}">`).join("")}</datalist><datalist id="gFmts"><option value="Casual"><option value="Commander"><option value="Draft"><option value="Sealed"></datalist>
     <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0;font-family:var(--disp)">Game log</h2>${GF?"":'<button type="button" class="primary" id="gNew">Log a game</button>'}</div>
-    ${!user||!db?'<p class="meta">Not signed in, so games are saved in this browser only.</p>':""}${G.err==="load"?'<p class="meta">Couldn\'t load games from your account. Check your connection.</p>':""}${form}
-    ${st.n?`<div class="gstats"><div><div class="meta">Your record</div><div class="big">${st.w}–${st.l}${st.n-st.w-st.l?`–${st.n-st.w-st.l}`:""}</div><div class="meta">${st.n} game${st.n===1?"":"s"} · ${pct}% wins${st.streak?` · on a ${st.streak} streak`:""}</div></div>
-      <div><div class="meta">Head to head</div><table>${st.h2h.slice(0,8).map(h=>`<tr><td>${esc(h.name)}</td><td>${h.w}–${h.l}${h.d?"–"+h.d:""}</td></tr>`).join("")}</table></div>
-      ${st.decks.length?`<div><div class="meta">Your decks</div><table>${st.decks.slice(0,8).map(d=>`<tr><td>${esc(d.name)}</td><td>${d.w}/${d.n} won · ${Math.round(d.w/d.n*100)}%</td></tr>`).join("")}</table></div>`:""}</div>`:(GF?"":'<p class="meta">No games yet. Log one here, or finish a game in the Life counter and pick the winner.</p>')}
-    <div class="glist">${all_.map(g=>`<div class="game"><div><div class="meta">${esc(g.date)}${g.format?" · "+esc(g.format):""}${res(g)?` · <b class="${res(g)==="W"?"up":res(g)==="L"?"down":""}">${{W:"Win",L:"Loss",D:"Draw"}[res(g)]}</b>`:""}${g.by?` · logged by ${esc(FR.names[g.by]||"a friend")}`:""}</div>
-      <div class="who">${g.players.map(p=>`<span class="${p.won?"w":""}">${p.won?"🏆 ":""}${esc(p.uid&&FR.names[p.uid]||p.name)}${p.deck?` <span class="meta">(${esc(p.deck)})</span>`:""}</span>`).join("")}</div>${g.note?`<div class="meta">${esc(g.note)}</div>`:""}</div>
-      ${g.by?"":`<div class="acts"><button type="button" data-ge="${esc(g.id)}">Edit</button><button type="button" data-gd="${esc(g.id)}">Delete</button></div>`}</div>`).join("")}</div>`;
-  const f=$("gForm");if(f){const sync_=()=>{GF.date=$("gDate").value;GF.format=$("gFmt").value;GF.note=$("gNote").value;f.querySelectorAll(".pn").forEach(x=>GF.players[+x.dataset.i].name=x.value);f.querySelectorAll(".deck").forEach(x=>GF.players[+x.dataset.i].deck=x.value);const w=f.querySelector("[name=gWon]:checked");GF.players.forEach((p,i)=>p.won=w&&+w.value===i)};
-    $("gAddP").onclick=()=>{sync_();GF.players.push({name:"",deck:"",won:false});drawLog()};$("gCancel").onclick=()=>{GF=null;drawLog()};
+    ${!user||!db?'<p class="meta">Not signed in, so games are saved in this browser only.</p>':""}${G.err==="load"?'<p class="meta">Couldn\'t load games from your account. Check your connection.</p>':""}${links}${form}${board}
+    <div class="glist">${nightHtml}</div>`;
+  const f=$("gForm");if(f){const sync_=()=>{GF.date=$("gDate").value;GF.format=$("gFmt").value;GF.note=$("gNote").value;f.querySelectorAll(".pn").forEach(x=>{const p=GF.players[+x.dataset.i];if(!p.uid)p.name=x.value});f.querySelectorAll(".deck").forEach(x=>GF.players[+x.dataset.i].deck=x.value);const w=f.querySelector("[name=gWon]:checked");GF.players.forEach((p,i)=>p.won=w&&+w.value===i)};
+    $("gAddP").onclick=()=>{sync_();GF.players.push({name:"",uid:"",deck:"",won:false});drawLog()};$("gCancel").onclick=()=>{GF=null;drawLog()};
     f.querySelectorAll("[data-rmp]").forEach(b=>b.onclick=()=>{sync_();GF.players.splice(+b.dataset.rmp,1);drawLog()});
-    f.onsubmit=async e=>{e.preventDefault();sync_();const g=cleanGame({...GF,id:GF.id||uid()});g.players=g.players.filter(p=>p.name.trim()).map(linkPlayer);
-      if(g.players.length<2)return toast("A game needs at least two players.");const b=f.querySelector(".primary");b.disabled=true;
+    f.querySelectorAll("[data-addf]").forEach(b=>b.onclick=()=>{sync_();const id=b.dataset.addf,n=id===user.id?(FR.me||"You"):nameOf(id),slot=GF.players.find(p=>!p.uid&&!p.name.trim());
+      if(slot){slot.uid=id;slot.name=n}else if(GF.players.length<6)GF.players.push({name:n,uid:id,deck:"",won:false});drawLog()});
+    f.onsubmit=async e=>{e.preventDefault();sync_();const g=cleanGame({...GF,id:GF.id||uid()});g.players=g.players.filter(p=>p.name.trim()).map(p=>p.uid?p:linkPlayer(p));
+      if(g.players.length<2)return toast("A game needs at least two players.");if(new Set(g.players.filter(p=>p.uid).map(p=>p.uid)).size<g.players.filter(p=>p.uid).length)return toast("Someone's in this game twice.");
+      const b=f.querySelector(".primary");b.disabled=true;
       try{await saveGame(g);GF=null;toast("Game saved");pop("Logged");drawLog()}catch(x){b.disabled=false;toast(x.message||"Couldn't save the game.")}}}
-  const nb=$("gNew");if(nb)nb.onclick=()=>{GF={date:today(),format:"Casual",players:[{name:myName(),deck:"",won:false},{name:"",deck:"",won:false}],note:""};drawLog()}}
+  const nb=$("gNew");if(nb)nb.onclick=()=>{GF={date:today(),format:"Casual",players:[{name:myName(),uid:user?user.id:"",deck:"",won:false},{name:"",uid:"",deck:"",won:false}],note:""};drawLog()}}
 let gDelArm="";
 $("logView").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.lkgo){const k=b.dataset.lkgo,to=$("logView").querySelector(`[data-lk="${CSS.escape(k)}"]`).value;if(!to)return toast("Pick who this is first.");
+    b.disabled=true;try{const n=await linkName(k,to);flag("linked");toast(to==="me"?`Linked ${plural(n,"game")} to you`:`Linked ${plural(n,"game")} to ${nameOf(to)}. They'll see them in their log now.`);drawLog()}catch(x){b.disabled=false;toast(x.message||"Couldn't link those games.")}return}
+  if(b.dataset.lkno){let ign=[];try{ign=JSON.parse(lsGet("spellbinder.nolink")||"[]")||[]}catch(_){}ign.push(b.dataset.lkno);lsSet("spellbinder.nolink",JSON.stringify(ign.slice(-50)));drawLog();return}
   if(b.dataset.ge){const g=G.mine.find(x=>x.id===b.dataset.ge);if(g){GF=JSON.parse(JSON.stringify(g));drawLog();$("logView").scrollTop=0}}
   if(b.dataset.gd){if(gDelArm!==b.dataset.gd){gDelArm=b.dataset.gd;b.textContent="Tap again to delete";setTimeout(()=>{if(gDelArm===b.dataset.gd){gDelArm="";b.textContent="Delete"}},3000);return}
     gDelArm="";try{await delGame(b.dataset.gd);toast("Game deleted");drawLog()}catch(x){toast(x.message||"Couldn't delete.")}}});
@@ -1333,7 +1426,8 @@ const BADGES=[
   B("win50","👑","Planeswalker supreme","Win 50 games",4,c=>[c.wins,50]),B("streak3","🔥","On fire","Win 3 games in a row",2,c=>[c.bestStreak,3]),B("streak5","⚡","Unstoppable","Win 5 games in a row",3,c=>[c.bestStreak,5]),
   B("streak10","☄️","Godlike","Win 10 games in a row",4,c=>[c.bestStreak,10]),B("comeback","🦅","Never give up","Win straight after losing 3 in a row",2,c=>[c.comeback,1]),B("draw","🤝","Honours even","Log a drawn game",1,c=>[c.draws,1]),
   B("multi","🎪","Multiplayer mayhem","Win a game with 4 or more players",2,c=>[c.bigWin,1]),B("cmdr","🧙","Commander","Play a Commander game",1,c=>[c.commander,1]),B("rival","⚔️","Nemesis","Play 10 games against the same opponent",2,c=>[c.rival,10]),
-  B("weekend","🛋️","Weekend warrior","Log a game played on a weekend",1,c=>[c.weekend,1]),B("table","❤️","Table ready","Finish a game with the life counter",1,c=>[c.flags.life,1])]],
+  B("weekend","🛋️","Weekend warrior","Log a game played on a weekend",1,c=>[c.weekend,1]),B("gnight","🌙","Game night","Play 4 games in one day",1,c=>[c.bestDay,4]),B("marathon","🏃","Marathon","Play 8 games in one day",3,c=>[c.bestDay,8]),
+    B("deadheat","🪢","Dead heat","End a game night of 4+ games all square",2,c=>[c.evenNight,1]),B("revenge","😤","Sweet revenge","Beat someone straight after they beat you",1,c=>[c.revenge,1]),B("scribe","✍️","Scorekeeper","Log 10 games yourself",2,c=>[c.logged,10]),B("table","❤️","Table ready","Finish a game with the life counter",1,c=>[c.flags.life,1])]],
  ["Decks",[B("deck","🛠️","Deckbuilder","Save your first deck",1,c=>[c.decks,1]),B("deck3","🧰","Toolbox","Save 3 decks",2,c=>[c.decks,3]),B("deck10","🏗️","Architect","Save 10 decks",3,c=>[c.decks,10]),
   B("mono","⚪","Purist","Save a mono-colour deck",1,c=>[c.monoDeck,1]),B("tri","🔺","Rainbow road","Save a deck with 3 or more colours",2,c=>[c.triDeck,1]),B("quick","⏱️","Quick draw","Save a 40-card deck",1,c=>[c.quickDeck,1]),
   B("deckwin","🧪","It works!","Win with a deck you built in Spellbinder",2,c=>[c.deckWin,1]),B("deckwin5","🎯","Deck master","Win 5 games with the same deck",3,c=>[c.deckBest,5]),B("decks3win","🎭","Versatile","Win with 3 different decks",3,c=>[c.decksWon,3])]],
@@ -1341,7 +1435,9 @@ const BADGES=[
   B("profit","📈","Paid for itself","Open a pack worth more than you paid",1,c=>[c.profit,1]),B("hot","🌶️","Hot streak","Open 3 profitable packs in a row",3,c=>[c.profitRun,3]),B("jackpot","🎰","Jackpot","Pull a card worth £10+ from a pack",3,c=>[c.packTop,10]),
   B("collector","💠","Fancy","Log a collector booster",1,c=>[c.collector,1]),B("foilpull","✨","Foil pull","Pull a foil from a pack",1,c=>[c.foilPull,1]),B("box","📊","Box breaker","Pull £100 of cards from packs in total",3,c=>[c.pulled,100]),
   B("house","🏠","The house always wins","Be up overall after 5 or more packs",3,c=>[c.packs>=5&&c.packNet>0?1:0,1])]],
- ["Friends",[B("friend","🤝","Better together","Share your collection with a friend",1,c=>[c.shares,1]),B("mates","🫂","Best mates","Share with a friend who shares back",1,c=>[c.mutual,1]),
+ ["Friends",[B("friend","🤝","Better together","Send your first friend request",1,c=>[c.shares,1]),B("mates","🫂","Best mates","Make your first friend",1,c=>[c.mutual,1]),B("butterfly","🦋","Social butterfly","Have 3 friends",2,c=>[c.mutual,3]),
+    B("witness","📝","On the record","Appear in a game a friend logged",1,c=>[c.inFriendLog,1]),B("together10","🎲","Same time next week?","Play 10 games with friends",2,c=>[c.withFriends,10]),B("crew","👥","The whole crew","Play a game with 3 or more friends",3,c=>[c.crew,1]),
+    B("linked","🔗","Paper trail","Link an old game to a friend's account",1,c=>[c.flags.linked,1]),
   B("snoop","👀","Nosy neighbour","Compare collections 5 times",1,c=>[c.flags.compare,5]),B("wishmaker","🧞","Wish granter","Own a card that's on a friend's wishlist",2,c=>[c.flags.wishmaker,1])]],
  ["Learning & exploring",[B("rules","📖","Rules lawyer","Look up 10 different keywords",1,c=>[c.kws,10]),B("rules25","⚖️","Walking rulebook","Look up 25 different keywords",2,c=>[c.kws,25]),B("judge","🧑‍⚖️","Judge","Read the official rulings on 5 cards",2,c=>[c.flags.rulings,5]),
   B("art","🖼️","Art lover","Download a card image",1,c=>[c.flags.download,1]),B("binder","📒","Binder flipper","Flip through your collection in Binder view",1,c=>[c.flags.binder,1]),B("csv","📥","Bulk loader","Import cards from a CSV",1,c=>[c.flags.csv,1]),
@@ -1356,14 +1452,21 @@ function badgeCtx(){const o=own(),cnt=o.reduce((a,i)=>a+i.qty,0),cols=new Set(o.
   const by=new Map();for(const i of o){const k=fname(i.card.name);by.set(k,(by.get(k)||0)+i.qty)}
   const typ=re=>o.filter(i=>re.test(i.card.type||"")).reduce((a,i)=>a+i.qty,0),tribe={};for(const t of ["angel","dragon","zombie","elf","goblin","vampire","merfolk","cat"])tribe[t]=typ(new RegExp("—.*\\b"+(t==="elf"?"elf|elves":t)+"\\b","i"));
   let best=0,done=0;if(SETS){const bs=new Map();for(const i of o){if(!bs.has(i.card.code))bs.set(i.card.code,new Set());bs.get(i.card.code).add(i.card.num)}for(const [k,nums] of bs){const x=SETS.find(z=>z.code===k);if(!x||!x.size||x.size<20)continue;const got=[...nums].filter(n=>{const v=parseInt(n);return String(v)===n&&v>=1&&v<=x.size}).length,pc=got/x.size*100;best=Math.max(best,pc);if(pc>=100)done++}}
-  const games=[...G.mine,...G.friends],me=meKey(),mine=games.filter(g=>g.players.some(p=>pkey(p)===me)).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  const games=allGames(),me=meKey(),mine=games.filter(g=>g.players.some(p=>pkey(p)===me)).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
   let wins=0,run=0,bestRun=0,lossRun=0,comeback=0,draws=0,bigWin=0,commander=0,weekend=0,deckWin=0;const dn=new Set(D.list.map(d=>d.name.toLowerCase())),opp=new Map(),dw=new Map();
   for(const g of mine){const p=g.players.find(p=>pkey(p)===me),anyWin=g.players.some(x=>x.won);if(/commander/i.test(g.format))commander++;if(g.date){const d=new Date(g.date+"T12:00:00").getDay();if(d===0||d===6)weekend++}
     for(const x of g.players)if(pkey(x)!==me)opp.set(pkey(x),(opp.get(pkey(x))||0)+1);
     if(!anyWin){draws++;run=0;continue}
     if(p.won){wins++;run++;bestRun=Math.max(bestRun,run);if(lossRun>=3)comeback=1;lossRun=0;if(g.players.length>=4)bigWin=1;if(p.deck){const k=p.deck.toLowerCase();dw.set(k,(dw.get(k)||0)+1);if(dn.has(k))deckWin++}}else{run=0;lossRun++}}
+  /* game nights, revenge and shared games */
+  const byDay=new Map(),lastVs=new Map();let revenge=0,crew=0;const frSet=new Set(friendIds());
+  for(const g of mine){const p=g.players.find(p=>pkey(p)===me),r=g.players.some(x=>x.won)?(p.won?"W":"L"):"D";const d=byDay.get(g.date)||{n:0,w:0,l:0};d.n++;if(r==="W")d.w++;if(r==="L")d.l++;byDay.set(g.date,d);
+    for(const o of g.players)if(pkey(o)!==me){const k=pkey(o);if(r==="W"&&lastVs.get(k)==="L")revenge=1;lastVs.set(k,r)}
+    if(g.players.filter(x=>x.uid&&frSet.has(x.uid)).length>=3)crew=1}
+  const days=[...byDay.values()],bestDay=Math.max(0,...days.map(d=>d.n)),evenNight=days.some(d=>d.n>=4&&d.w===d.l)?1:0;
+  const inFriendLog=G.friends.filter(g=>g.players.some(p=>pkey(p)===me)).length,logged=G.mine.length,withFriends=mine.filter(g=>g.players.some(x=>x.uid&&frSet.has(x.uid))).length;
   let kws=0;try{kws=(JSON.parse(lsGet("spellbinder.kwseen")||"[]")||[]).length}catch(e){}
-  const F=flags(),fl={sets:(F.sets||[]).length,life:+F.life||0,compare:+F.compare||0,wishmaker:+F.wishmaker||0,rulings:(F.rulings||[]).length,download:+F.download||0,binder:+F.binder||0,csv:+F.csv||0,night:+F.night||0,early:+F.early||0,neg:+F.neg||0,big:+F.big||0};
+  const F=flags(),fl={linked:+F.linked||0,sets:(F.sets||[]).length,life:+F.life||0,compare:+F.compare||0,wishmaker:+F.wishmaker||0,rulings:(F.rulings||[]).length,download:+F.download||0,binder:+F.binder||0,csv:+F.csv||0,night:+F.night||0,early:+F.early||0,neg:+F.neg||0,big:+F.big||0};
   const pk=PK.list,profits=pk.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(p=>p.paid>0&&packVal(p,true)>p.paid);let pr=0,prBest=0;for(const x of profits){pr=x?pr+1:0;prBest=Math.max(prBest,pr)}
   const pulled=pk.reduce((a,p)=>a+packVal(p,true),0),paid=pk.reduce((a,p)=>a+p.paid,0);
   const tot=cs.reduce((a,x)=>a+(x.c.gain||0),0);
@@ -1379,7 +1482,7 @@ function badgeCtx(){const o=own(),cnt=o.reduce((a,i)=>a+i.qty,0),cols=new Set(o.
     games:mine.length,wins,bestStreak:bestRun,comeback,draws,bigWin,commander,weekend,rival:Math.max(0,...opp.values()),deckWin,deckBest:Math.max(0,...dw.values()),decksWon:[...dw.keys()].length,
     decks:D.list.length,monoDeck:D.list.filter(d=>d.cols.length===1).length,triDeck:D.list.filter(d=>d.cols.length>=3).length,quickDeck:D.list.filter(d=>d.size===40).length,
     packs:pk.length,profit:profits.filter(Boolean).length,profitRun:prBest,packTop:Math.max(0,...pk.flatMap(p=>p.cards.map(c=>c.v))),collector:pk.filter(p=>p.type==="Collector booster").length,foilPull:pk.filter(p=>p.cards.some(c=>c.finish!=="nonfoil")).length,pulled,packNet:pulled-paid,
-    shares:FR.out.length,mutual:FR.out.filter(x=>FR.in.includes(x)).length,flags:fl,kws,badges:BG?Object.keys(BG).length:0}}
+    shares:FR.out.length,mutual:FR.out.filter(x=>FR.in.includes(x)).length,bestDay,evenNight,revenge,crew,inFriendLog,logged,withFriends,flags:fl,kws,badges:BG?Object.keys(BG).length:0}}
 async function loadBadgeStore(){let m=null;try{m=JSON.parse(lsGet(bKey())||"null")}catch(e){}
   if(db&&user){try{const {data}=await db.from("games").select("data").eq("user_id",user.id).eq("id","meta:badges").maybeSingle();const r=data&&data.data&&data.data.earned;if(r&&typeof r==="object"){m=m||{};for(const k in r)if(BLIST.some(b=>b.id===k))m[k]=Math.min(m[k]||Infinity,+r[k]||Date.now())}}catch(e){}}
   BG=m}

@@ -19,6 +19,6 @@ test("life counter tracks life and poison, then hands the result to the game log
   await expect(page.locator('#gForm [name=gWon]:checked')).toHaveValue("0");
   await page.fill('#gForm .deck[data-i="0"]', "Angels");
   await page.click("#gForm .primary");
-  await expect(page.locator(".gstats")).toContainText("1–0");
-  await expect(page.locator(".gstats")).toContainText("Angels");
+  await expect(page.locator(".gboard")).toContainText("1–0");
+  await expect(page.locator(".gboard")).toContainText("Angels");
 });

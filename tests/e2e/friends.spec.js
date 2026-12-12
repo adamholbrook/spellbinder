@@ -8,7 +8,7 @@ function setup() {
   const angel = sfCard({ name: "Serra Angel", set: "fdn", eur: 10 }), beast = sfCard({ name: "Questing Beast", set: "eld", eur: 8 }), ring = sfCard({ name: "Sol Ring", set: "cmm", eur: 5 });
   const row = (user_id, it) => ({ user_id, id: it.id, data: it });
   const sb = new FakeSupabase({
-    profiles: [{ user_id: BEN, name: "Ben" }, { user_id: ME, name: "Adam" }],
+    profiles: [{ user_id: BEN, name: "Ben" }, { user_id: ME, name: "Adam" }, { user_id: "u-cara", name: "Cara" }],
     shares: [{ owner: BEN, viewer: ME }],
     cards: [
       row(ME, item(angel, { id: "m1" })), row(ME, item(ring, { id: "m2", qty: 2 })), row(ME, item(beast, { id: "m3", wish: true, target: 30 })),
@@ -28,15 +28,34 @@ test.beforeEach(async ({ page }) => {
   page.sb = sb;
 });
 
-test("sharing by name creates a one-way, read-only share", async ({ page }) => {
+test("friend requests: one-way until accepted, a count on the button, and unfriending removes both sides", async ({ page }) => {
+  // Ben has shared with us, which is a friend request waiting for us
+  await expect(page.locator("#friendsBtn")).toHaveText("Friends · 1");
   await page.click("#friendsBtn");
+  await expect(page.locator("#reqList")).toContainText("Ben");
+  await page.locator('#reqList [data-acc="u-ben"]').click();
+  await expect(page.locator("#fMsg")).toContainText("You and Ben are friends now");
+  expect(page.sb.T.shares).toContainEqual({ owner: ME, viewer: BEN });
+  await expect(page.locator("#frList")).toContainText("Ben");
+  await expect(page.locator("#reqWrap")).toBeHidden();
+  await expect(page.locator("#friendsBtn")).toHaveText("Friends");
+
   await page.fill("#shareName", "nobody");
   await page.click("#shareForm button");
   await expect(page.locator("#fMsg")).toContainText('No one is called "nobody"');
-  await page.fill("#shareName", "BEN");
+  await page.fill("#shareName", "cara");
   await page.click("#shareForm button");
-  await expect(page.locator("#fMsg")).toContainText("Ben can now see your collection");
-  expect(page.sb.T.shares).toContainEqual({ owner: ME, viewer: BEN });
+  await expect(page.locator("#fMsg")).toContainText("Request sent. Cara can see your collection now");
+  expect(page.sb.T.shares).toContainEqual({ owner: ME, viewer: "u-cara" });
+  await expect(page.locator("#sentList")).toContainText("Cara");
+  await expect(page.locator("#frList")).not.toContainText("Cara"); // not a friend until she accepts
+
+  const unf = page.locator('#frList [data-unf="u-ben"]');
+  await unf.click();
+  await expect(unf).toHaveText("Tap again to unfriend");
+  await unf.click();
+  await expect(page.locator("#fMsg")).toContainText("Unfriended");
+  expect(page.sb.T.shares.filter(x => [x.owner, x.viewer].includes(BEN))).toEqual([]);
 });
 
 test("Compare finds trades both ways and never runs a friend's text as code", async ({ page }) => {

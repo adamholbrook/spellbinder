@@ -70,3 +70,21 @@ test("signed-out visitors can only call the keep-alive ping", async () => {
   await denied("anon", `select * from profiles`);
   assert.equal(await as("anon", `select public.ping()`), 1);
 });
+
+test("friendship = a request plus an accept; friends read each other's games but only the logger can change one", async () => {
+  await as(C, `insert into games(id, data) values ('c1', '{"players":[]}')`);
+  assert.equal(await as(C, `select * from games where user_id = '${A}'`), 0, "a stranger can't see Adam's games");
+  assert.equal(await as(C, `insert into shares(viewer) values ('${A}')`), 1, "Cara sends Adam a request");
+  assert.equal(await as(A, `select * from games where user_id = '${C}'`), 1, "Adam can see Cara's games once she's asked");
+  assert.equal(await as(C, `select * from games where user_id = '${A}'`), 0, "but Cara sees nothing of Adam's until he accepts");
+  await denied(C, `insert into shares(owner, viewer) values ('${A}', '${C}')`); // can't accept on Adam's behalf
+  assert.equal(await as(A, `insert into shares(viewer) values ('${C}')`), 1, "Adam accepts");
+  assert.equal(await as(C, `select * from games where user_id = '${A}'`), 1, "now they're friends and both can read");
+  assert.equal(await as(C, `update games set data = '{"players":[],"x":1}' where user_id = '${A}'`), 0, "Cara can't edit a game Adam logged");
+  assert.equal(await as(C, `delete from games where user_id = '${A}'`), 0, "or delete it");
+  await denied(C, `insert into games(user_id, id, data) values ('${A}', 'fake', '{"players":[]}')`); // or log one as Adam
+  // Unfriending from Adam's side removes both directions (he owns one share and is the viewer of the other)
+  assert.equal(await as(A, `delete from shares where owner = '${A}' and viewer = '${C}'`), 1);
+  assert.equal(await as(A, `delete from shares where owner = '${C}' and viewer = '${A}'`), 1);
+  assert.equal(await as(C, `select * from games where user_id = '${A}'`), 0, "after unfriending, Cara can't see Adam's games");
+});

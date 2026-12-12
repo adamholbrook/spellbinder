@@ -4,7 +4,7 @@
 
 [![Tests](https://github.com/adamholbrook/spellbinder/actions/workflows/tests.yml/badge.svg)](https://github.com/adamholbrook/spellbinder/actions/workflows/tests.yml)
 
-**Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/) · **Tests:** [51 automated checks](tests/README.md) on every push
+**Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/) · **Tests:** [56 automated checks](tests/README.md) on every push
 
 ![Collection value, chart, value breakdown and plain-English collection summary](docs/portfolio.jpg)
 
@@ -42,14 +42,14 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 - **"What it does":** each card's rules text with real mana symbols, plain-English explanations of keywords like *deathtouch* and *trample*, and the official rulings. Made for a friend who's new to the game.
 - **Deck builder:** choose colours and an optional theme ("angels", "flying") and it builds a casual 60- or 40-card deck **from your own collection**. It includes dual and tri-lands you own, a mana curve, makeup stats and plain-English tips, and a "Cards worth getting" list of popular cheap cards you're missing, with one-tap wishlisting.
 - **Life counter:** 2–4 players, with poison counters and a flipped layout for playing across a table. It feeds straight into the game log.
-- **Game log:** win/loss record, streaks, head-to-head against each friend, and win rate per deck. Games a friend logs that include you show up for you too.
+- **Game log:** a scoreboard with your record, recent form and your biggest rivalry, then each game night as a timeline of versus cards (winner in gold, mana pips for each deck). Pick friends as players and the game shows up in their log too, read-only, with duplicates merged if you both log it. Games typed before you were friends can be linked to their account in one tap.
 
 ### 🤝 Friends
-- **Read-only sharing:** see each other's collections and wishlists without being able to change anything. This is enforced in the database, not just hidden in the interface.
+- **Friend requests:** add someone by name; when they accept, you can see each other's collections, wishlists and games, read-only. Under the hood a friendship is simply a share in each direction, so it's enforced by the database, not just hidden in the interface.
 - **Compare:** each side's totals, then *"on his wishlist and you have it"* (instant trade ideas), what each of you has that the other doesn't, his biggest movers, and set completion side by side. You can jump from any of his cards into the full set browser with both of your counts shown.
 
 ### 🏆 Achievements
-- **116 badges** across eleven categories in **bronze, silver, gold and legendary** tiers, including secret badges that stay hidden until you find them.
+- **126 badges** across eleven categories in **bronze, silver, gold and legendary** tiers, including secret badges that stay hidden until you find them.
 - A full-screen **unlock animation**: a spinning medal, a shine sweep and confetti.
 - A Badges screen with tier tallies, progress bars and a "closest to unlocking" list.
 
@@ -76,8 +76,8 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 ### How it's tested
 I work in quality engineering, so testing was part of every change rather than an afterthought. The suite lives in [`tests/`](tests/README.md) and runs in GitHub Actions on every push:
 
-- **6 database security tests** run the real SQL in an in-memory Postgres (PGlite). They prove a friend can read but never edit or delete, a share can't be forged, and signed-out visitors see nothing. The rules are tested where they live, in about a second (shift-left).
-- **45 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
+- **7 database security tests** run the real SQL in an in-memory Postgres (PGlite). They prove a friend can read but never edit or delete, a friend request only opens up both ways once it's accepted, a share can't be forged, and signed-out visitors see nothing. The rules are tested where they live, in about a second (shift-left).
+- **49 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
 - **Every bug found in real use became a regression test:** the foil effect showing on the wrong card, duplicate entries, scroll flicker, and the "don't go below zero" edge case.
 - **The tests are themselves tested.** Old bugs were put back on purpose to confirm the right test goes red. That's how a weak test was found and fixed.
 
