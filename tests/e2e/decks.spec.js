@@ -62,7 +62,86 @@ test.describe("deck tips", () => {
 
   test("a deck that really is short says by how much, in plain words", async ({ page }) => {
     const t = await tips(page, { id: "deck:y", kind: "deck", name: "Mine", cols: ["R"], theme: "goblins", size: 60, lands: { R: 20 }, cards: cards.slice(0, 6).map(c => ({ ...c, why: "" })) });
-    expect(t[0]).toBe('It\'s 22 cards short of 60 (38 so far). Add cards you own from "Add from your collection" below, or a few more lands. Leaving out the "goblins" theme or adding a colour gives the builder more to choose from.');
+    expect(t[0]).toBe('It\'s 22 cards short of 60 (38 so far). Use "Fill the gaps" above, add cards from "Add cards" below, or add a few more lands. Leaving out the "goblins" theme or adding a colour gives the builder more to choose from.');
     expect(t.join(" ")).toContain("20 lands is on the low side. Most 60-card decks play 23–26");
   });
+});
+
+test.describe("cards you don't own", () => {
+  const cheap = [
+    sfCard({ name: "Cheap Cleric", colors: ["W"], type: "Creature — Human Cleric", cmc: 1, eur: 0.1 }),
+    sfCard({ name: "Budget Pegasus", colors: ["W"], type: "Creature — Pegasus", cmc: 3, eur: 0.2 }),
+  ];
+  const small = () => [item(sfCard({ name: "Angel 0", colors: ["W"], type: "Creature — Angel", cmc: 2 }), { qty: 2 })];
+
+  test("fill the gaps with cards you own, or with cheap cards you don't (greyed, counted, wishlisted)", async ({ page }) => {
+    await world(page, { scryfall: new FakeScryfall({ cards: cheap }) });
+    await openApp(page, { items: collection() });
+    await page.click("#deckBtn"); await page.click('[data-pc="W"]'); await page.fill("#dkTheme", "angels");
+    await page.click("#dkGo");
+    // Take some cards out so it's short, then fill from the collection
+    await page.evaluate(() => { DK.cards = DK.cards.slice(0, 3); drawDeck(); });
+    await expect(page.locator(".dfill")).toBeVisible();
+    await page.click('[data-fill="own"]');
+    const afterOwn = await page.evaluate(() => ({ total: deckInfo(DK).total, missing: deckNeeds(DK).n }));
+    expect(afterOwn.missing).toBe(0); // only your own cards, never more copies than you own
+    expect(afterOwn.total).toBeGreaterThan(27 + 24 - 1);
+
+    // A tiny collection can't fill a deck on its own; filling with cards you don't own does
+    await page.evaluate(() => { DK.cards = []; drawDeck(); });
+    await page.click('[data-fill="any"]');
+    await expect(page.locator(".dneed")).toContainText("4 cards missing");
+    const any = await page.evaluate(() => DK.cards.map(c => [c.name, c.n]));
+    expect(any).toEqual([["Cheap Cleric", 2], ["Budget Pegasus", 2]]); // cheapest first, 2 copies each
+    await expect(page.locator(".drow.need", { hasText: "Cheap Cleric" })).toContainText("You don't own this yet · need 2");
+
+    await page.click("[data-wishall]");
+    const wl = await page.evaluate(() => wishes().map(i => [i.card.name, i.qty, i.tags[0]]));
+    const deckName = await page.evaluate(() => DK.name);
+    expect(wl).toEqual([["Cheap Cleric", 2, deckName], ["Budget Pegasus", 2, deckName]]);
+  });
+
+  test("search adds any card; the curve view greys what you don't own and lets you change copies", async ({ page }) => {
+    await world(page, { scryfall: new FakeScryfall({ cards: cheap }) });
+    await openApp(page, { items: small() });
+    await page.click("#deckBtn"); await page.click('[data-pc="W"]'); await page.click("#dkGo");
+    await page.fill("#dkFind", "pegasus");
+    await page.locator('#dkAny .drow', { hasText: "Budget Pegasus" }).locator("[data-sadd]").click();
+    expect(await page.evaluate(() => DK.cards.find(c => c.name === "Budget Pegasus")?.n)).toBe(1);
+
+    await page.click('[data-dview="curve"]');
+    const peg = page.locator('[data-cv="Budget Pegasus"]');
+    await expect(peg).toHaveClass(/miss/);
+    await expect(peg).toContainText("Need 1");
+    await expect(page.locator('.cvcol').nth(2)).toContainText("3"); // sits in the 3-mana column
+    await expect(page.locator('[data-cv="Angel 0"]')).not.toHaveClass(/miss/);
+    await peg.click();
+    await peg.locator('[data-dq][data-d="1"]').click();
+    await expect(page.locator('[data-cv="Budget Pegasus"]')).toContainText("Need 2");
+    // copies are capped at 4
+    for (let i = 0; i < 2; i++) await page.locator('[data-cv="Budget Pegasus"] [data-d="1"]').click();
+    expect(await page.evaluate(() => DK.cards.find(c => c.name === "Budget Pegasus").n)).toBe(4);
+    await expect(page.locator('[data-cv="Budget Pegasus"] [data-d="1"]')).toBeDisabled();
+    // the choice of view is remembered
+    expect(await page.evaluate(() => localStorage.getItem("spellbinder.deckView"))).toBe("curve");
+  });
+});
+
+test("a saved deck keeps cards you don't own, and fetches their details again after a reload", async ({ page }) => {
+  const peg = sfCard({ name: "Budget Pegasus", colors: ["W"], type: "Creature — Pegasus", cmc: 3, eur: 0.2 });
+  const sf = new FakeScryfall({ cards: [peg] });
+  await world(page, { scryfall: sf });
+  await openApp(page, { items: [item(sfCard({ name: "Angel 0", colors: ["W"], type: "Creature — Angel", cmc: 2 }), { qty: 2 })] });
+  await page.click("#deckBtn"); await page.click('[data-pc="W"]'); await page.click("#dkGo");
+  await page.click('[data-fill="any"]');
+  await expect(page.locator(".dneed")).toContainText("2 cards missing");
+  await page.click("#dkSave");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("spellbinder.decks"))[0].cards.find(c => c.name === "Budget Pegasus"))).toMatchObject({ cid: peg.id, n: 2 });
+  await page.reload();
+  await page.click("#deckBtn");
+  await expect(page.locator(".dcard")).toContainText("2 cards missing");
+  await page.locator("[data-open]").first().click();
+  await expect(page.locator(".drow.need", { hasText: "Budget Pegasus" })).toContainText("You don't own this yet · need 2");
+  await expect(page.locator(".drow.need", { hasText: "Budget Pegasus" }).locator("img")).toHaveAttribute("src", peg.image_uris.normal);
+  expect(sf.calls.some(c => c.startsWith("/cards/collection"))).toBe(true); // details came back from Scryfall by id
 });

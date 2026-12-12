@@ -74,3 +74,20 @@ test("opening a screen doesn't leave a focus ring on its first button, tab rings
   expect(await link.evaluate(b => b.scrollWidth <= b.clientWidth + 1)).toBe(true); // nothing clipped
   await expect(link).toContainText("Baldur's Gate");
 });
+
+test("deck curve on a phone: one row per mana value, and tapping a card opens a panel with − / +", async ({ page }) => {
+  const peg = sfCard({ name: "Budget Pegasus", colors: ["W"], type: "Creature — Pegasus", cmc: 3, eur: 0.2 });
+  await world(page, { scryfall: new FakeScryfall({ cards: [peg] }) });
+  await openApp(page, { items: [item(sfCard({ name: "Angel 0", colors: ["W"], type: "Creature — Angel", cmc: 2 }), { qty: 2 })] });
+  await page.click("#deckBtn"); await page.click('[data-pc="W"]'); await page.click("#dkGo");
+  await page.click('[data-fill="any"]');
+  await page.click('[data-dview="curve"]');
+  expect(await page.locator(".cvwrap").evaluate(w => getComputedStyle(w).flexDirection)).toBe("column"); // rows, not 7 columns
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.locator('[data-cv="Budget Pegasus"]').click();
+  const sheet = page.locator(".cvsheet");
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText("you own 0 · need 2");
+  await sheet.locator('[data-d="1"]').click();
+  await expect(page.locator(".cvsheet")).toContainText("3 in deck");
+});

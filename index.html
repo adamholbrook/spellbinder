@@ -311,6 +311,37 @@ dialog:focus-visible{outline:none}
 /* Popups: the title and Close stay pinned to the top while you scroll */
 dialog>.dh{position:sticky;top:-20px;z-index:3;background:var(--panel);margin:-20px -20px 14px;padding:20px 20px 12px;border-bottom:1px solid transparent;transition:border-color .15s}
 dialog.scrolled>.dh{border-bottom-color:var(--line)}
+/* Deck: list/curve toggle, missing cards, fill row */
+.dbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}.dbar .seg{margin:0}
+.dneed,.dfill{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;margin:8px 0}.dneed span,.dfill span{flex:1 1 200px}
+.dneed{background:color-mix(in srgb,var(--down) 14%,var(--panel));border:1px solid color-mix(in srgb,var(--down) 40%,var(--line))}
+.dfill{background:var(--panel);border:1px solid var(--line)}
+.drow.need img{filter:grayscale(1) brightness(.6)}
+/* Curve view: Arena-style columns, cards stacked so each shows its name bar, the last one in full */
+.cvwrap{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:start}
+.cvh{font-size:12px;color:var(--dim);text-align:center;margin-bottom:6px}.cvh b{color:var(--fg)}
+.cvstack{display:flex;flex-direction:column}
+.cv{position:relative;aspect-ratio:745/1040;max-height:42px;overflow:hidden;border-radius:6% / 4.3%;cursor:pointer;transition:max-height .18s ease,transform .12s;background:var(--raised);box-shadow:0 -1px 0 #0008;flex:none}
+.cv:last-child,.cv.sel{max-height:400px}.cv:hover{transform:translateY(-2px);z-index:2}.cv.sel{outline:2px solid var(--accent);outline-offset:1px;z-index:3}
+.cv img{width:100%;display:block}.cv.miss img,.cv.miss .cvph{filter:grayscale(1) brightness(.55)}
+.cvph{display:flex;align-items:center;gap:6px;padding:8px;font:700 12px var(--disp);color:var(--fg);height:100%;align-content:flex-start;flex-wrap:wrap}
+.cv.basic{background:var(--raised)}.cv.basic .cvph{align-items:flex-start}.cv.basic .msym{width:18px;height:18px}
+.cv.LW{background:#3b3828}.cv.LU{background:#1f3350}.cv.LB{background:#2e2733}.cv.LR{background:#47231c}.cv.LG{background:#1d3a26}
+.cvn{position:absolute;right:5px;top:5px;background:#11121de6;color:#fff;border-radius:6px;padding:1px 6px;font:700 11px var(--disp)}
+.cvneed{position:absolute;left:5px;bottom:5px;background:var(--down);color:#11121d;border-radius:6px;padding:1px 6px;font:700 11px var(--disp)}
+.cv:not(:last-child):not(.sel) .cvneed{top:5px;bottom:auto;left:auto;right:42px}
+.cvpm{position:absolute;left:0;right:0;bottom:30px;display:flex;justify-content:center;gap:6px}.cvpm button{padding:4px 10px;border-radius:99px;background:#11121df0;border-color:var(--accent);font-weight:800}
+.cvempty{display:block;text-align:center;color:var(--line);padding:8px}
+.cvsheet{display:none}
+@media(max-width:700px){
+  /* phones: each mana value becomes a row that scrolls sideways; selection controls move to a panel */
+  .cvwrap{display:flex;flex-direction:column;gap:12px}.cvh{text-align:left}
+  .cvstack{flex-direction:row;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 2px 6px;margin:0 -2px}
+  .cv,.cv:last-child,.cv.sel{width:84px;max-height:none;scroll-snap-align:start}.cv:hover{transform:none}
+  .cvpm{display:none}.cvneed,.cv:not(:last-child):not(.sel) .cvneed{top:auto;bottom:4px;left:4px;right:auto;font-size:10px}
+  .cvempty{display:none}.cvcol:has(.cvempty){display:none}
+  .cvsheet{display:flex;align-items:center;gap:10px;position:sticky;bottom:0;z-index:5;margin:12px -12px 0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 24px -12px #000}
+  .cvsheet img{width:44px;border-radius:4px}.cvsheet .t{flex:1;min-width:0;display:flex;flex-direction:column}.cvsheet b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -1185,6 +1216,16 @@ $("playBtn").onclick=()=>{G.loaded=false;if(!D.loaded)loadDecks().catch(()=>{});
 const CNAME={W:"White",U:"Blue",B:"Black",R:"Red",G:"Green"},BASIC={W:"Plains",U:"Island",B:"Swamp",R:"Mountain",G:"Forest"};
 let D={list:[],loaded:false},DK=null,dkForm={cols:[],theme:"",size:60},WORTH=new Map(),zWho="";
 const DKEY="spellbinder.decks";
+/* Decks can hold cards you don't own. They're stored as name + Scryfall id like any other card; their details are
+   fetched from Scryfall into DCARD when the deck opens, and "owned / need" is worked out live from your collection. */
+const DCARD=new Map();let DKV=lsGet("spellbinder.deckView")==="curve"?"curve":"list",DKSEL="",dkFetching=false;
+const maxCopies=(d,c)=>c&&isBasic(c)?99:d.size===100?1:4;
+const cardOf=(o,P)=>{const x=P.get(fname(o.name));return x?x.it.card:DCARD.get(o.cid)||null};
+const ownedOf=(o,P)=>P.get(fname(o.name))?.owned||0;
+function deckNeeds(d){const P=pool();let n=0,gbpSum=0,unknown=0;for(const o of d.cards){const k=Math.max(0,o.n-ownedOf(o,P));if(!k)continue;n+=k;const c=cardOf(o,P),v=c&&unit(c,c.finishes?.includes("nonfoil")?"nonfoil":(c.finishes||["nonfoil"])[0])?.v;if(v)gbpSum+=v*k;else unknown+=k}return{n,gbp:gbpSum,unknown}}
+async function fetchDeckCards(d){const P=pool(),ids=[...new Set(d.cards.filter(o=>o.cid&&!P.has(fname(o.name))&&!DCARD.has(o.cid)).map(o=>o.cid))];if(!ids.length||dkFetching)return;dkFetching=true;
+  try{for(let i=0;i<ids.length;i+=75){const j=await api("/cards/collection",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({identifiers:ids.slice(i,i+75).map(id=>({id}))})});for(const c of (j.data||[]).map(slim))DCARD.set(c.id,c)}}catch(e){}
+  dkFetching=false;if(DK===d&&$("deckDlg").open)drawKeep(true)}
 function cleanDeck(d){if(!d||d.kind!=="deck"||!Array.isArray(d.cards))return null;const L={};for(const c of "WUBRG")L[c]=Math.max(0,Math.min(99,parseInt(d.lands?.[c])||0));
   return{box:!!d.box,id:String(d.id||"").slice(0,64),kind:"deck",name:String(d.name||"Untitled deck").slice(0,40),cols:(d.cols||[]).filter(c=>CNAME[c]),theme:String(d.theme||"").slice(0,30),size:d.size===40?40:d.size===100?100:60,lands:L,updated:+d.updated||0,
     cards:d.cards.slice(0,110).map(c=>({name:String(c.name||"").slice(0,80),cid:String(c.cid||"").slice(0,64),n:Math.max(1,Math.min(99,parseInt(c.n)||1)),why:String(c.why||"").slice(0,80)})).filter(c=>c.name)}}
@@ -1222,7 +1263,7 @@ function buildDeck(cols,theme,size){const P=[...pool().values()].filter(x=>!isLa
   lc.forEach((c,i)=>{const k=i===lc.length-1?left:Math.round(basicN*(pips[c]||1)/tot);lands[c]=k;left-=k});if(!lc.length)lands.G=landN;
   const nm=t?`${lc.map(c=>CNAME[c]).join("-")} ${t[0].toUpperCase()+t.slice(1)}`:`${lc.map(c=>CNAME[c]).join("-")||"Colourless"} deck`;
   return{id:"deck:"+uid(),kind:"deck",name:nm.trim().slice(0,40),cols:lc,theme:t,size,lands,cards:out,updated:0,fresh:true}}
-function deckInfo(d){const P=pool(),rows=d.cards.map(o=>{const x=P.get(fname(o.name));return{...o,x,c:x?x.it.card:null}});
+function deckInfo(d){const P=pool(),rows=d.cards.map(o=>{const x=P.get(fname(o.name));return{...o,x,c:x?x.it.card:DCARD.get(o.cid)||null}});
   const lrows=rows.filter(r=>r.c&&isLand(r.c)),spells=rows.filter(r=>!(r.c&&isLand(r.c))).reduce((a,r)=>a+r.n,0),lands=Object.values(d.lands).reduce((a,b)=>a+b,0)+lrows.reduce((a,r)=>a+r.n,0),curve=[0,0,0,0,0,0,0],cc={},types={Creatures:0,"Instants & sorceries":0,Other:0};let rem=0,draw=0,ramp=0,cmcSum=0;
   for(const r of rows){if(!r.c||isLand(r.c))continue;const c=r.c;curve[Math.min(6,Math.round(c.cmc||0))]+=r.n;cmcSum+=(c.cmc||0)*r.n;for(const k of c.colors)cc[k]=(cc[k]||0)+r.n;
     if(/\bCreature\b/.test(c.type))types.Creatures+=r.n;else if(/\b(Instant|Sorcery)\b/.test(c.type))types["Instants & sorceries"]+=r.n;else types.Other+=r.n;
@@ -1231,7 +1272,7 @@ function deckInfo(d){const P=pool(),rows=d.cards.map(o=>{const x=P.get(fname(o.n
 function deckTips(d,I){const t=[],sz=d.size,box=!!d.box||d.cards.some(c=>c.why==="From the box"),n=x=>`${x} card${x===1?"":"s"}`;
   const lands={40:[16,18],60:[23,26],100:[35,39]}[sz]||[23,26],rem={40:[3,5],60:[5,8],100:[8,12]}[sz]||[5,8],cre={40:[13,17],60:[16,24],100:[25,35]}[sz]||[16,24],early=sz===40?6:sz===100?12:10;
   if(box)t.push(`This is the deck exactly as it comes in the box. Decks from the same box are designed to be evenly matched, so treat these numbers as things to know about it rather than problems to fix.`);
-  if(I.total<sz)t.push(`It's ${n(sz-I.total)} short of ${sz} (${I.total} so far). Add cards you own from "Add from your collection" below, or a few more lands.${d.theme?` Leaving out the "${d.theme}" theme or adding a colour gives the builder more to choose from.`:""}`);
+  if(I.total<sz)t.push(`It's ${n(sz-I.total)} short of ${sz} (${I.total} so far). Use "Fill the gaps" above, add cards from "Add cards" below, or add a few more lands.${d.theme?` Leaving out the "${d.theme}" theme or adding a colour gives the builder more to choose from.`:""}`);
   else if(I.total>sz&&!box)t.push(`It's ${n(I.total-sz)} over ${sz}. A bigger deck makes your best cards turn up less often, so cut the weakest.`);
   if(I.lands<lands[0])t.push(`${I.lands} lands is on the low side. Most ${sz}-card decks play ${lands[0]}–${lands[1]}, otherwise you'll often be stuck waiting for mana.`);
   else if(I.lands>lands[1]+1)t.push(`${I.lands} lands is a lot. Most ${sz}-card decks play ${lands[0]}–${lands[1]}, so you may draw lands when you want spells.`);
@@ -1241,59 +1282,103 @@ function deckTips(d,I){const t=[],sz=d.size,box=!!d.box||d.cards.some(c=>c.why==
   if(I.avg>3.5)t.push(`Its spells average ${I.avg.toFixed(1)} mana, which is high, so it starts slowly.${box?"":" Swapping a few expensive cards for cheaper ones, or adding ramp, speeds it up."}`);
   if(t.length===(box?1:0))t.push(box?"The numbers look healthy: a normal land count, plenty of creatures, some removal and early plays.":"Nicely balanced: a normal land count, plenty of creatures, some removal and things to do early. Go play it!");
   return t}
-const dRow=(r,ctl,k)=>{const c=r.c;return`<div class="drow${!r.x||r.n>r.x.owned?" warn":""}">${c&&c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<button type="button" class="t" data-dz="${k}"><b>${esc(r.name)}</b><span class="why">${!r.x?"Not in your collection any more":r.n>r.x.owned?`You only own ${r.x.owned}`:esc(r.why||"")}${c?` · ${+c.cmc||0} mana`:""}</span></button>${ctl}</div>`};
+const dRow=(r,ctl,k)=>{const c=r.c;return`<div class="drow${!r.x||r.n>r.x.owned?" warn need":""}">${c&&c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<button type="button" class="t" data-dz="${k}"><b>${esc(r.name)}</b><span class="why">${!r.x?(r.n?`You don't own this yet · need ${r.n}`:"Not in your collection"):r.n>r.x.owned?`You own ${r.x.owned} · need ${r.n-r.x.owned} more`:esc(r.why||"")}${c?` · ${+c.cmc||0} mana`:""}</span></button>${ctl}</div>`};
 function drawDeck(){const v=$("deckView"),d=DK;$("dkTitle").textContent=d?"Deck":"Decks";
   if(!d){const n=own().length;
     v.innerHTML=`<div class="dbuild"><h3 style="margin:0;font-family:var(--disp)">Build a deck from your collection</h3>
       <div><div class="meta" style="margin-bottom:6px">Colours (leave all off and it picks your best two)</div><div class="pips">${"WUBRG".split("").map(c=>`<button type="button" class="pip ${c}" data-pc="${c}" aria-pressed="${dkForm.cols.includes(c)}" title="${CNAME[c]}">${c}</button>`).join("")}</div></div>
       <label>Theme (optional)<input id="dkTheme" maxlength="30" value="${esc(dkForm.theme)}" placeholder="angels, elves, flying, lifelink, zombies…"></label>
-      <div class="row"><select id="dkSize" style="width:auto"><option value="60"${dkForm.size===60?" selected":""}>60 cards (normal)</option><option value="40"${dkForm.size===40?" selected":""}>40 cards (quick games)</option></select><button type="button" class="primary" id="dkGo"${n?"":" disabled"}>Build deck</button></div>
-      ${n?'<p class="meta" style="margin:0">Uses only cards in your collection. Basic lands are added for you (they\'re free at most shops). Kitchen-table rules: no format checks.</p>':'<p class="meta" style="margin:0">Add some cards to your collection first.</p>'}</div>
+      <div class="row"><select id="dkSize" style="width:auto"><option value="60"${dkForm.size===60?" selected":""}>60 cards (normal)</option><option value="40"${dkForm.size===40?" selected":""}>40 cards (quick games)</option></select><button type="button" class="primary" id="dkGo"${n?"":" disabled"}>Build from my cards</button><button type="button" id="dkGoAny"${n?"":" disabled"}>Build, filling gaps with cards I don't own</button></div>
+      ${n?'<p class="meta" style="margin:0">"Build from my cards" uses only your collection. The other fills any gaps with cheap cards you don\'t own yet, shown greyed out so you know what to pick up. Basic lands are added for you (they\'re free at most shops). Kitchen-table rules: no format checks.</p>':'<p class="meta" style="margin:0">Add some cards to your collection first.</p>'}</div>
       ${D.err==="setup"?'<p class="meta">Saving decks to your account needs games.sql (the same one as the game log).</p>':""}
-      <h3 style="font-family:var(--disp);margin:20px 0 0">Your decks</h3>${!D.loaded?'<p class="meta">Loading…</p>':D.list.length?`<div class="dlist">${D.list.slice().sort((a,b)=>b.updated-a.updated).map(x=>{const I=deckInfo(x);return`<button type="button" class="dcard" data-open="${esc(x.id)}"><span class="nm">${esc(x.name)}</span><span class="meta">${x.cols.map(c=>CNAME[c]).join(" · ")||"Colourless"} · ${I.total} cards</span><span class="meta">${I.types.Creatures} creatures · ${I.rem} removal · avg ${I.avg.toFixed(1)}</span></button>`}).join("")}</div>`:'<p class="meta">No saved decks yet.</p>'}`;
+      <h3 style="font-family:var(--disp);margin:20px 0 0">Your decks</h3>${!D.loaded?'<p class="meta">Loading…</p>':D.list.length?`<div class="dlist">${D.list.slice().sort((a,b)=>b.updated-a.updated).map(x=>{const I=deckInfo(x);return`<button type="button" class="dcard" data-open="${esc(x.id)}"><span class="nm">${esc(x.name)}</span><span class="meta">${x.cols.map(c=>CNAME[c]).join(" · ")||"Colourless"} · ${I.total} cards</span><span class="meta">${I.types.Creatures} creatures · ${I.rem} removal · avg ${I.avg.toFixed(1)}</span>${(()=>{const m=deckNeeds(x).n;return m?`<span class="meta" style="color:var(--down)">${m} card${m===1?"":"s"} missing</span>`:""})()}</button>`}).join("")}</div>`:'<p class="meta">No saved decks yet.</p>'}`;
     v.querySelectorAll("[data-pc]").forEach(b=>b.onclick=()=>{const c=b.dataset.pc;dkForm.cols=dkForm.cols.includes(c)?dkForm.cols.filter(x=>x!==c):[...dkForm.cols,c];b.setAttribute("aria-pressed",dkForm.cols.includes(c))});
     $("dkTheme").oninput=e=>dkForm.theme=e.target.value;$("dkSize").onchange=e=>dkForm.size=+e.target.value;
-    $("dkGo").onclick=()=>{DK=buildDeck(dkForm.cols,dkForm.theme.replace(/[^A-Za-z' -]/g,"").trim(),dkForm.size);DK.dirty=true;drawDeck();v.scrollTop=0};return}
-  const I=deckInfo(d),mx=Math.max(1,...I.curve),saved=D.list.some(x=>x.id===d.id),tips=deckTips(d,I),P=pool();
-  const sec=(title,rows)=>rows.length?`<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a,r)=>a+r.n,0)})</span></h3>${rows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.x&&r.n<r.x.owned?"":" disabled"}>+</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}</div>`:"";
+    $("dkGo").onclick=()=>{DK=buildDeck(dkForm.cols,dkForm.theme.replace(/[^A-Za-z' -]/g,"").trim(),dkForm.size);DK.dirty=true;DKSEL="";drawDeck();v.scrollTop=0};
+    $("dkGoAny").onclick=async e=>{e.target.disabled=true;DK=buildDeck(dkForm.cols,dkForm.theme.replace(/[^A-Za-z' -]/g,"").trim(),dkForm.size);DK.dirty=true;DKSEL="";try{await fillAny(DK)}catch(x){toast("Couldn't reach Scryfall, so it's built from your cards only.")}drawDeck();v.scrollTop=0};return}
+  const I=deckInfo(d),mx=Math.max(1,...I.curve),saved=D.list.some(x=>x.id===d.id),tips=deckTips(d,I),P=pool(),NE=deckNeeds(d);
+  const sec=(title,rows)=>rows.length?`<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a,r)=>a+r.n,0)})</span></h3>${rows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n<maxCopies(d,r.c)?"":" disabled"}>+</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}</div>`:"";
   const cre=I.rows.filter(r=>r.c&&/\bCreature\b/.test(r.c.type)&&!isLand(r.c)),sp=I.rows.filter(r=>!(r.c&&(/\bCreature\b/.test(r.c.type)||isLand(r.c))));
   const inDeck=new Set(d.cards.map(c=>fname(c.name))),spare=[...P.values()].filter(x=>!inDeck.has(fname(x.name))&&(isLand(x.it.card)?landFits(x.it.card,d.cols):fits(x.it.card,d.cols))).sort((a,b)=>(themeHit(b.it.card,d.theme)-themeHit(a.it.card,d.theme))||((b.it.card.roles||[]).length-(a.it.card.roles||[]).length));
   const keepW=DK&&$("dkWorth")&&v.dataset.deck===d.id?$("dkWorth").innerHTML:"",keepL=$("dkLands")&&v.dataset.deck===d.id?$("dkLands").innerHTML:"";v.dataset.deck=d.id;dkSig=ownSig();
   v.innerHTML=`<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name"><button type="button" id="dkBack">‹ All decks</button>${saved?`<button type="button" id="dkDel">Delete</button>`:`<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
-    <p class="meta">${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total!==d.size?` (aim for ${d.size})`:""}${saved?" · saved, changes save automatically":" · not saved yet"}</p>
+    <div class="dbar"><p class="meta" style="margin:0">${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total!==d.size?` (aim for ${d.size})`:""}${NE.n?` · ${I.total-NE.n} owned`:""}${saved?" · saved, changes save automatically":" · not saved yet"}</p>
+      <div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV==="list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV==="curve"}">Curve</button></div></div>
+    ${NE.n?`<div class="dneed"><span>${NE.n} card${NE.n===1?"":"s"} missing${NE.gbp?` · about ${gbp(NE.gbp)}`:""}</span><button type="button" class="primary" data-wishall="1">Add missing to wishlist</button></div>`:""}
+    ${I.total<d.size?`<div class="dfill"><span>${d.size-I.total} short of ${d.size}. Fill the gaps with:</span><button type="button" data-fill="own">Cards I own</button><button type="button" data-fill="any">Cards I don't own (cheapest first)</button></div>`:""}
     <div class="dstats"><div><div class="meta">Mana curve</div><div class="curve">${I.curve.map((k,i)=>`<div><span>${k||""}</span><i style="height:${k/mx*70}px"></i>${i===6?"6+":i}</div>`).join("")}</div></div>
       <div><div class="meta">Makeup</div><table style="width:100%;font-size:14px">${Object.entries(I.types).filter(([,k])=>k).map(([t,k])=>`<tr><td>${t}</td><td style="text-align:right">${k}</td></tr>`).join("")}<tr><td>Removal</td><td style="text-align:right">${I.rem}</td></tr><tr><td>Card draw</td><td style="text-align:right">${I.draw}</td></tr><tr><td>Ramp</td><td style="text-align:right">${I.ramp}</td></tr><tr><td>Average mana value</td><td style="text-align:right">${I.avg.toFixed(1)}</td></tr></table></div>
       <div class="dtips"><div class="meta">Tips</div>${tips.map(x=>`<p>${esc(x)}</p>`).join("")}</div></div>
-    ${sec("Creatures",cre)}${sec("Spells",sp)}
-    <div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${I.lrows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.x&&r.n<r.x.owned?"":" disabled"}>+</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}${"WUBRG".split("").filter(c=>d.cols.includes(c)||d.lands[c]).map(c=>`<div class="drow"><span class="lsym ${c}">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">Basic land for ${CNAME[c].toLowerCase()} mana</span></span><span class="qc"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c]}</span><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>
-    <div class="dsec"><h3>Add from your collection</h3><input id="dkFind" type="search" placeholder="Search your ${d.cols.map(c=>CNAME[c].toLowerCase()).join("/")||""} cards not in this deck" aria-label="Search your cards"><div class="dpick" id="dkPick"></div></div>
+    ${DKV==="curve"?curveView(d,I,P):`${sec("Creatures",cre)}${sec("Spells",sp)}
+    <div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${I.lrows.map(r=>dRow(r,`<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n<maxCopies(d,r.c)?"":" disabled"}>+</button></span>`,"d:"+d.cards.findIndex(c=>c.name===r.name))).join("")}${"WUBRG".split("").filter(c=>d.cols.includes(c)||d.lands[c]).map(c=>`<div class="drow"><span class="lsym ${c}">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">Basic land for ${CNAME[c].toLowerCase()} mana</span></span><span class="qc"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c]}</span><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>`}
+    <div class="dsec"><h3>Add cards</h3><input id="dkFind" type="search" placeholder="Search your cards, or any card (3+ letters)" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>
     <div class="dsec"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>
     ${d.cols.length>1?`<div class="dsec"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length>2?" and tri":""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands"><p class="meta">Looking on Scryfall…</p></div></div>`:""}`;
   const pick=()=>{const q=$("dkFind").value.trim().toLowerCase(),l=spare.filter(x=>!q||(x.name+" "+x.it.card.type).toLowerCase().includes(q)).slice(0,q?30:8);
     $("dkPick").innerHTML=l.length?l.map(x=>dRow({name:x.name,x,c:x.it.card,n:0,why:(isLand(x.it.card)?landWhy(x.it.card):whyOf(x.it.card,d.theme))+` · you own ${x.owned}`},`<button type="button" data-da="${esc(x.name)}">Add</button>`,"p:"+spare.indexOf(x))).join(""):'<p class="meta">Nothing else in these colours.</p>'};
-  pick();$("dkFind").oninput=pick;D.spare=spare;
+  let anyT;const anyFind=()=>{clearTimeout(anyT);const q=$("dkFind").value.trim(),box=$("dkAny");if(q.length<3){box.innerHTML="";return}
+    box.innerHTML='<p class="meta">Searching all cards…</p>';anyT=setTimeout(async()=>{try{const j=await api("/cards/search?order=edhrec&unique=cards&q="+encodeURIComponent(`${q} game:paper`));if($("dkFind")?.value.trim()!==q)return;
+      const ownd=new Set(own().map(i=>fname(i.card.name))),inD=new Set(d.cards.map(c=>fname(c.name))),l=(j.data||[]).map(slim).filter(c=>!ownd.has(fname(c.name))&&!inD.has(fname(c.name))).slice(0,12);l.forEach(c=>DCARD.set(c.id,c));
+      box.innerHTML=l.length?`<div class="meta" style="margin:10px 0 4px">Not in your collection</div>`+l.map(c=>`<div class="drow need">${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${esc(c.type)} · ${gbp(unit(c,c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0])?.v)}</span></span><button type="button" data-sadd="${esc(c.id)}">Add</button></div>`).join(""):""}catch(e){if($("dkAny"))box.innerHTML='<p class="meta">No other cards match.</p>'}},400)};
+  pick();$("dkFind").oninput=()=>{pick();anyFind()};D.spare=spare;
   $("dkName").onchange=e=>{d.name=e.target.value.trim().slice(0,40)||"Untitled deck";autosave()};
   $("dkBack").onclick=()=>{DK=null;drawDeck()};
   if($("dkSave"))$("dkSave").onclick=async()=>{try{d.name=$("dkName").value.trim()||d.name;await saveDeck(cleanDeck(d));DK=D.list.find(x=>x.id===d.id);toast("Deck saved");pop("Saved");drawDeck()}catch(x){toast(x.message||"Couldn't save the deck.")}};
   if($("dkDel"))$("dkDel").onclick=async e=>{const b=e.target;if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Tap again to delete";setTimeout(()=>{b.dataset.arm="";b.textContent="Delete"},3000);return}
     try{await delDeck(d.id);DK=null;toast("Deck deleted");drawDeck()}catch(x){toast(x.message||"Couldn't delete.")}};
   if(keepW)$("dkWorth").innerHTML=keepW;if(keepL&&$("dkLands"))$("dkLands").innerHTML=keepL;
-  loadWorth(d)}
+  loadWorth(d);fetchDeckCards(d)}
+/* Curve view (like MTG Arena): columns by mana value on desktop, rows that scroll sideways on phones (same markup,
+   CSS switches the layout). Tap a card to select it: − / + and Open appear on it (desktop) or in a panel (phone). */
+function curveView(d,I,P){const bin=c=>c?Math.max(1,Math.min(6,Math.round(c.cmc||0))):1,cols=[[],[],[],[],[],[],[]],lands=[];
+  d.cards.forEach((o,k)=>{const c=cardOf(o,P),row={o,k,c,own:ownedOf(o,P)};if(c&&isLand(c))lands.push(row);else cols[bin(c)].push(row)});
+  for(const l of cols)l.sort((a,b)=>(a.c?.cmc||0)-(b.c?.cmc||0)||a.o.name.localeCompare(b.o.name));
+  const card=r=>{const need=Math.max(0,r.o.n-r.own),sel=DKSEL===r.o.name;
+    return`<div class="cv${need?" miss":""}${sel?" sel":""}" data-cv="${esc(r.o.name)}" role="button" tabindex="0" aria-label="${esc(r.o.name)}, ${r.o.n} in deck${need?`, need ${need}`:""}">${r.c&&r.c.img?`<img src="${esc(r.c.img)}" alt="" loading="lazy">`:`<span class="cvph">${esc(r.o.name)}</span>`}
+      <span class="cvn">×${r.o.n}</span>${need?`<span class="cvneed">Need ${need}</span>`:""}${sel?`<span class="cvpm"><button type="button" data-dq="${esc(r.o.name)}" data-d="-1" aria-label="One fewer">−</button><button type="button" data-dq="${esc(r.o.name)}" data-d="1" aria-label="One more"${r.o.n<maxCopies(d,r.c)?"":" disabled"}>+</button><button type="button" data-dz="d:${r.k}">Open</button></span>`:""}</div>`};
+  const basic=c=>{const sel=DKSEL==="basic:"+c;return`<div class="cv basic L${c}${sel?" sel":""}" data-cv="basic:${c}" role="button" tabindex="0" aria-label="${BASIC[c]}, ${d.lands[c]} in deck"><span class="cvph">${msym(c)}<b>${BASIC[c]}</b></span><span class="cvn">×${d.lands[c]}</span>
+      ${sel?`<span class="cvpm"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span>`:""}</div>`};
+  const basics="WUBRG".split("").filter(c=>d.cols.includes(c)||d.lands[c]),labels=["","0–1","2","3","4","5","6+"];
+  const colHtml=[1,2,3,4,5,6].map(i=>{const n=cols[i].reduce((a,r)=>a+r.o.n,0);return`<div class="cvcol"><div class="cvh"><b>${labels[i]}</b> <span>mana · ${n}</span></div><div class="cvstack">${cols[i].map(card).join("")||'<span class="cvempty">–</span>'}</div></div>`}).join("");
+  const landHtml=`<div class="cvcol lands"><div class="cvh"><b>Lands</b> <span>· ${I.lands}</span></div><div class="cvstack">${lands.map(card).join("")}${basics.map(basic).join("")}</div></div>`;
+  let sheet="";if(DKSEL){const isB=DKSEL.startsWith("basic:"),c0=isB?DKSEL.slice(6):"",o=isB?null:d.cards.find(x=>x.name===DKSEL);
+    if(isB)sheet=`<div class="cvsheet"><span class="lsym ${c0}">${msym(c0)}</span><div class="t"><b>${BASIC[c0]}</b><span class="meta">${d.lands[c0]} in deck · basic land</span></div><span class="qc"><button type="button" data-dl="${c0}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c0]}</span><button type="button" data-dl="${c0}" data-d="1" aria-label="One more">+</button></span></div>`;
+    else if(o){const c=cardOf(o,P),own_=ownedOf(o,P);sheet=`<div class="cvsheet">${c&&c.img?`<img src="${esc(c.img)}" alt="">`:""}<div class="t"><b>${esc(o.name)}</b><span class="meta">${o.n} in deck · you own ${own_}${o.n>own_?` · need ${o.n-own_}`:""}</span></div><span class="qc"><button type="button" data-dq="${esc(o.name)}" data-d="-1" aria-label="One fewer">−</button><span>${o.n}</span><button type="button" data-dq="${esc(o.name)}" data-d="1" aria-label="One more"${o.n<maxCopies(d,c)?"":" disabled"}>+</button></span><button type="button" data-dz="d:${d.cards.indexOf(o)}">Open</button></div>`}}
+  return`<div class="dsec"><div class="cvwrap">${colHtml}${landHtml}</div>${sheet}<p class="meta">Tap a card to change how many copies are in the deck. Greyed cards are ones you don't own enough of.</p></div>`}
+/* Fill a short deck: from your collection (the builder's scoring), or from cheap cards you don't own (popular first, cheapest wins) */
+function fillOwned(d){const I=deckInfo(d);let need=d.size-I.total;if(need<=0)return 0;const per=maxCopies(d,null),inD=new Set(d.cards.map(c=>fname(c.name)));
+  const cand=[...pool().values()].filter(x=>!inD.has(fname(x.name))&&!isLand(x.it.card)&&fits(x.it.card,d.cols)).sort((a,b)=>(themeHit(b.it.card,d.theme)-themeHit(a.it.card,d.theme))||((b.it.card.roles||[]).length-(a.it.card.roles||[]).length)||((a.it.card.cmc||0)-(b.it.card.cmc||0)));
+  let added=0;for(const x of cand){if(need<=0)break;const k=Math.min(per,x.owned,need);d.cards.push({name:x.name,cid:x.it.card.id,n:k,why:whyOf(x.it.card,d.theme)});need-=k;added+=k}return added}
+async function fillAny(d){const I=deckInfo(d);let need=d.size-I.total;if(need<=0)return 0;const ci=(d.cols.join("")||"c").toLowerCase(),t=d.theme.toLowerCase().replace(/[^a-z' -]/g,"").trim(),w=t.replace(/s$/,"");
+  const base=`id<=${ci} -t:land game:paper usd<=1 `,{list}=await sfList(t?[base+`(t:"${w}" or kw:"${t}" or o:"${w}")`,base+"t:creature"]:[base+"t:creature",base]),inD=new Set(d.cards.map(c=>fname(c.name))),ownd=new Set(own().map(i=>fname(i.card.name)));
+  const per=d.size===100?1:2,price=c=>unit(c,"nonfoil")?.v??99,cand=list.filter(c=>!inD.has(fname(c.name))&&!ownd.has(fname(c.name))&&fits(c,d.cols)).slice(0,30).sort((a,b)=>price(a)-price(b));
+  let added=0;for(const c of cand){if(need<=0)break;const k=Math.min(per,need);DCARD.set(c.id,c);d.cards.push({name:c.name,cid:c.id,n:k,why:whyOf(c,d.theme)});need-=k;added+=k}return added}
 let saveT;function autosave(){if(!DK||!D.list.some(x=>x.id===DK.id))return;clearTimeout(saveT);saveT=setTimeout(()=>saveDeck(cleanDeck(DK)).then(()=>{const i=D.list.findIndex(x=>x.id===DK.id);if(i>=0)D.list[i]=Object.assign(DK,D.list[i])}).catch(()=>toast("Couldn't save your deck changes.")),600)}
-$("deckView").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=DK,ds=b.dataset;
+$("deckView").addEventListener("keydown",e=>{const cv=e.target.closest?.("[data-cv]");if(cv&&(e.key==="Enter"||e.key===" ")&&e.target===cv){e.preventDefault();cv.click()}});
+$("deckView").addEventListener("click",async e=>{const b=e.target.closest("button");
+  if(!b){const cv=e.target.closest("[data-cv]");if(cv&&DK){DKSEL=DKSEL===cv.dataset.cv?"":cv.dataset.cv;drawKeep(true)}return}
+  const d=DK,ds=b.dataset;
+  if(ds.dview){DKV=ds.dview;lsSet("spellbinder.deckView",DKV);DKSEL="";drawKeep(true);return}
   if(ds.open){DK=JSON.parse(JSON.stringify(D.list.find(x=>x.id===ds.open)));drawDeck();$("deckView").scrollTop=0;return}
   if(!d)return;
-  if(ds.dq){const c=d.cards.find(x=>x.name===ds.dq);if(!c)return;c.n+=+ds.d;if(c.n<=0)d.cards=d.cards.filter(x=>x!==c);drawKeep()}
+  if(ds.dq){const c=d.cards.find(x=>x.name===ds.dq);if(!c)return;if(+ds.d>0&&c.n>=maxCopies(d,cardOf(c,pool())))return;c.n+=+ds.d;if(c.n<=0){d.cards=d.cards.filter(x=>x!==c);if(DKSEL===c.name)DKSEL=""}drawKeep()}
+  else if(ds.sadd||ds.wadd){const c=ds.sadd?DCARD.get(ds.sadd):WORTH.get(ds.waddk)?.find(x=>x.id===ds.wadd);if(!c||d.cards.some(o=>fname(o.name)===fname(c.name)))return;DCARD.set(c.id,c);
+    const lnd=isLand(c);d.cards.push({name:c.name,cid:c.id,n:1,why:lnd?landWhy(c):whyOf(c,d.theme)});if(lnd){const k=d.cols.slice().sort((a,b)=>d.lands[b]-d.lands[a])[0];if(k&&d.lands[k]>0)d.lands[k]--}toast(`Added ${c.name}. You don't own it yet, so it's greyed out.`);drawKeep()}
+  else if(ds.fill){b.disabled=true;try{const n=ds.fill==="own"?fillOwned(d):await fillAny(d);toast(n?`Added ${n} card${n===1?"":"s"}${ds.fill==="any"?" you don't own yet":""}`:ds.fill==="own"?"No more of your cards fit this deck. Try cards you don't own.":"Couldn't find cheap cards to add right now.");drawKeep()}catch(x){b.disabled=false;toast("Couldn't reach Scryfall right now.")}}
+  else if(ds.wishall){const P=pool(),have=new Set(wishes().map(i=>fname(i.card.name)));let n=0;
+    for(const o of d.cards){const k=o.n-ownedOf(o,P),c=cardOf(o,P);if(k<=0||!c||have.has(fname(c.name)))continue;
+      const it={id:uid(),added:Date.now(),wish:true,card:c,finish:(c.finishes||["nonfoil"]).includes("nonfoil")?"nonfoil":c.finishes[0],cond:"Near Mint",qty:k,tags:[d.name.slice(0,24)],target:null,base:{...(c.prices||{})}};S.items.push(it);queue(it.id,"put");n++}
+    if(n){changed();toast(`Added ${n} card${n===1?"":"s"} to your wishlist, tagged "${d.name.slice(0,24)}"`);pop("Wishlist")}else toast("They're already on your wishlist");}
   else if(ds.dl){d.lands[ds.dl]=Math.max(0,d.lands[ds.dl]+ +ds.d);drawKeep()}
   else if(ds.da){const x=pool().get(fname(ds.da));if(x){const lnd=isLand(x.it.card);d.cards.push({name:x.name,cid:x.it.card.id,n:1,why:lnd?landWhy(x.it.card):whyOf(x.it.card,d.theme)});if(lnd){const c=d.cols.slice().sort((a,b)=>d.lands[b]-d.lands[a])[0];if(c&&d.lands[c]>0)d.lands[c]--}drawKeep()}}
   else if(ds.dz){const [kind,k]=ds.dz.split(":"),P=pool();let list,idx=+k;
-    if(kind==="d"){list=d.cards.map(c=>P.get(fname(c.name))?.it).filter(Boolean);idx=list.indexOf(P.get(fname(d.cards[+k]?.name))?.it)}else list=(D.spare||[]).map(x=>x.it);
+    if(kind==="d"){const items=d.cards.map(c=>P.get(fname(c.name))?.it||(DCARD.get(c.cid)?{card:DCARD.get(c.cid),finish:"nonfoil",qty:0}:null));list=items.filter(Boolean);idx=list.indexOf(items[+k])}else list=(D.spare||[]).map(x=>x.it);
     if(idx>=0&&list.length){zf=list;zi=idx;zWho="";eBack=false;drawZoom();$("zoomDlg").showModal();fitZoom()}}
   else if(ds.wv){const c=WORTH.get(ds.wvk)?.find(x=>x.id===ds.wv);if(c)openEdit({card:c})}
   else if(ds.wish){const c=WORTH.get(ds.wishk)?.find(x=>x.id===ds.wish);if(!c)return;if(wishes().some(i=>i.card.id===c.id)){toast("Already on your wishlist");return}
     const it={id:uid(),added:Date.now(),wish:true,card:c,finish:c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0],cond:"Near Mint",qty:1,tags:[d.name.slice(0,24)],target:null,base:{...c.prices}};S.items.push(it);queue(it.id,"put");changed();toast(`Added ${c.name} to your wishlist`);pop("Wishlist");b.disabled=true;b.textContent="On wishlist"}});
-function drawKeep(){const y=$("deckView").scrollTop;drawDeck();$("deckView").scrollTop=y;autosave()}
-const worthRow=(c,key,wished,why)=>`<div class="drow">${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<button type="button" class="t" data-wv="${esc(c.id)}" data-wvk="${esc(key)}"><b>${esc(c.name)}</b><span class="why">${esc(why)} · ${gbp(unit(c,c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0])?.v)} · tap to read</span></button><button type="button" data-wish="${esc(c.id)}" data-wishk="${esc(key)}"${wished.has(c.id)?" disabled":""}>${wished.has(c.id)?"On wishlist":"Wishlist"}</button></div>`;
+function drawKeep(noSave){const y=$("deckView").scrollTop;drawDeck();$("deckView").scrollTop=y;if(!noSave)autosave()}
+const worthRow=(c,key,wished,why)=>`<div class="drow">${c.img?`<img src="${esc(c.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<button type="button" class="t" data-wv="${esc(c.id)}" data-wvk="${esc(key)}"><b>${esc(c.name)}</b><span class="why">${esc(why)} · ${gbp(unit(c,c.finishes.includes("nonfoil")?"nonfoil":c.finishes[0])?.v)} · tap to read</span></button><span class="row" style="flex-wrap:nowrap"><button type="button" data-wadd="${esc(c.id)}" data-waddk="${esc(key)}"${DK&&DK.cards.some(o=>fname(o.name)===fname(c.name))?" disabled":""}>${DK&&DK.cards.some(o=>fname(o.name)===fname(c.name))?"In deck":"Add to deck"}</button><button type="button" data-wish="${esc(c.id)}" data-wishk="${esc(key)}"${wished.has(c.id)?" disabled":""}>${wished.has(c.id)?"On wishlist":"Wishlist"}</button></span></div>`;
 async function sfList(qs){for(const q of qs){const key=q;let list=WORTH.get(key);if(list)return{key,list};try{const j=await api("/cards/search?order=edhrec&unique=cards&q="+encodeURIComponent(q));list=(j.data||[]).slice(0,40).map(slim);WORTH.set(key,list);if(list.length)return{key,list}}catch(e){}}return{key:qs[0],list:[]}}
 async function loadWorth(d){const box=$("dkWorth"),ci=(d.cols.join("")||"c").toLowerCase(),t=d.theme.toLowerCase().replace(/[^a-z' -]/g,"").trim(),w=t.replace(/s$/,"");
   const I=deckInfo(d),needRem=I.rem<(d.size===40?3:5),base=`id<=${ci} -t:land game:paper usd<=4 `;
