@@ -96,6 +96,18 @@ The [testing guide](tests/README.md) explains the approach for anyone learning t
 
 ---
 
+## How it grew
+
+Spellbinder wasn't designed up front. It grew a feature at a time, and the engineering grew with it:
+
+1. **A single page (day 1, 31 KB).** One `index.html` with styles and script inline, saving to the browser. Supabase accounts, sync and friend sharing came the same afternoon.
+2. **Features pile in (days 1–3, up to 216 KB).** Sets, decks, packs, the life counter, game log and badges, all in the same file and tested by hand.
+3. **Tests and CI (day 3).** Playwright and PGlite suites in the repo, run on every push. Every bug fix since has come with a regression test shown failing first.
+4. **Quality gates (day 4, ~320 KB).** Accessibility scans, Lighthouse budgets and visual regression joined the pipeline.
+5. **Grown-up structure (day 4).** One 320 KB file had become hard to work in, so the CSS moved to `styles.css` and the JavaScript to seventeen per-feature scripts in `js/`, with Prettier formatting enforced in CI. There's still no build step. The refactor was proven safe by the suite: every test, accessibility scan and visual baseline came out unchanged.
+
+The longer version, with the bugs the process caught, is in the [case study](https://adamholbrook.github.io/spellbinder/case-study.html).
+
 ## Run your own copy
 
 ### 1. Supabase (accounts and database)

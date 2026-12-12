@@ -93,6 +93,18 @@ code{font:14px ui-monospace,Menlo,monospace;background:var(--raised);padding:1px
   <div class="layer"><div><b>Visual regression</b><span class="n">10 screens</span></div><div>Screenshots compared with approved baselines inside Playwright's Docker image, with the clock frozen, dice rolls seeded and animations off. Refreshing baselines after a deliberate design change is a one-click workflow.</div></div>
 </div>
 
+<h2>How the codebase grew up</h2>
+<p>Spellbinder wasn't designed up front. It grew a feature at a time, and the engineering around it grew with it, each step arriving when the project needed it rather than on day one. That's the order I'd defend on a real team: earn each layer of process when there's something real for it to protect.</p>
+<div class="layers">
+  <div class="layer"><div><b>A single page</b><span class="n">day 1 · 31 KB</span></div><div>One HTML file with the styles and script inline, saving to the browser. A quick way to look up what our cards were worth. Accounts, sync and friend sharing (Supabase) arrived the same afternoon.</div></div>
+  <div class="layer"><div><b>Features pile in</b><span class="n">days 1–3 · 31 → 216 KB</span></div><div>Set completion, decks, packs, a life counter, a game log and badges, all added to the same file and checked by hand. Fast to change, and fine while it was small.</div></div>
+  <div class="layer"><div><b>Tests and CI</b><span class="n">day 3</span></div><div>A Playwright and PGlite suite went into the repo with CI on every push. From then on, every bug fix came with a regression test shown failing first. Bugs I found just by using it (a tag filter that did nothing, big boxes that wouldn't save) became tests within the hour.</div></div>
+  <div class="layer"><div><b>Quality gates</b><span class="n">day 4 · ~320 KB</span></div><div>Accessibility scans, Lighthouse budgets and visual regression joined the pipeline, so “does it work” became “does it work, for everyone, and look right”.</div></div>
+  <div class="layer"><div><b>Grown-up structure</b><span class="n">day 4</span></div><div>Sam, a developer friend, pointed out that one 320 KB file was no way to keep a codebase. We split it: styles into <code>styles.css</code>, the JavaScript into seventeen plain scripts, one per feature, and Prettier formatting with a check in CI. It still has no build step, so the repo is exactly what the browser runs.</div></div>
+</div>
+<p>A refactor like that last one should change nothing a user can see, and the earlier steps are what let us say so with confidence. Every browser test and accessibility scan passed unchanged, and all ten visual baselines matched pixel for pixel. The only failure along the way was a timing-sensitive phone test, and re-running it on its own showed a flake, not a regression.</p>
+<blockquote>Tests are what make a codebase safe to tidy up. We wrote them before we needed them, so they were there when we did.</blockquote>
+
 <h2>Bugs the process caught</h2>
 <p>Using AI to write code doesn't remove bugs. It moves where you find them. Here are the ones worth telling, and what caught each.</p>
 <div><table class="bugs">
@@ -114,10 +126,6 @@ code{font:14px ui-monospace,Menlo,monospace;background:var(--raised);padding:1px
 <h3>Testing the tests</h3>
 <p>The visual regression suite passed its first runs, and a passing suite proves very little on its own. So I had Claude open a throwaway pull request that nudged the accent colour from <code>#8f7bff</code> to <code>#7b8fff</code>. The suite passed it. The 1% pixel budget and the default colour tolerance were forgiving enough for a real design change to slip through. Because the screenshots render identically in Docker, we tightened the settings. The same canary then failed on 9 of 10 screens, while unchanged screens still passed run after run. Earlier in the project, the same idea, deliberately breaking the code to check a test notices, exposed a pre-made deck test that would have passed even if removal was broken.</p>
 <blockquote>A green build is a claim. A canary is how you check whether the claim means anything.</blockquote>
-
-<h3>Refactoring under a safety net</h3>
-<p>For the first four days the whole app lived in one 320 KB HTML file. It worked, but my friend Sam, a developer, pointed out it was no way to keep a codebase. So we split it: the styles into their own file and the JavaScript into seventeen files, one per feature, formatted to a standard layout with a formatting check in CI. A refactor like that should change nothing a user can see, and the tests are what let us say so with confidence. Every browser test, accessibility scan and visual baseline came out identical to before. The only failure along the way was one timing-sensitive phone test, and re-running it showed a flake, not a regression.</p>
-<blockquote>Tests are what make a codebase safe to tidy up.</blockquote>
 
 <h2>Principles I'd take to any team</h2>
 <ol class="principles">

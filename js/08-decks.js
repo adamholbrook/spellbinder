@@ -503,7 +503,7 @@ function drawDeck() {
     NE = deckNeeds(d);
   const sec = (title, rows) =>
     rows.length
-      ? `<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a, r) => a + r.n, 0)})</span></h3>${rows.map(r => dRow(r, `<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n < maxCopies(d, r.c) ? "" : " disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one to the sideboard" aria-label="Move one ${esc(r.name)} to the sideboard">⇣</button></span>`, "d:" + d.cards.findIndex(c => c.name === r.name))).join("")}</div>`
+      ? `<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a, r) => a + r.n, 0)})</span></h3>${rows.map(r => dRow(r, `<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n < maxCopies(d, r.c) ? "" : " disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one copy to the sideboard (it stays in the deck list)" aria-label="Move one ${esc(r.name)} to the sideboard">Sideboard</button></span>`, "d:" + d.cards.findIndex(c => c.name === r.name))).join("")}</div>`
       : "";
   const cre = I.rows.filter(r => r.c && /\bCreature\b/.test(r.c.type) && !isLand(r.c)),
     sp = I.rows.filter(r => !(r.c && (/\bCreature\b/.test(r.c.type) || isLand(r.c))));
@@ -535,13 +535,11 @@ function drawDeck() {
           ""
         )}<tr><td>Removal</td><td style="text-align:right">${I.rem}</td></tr><tr><td>Card draw</td><td style="text-align:right">${I.draw}</td></tr><tr><td>Ramp</td><td style="text-align:right">${I.ramp}</td></tr><tr><td>Average mana value</td><td style="text-align:right">${I.avg.toFixed(1)}</td></tr></table></div>
       <div class="dtips"><div class="meta">Tips</div>${tips.map(x => `<p>${esc(x)}</p>`).join("")}</div></div>
-    <div class="dsec dup"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Upgrade paths</h3><label class="meta">Budget <select id="dkBudget" style="width:auto">${[2, 5, 10, 20].map(b => `<option value="${b}"${b === dkBudget ? " selected" : ""}>£${b}</option>`).join("")}</select></label></div>
-      <p class="meta">Specific swaps that make this deck better: the weakest card out, a better one in, and why. Cards you already own are free upgrades, so they come first.</p><div id="dkUp"><p class="meta">Working out swaps…</p></div></div>
     ${
       DKV === "curve"
         ? curveView(d, I, P)
         : `${sec("Creatures", cre)}${sec("Spells", sp)}
-    <div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${I.lrows.map(r => dRow(r, `<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n < maxCopies(d, r.c) ? "" : " disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one to the sideboard" aria-label="Move one ${esc(r.name)} to the sideboard">⇣</button></span>`, "d:" + d.cards.findIndex(c => c.name === r.name))).join("")}${"WUBRG"
+    <div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${I.lrows.map(r => dRow(r, `<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n < maxCopies(d, r.c) ? "" : " disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one copy to the sideboard (it stays in the deck list)" aria-label="Move one ${esc(r.name)} to the sideboard">Sideboard</button></span>`, "d:" + d.cards.findIndex(c => c.name === r.name))).join("")}${"WUBRG"
       .split("")
       .filter(c => d.cols.includes(c) || d.lands[c])
       .map(
@@ -551,6 +549,8 @@ function drawDeck() {
       .join("")}</div>`
     }
     ${sideHtml(d, P)}
+    <div class="dsec dup"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Upgrade paths</h3><label class="meta">Budget <select id="dkBudget" style="width:auto">${[2, 5, 10, 20].map(b => `<option value="${b}"${b === dkBudget ? " selected" : ""}>£${b}</option>`).join("")}</select></label></div>
+      <p class="meta">Specific swaps that make this deck better: the weakest card out, a better one in, and why. Tap either card to read it. Cards you already own are free upgrades, so they come first.</p><div id="dkUp"><p class="meta">Working out swaps…</p></div></div>
     <div class="dsec"><h3>Add cards</h3><input id="dkFind" type="search" placeholder="Search your cards, or any card (3+ letters)" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>
     <div class="dsec"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>
     ${d.cols.length > 1 ? `<div class="dsec"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length > 2 ? " and tri" : ""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands"><p class="meta">Looking on Scryfall…</p></div></div>` : ""}`;
@@ -704,7 +704,7 @@ function curveView(d, I, P) {
     const need = Math.max(0, r.o.n - r.own),
       sel = DKSEL === r.o.name;
     return `<div class="cv${need ? " miss" : ""}${sel ? " sel" : ""}" data-cv="${esc(r.o.name)}" role="button" tabindex="0" aria-label="${esc(r.o.name)}, ${r.o.n} in deck${need ? `, need ${need}` : ""}">${r.c && r.c.img ? `<img src="${esc(r.c.img)}" alt="" loading="lazy">` : `<span class="cvph">${esc(r.o.name)}</span>`}
-      <span class="cvn">×${r.o.n}</span>${need ? `<span class="cvneed">Need ${need}</span>` : ""}${sel ? `<span class="cvpm"><button type="button" data-dq="${esc(r.o.name)}" data-d="-1" aria-label="One fewer">−</button><button type="button" data-dq="${esc(r.o.name)}" data-d="1" aria-label="One more"${r.o.n < maxCopies(d, r.c) ? "" : " disabled"}>+</button><button type="button" data-dz="d:${r.k}">Open</button><button type="button" data-dside="${esc(r.o.name)}" title="Move one to the sideboard">⇣</button></span>` : ""}</div>`;
+      <span class="cvn">×${r.o.n}</span>${need ? `<span class="cvneed">Need ${need}</span>` : ""}${sel ? `<span class="cvpm"><button type="button" data-dq="${esc(r.o.name)}" data-d="-1" aria-label="One fewer">−</button><button type="button" data-dq="${esc(r.o.name)}" data-d="1" aria-label="One more"${r.o.n < maxCopies(d, r.c) ? "" : " disabled"}>+</button><button type="button" data-dz="d:${r.k}">Open</button><button type="button" data-dside="${esc(r.o.name)}" title="Move one copy to the sideboard" aria-label="Move one ${esc(r.o.name)} to the sideboard">Sideboard</button></span>` : ""}</div>`;
   };
   const basic = c => {
     const sel = DKSEL === "basic:" + c;
@@ -730,7 +730,7 @@ function curveView(d, I, P) {
     else if (o) {
       const c = cardOf(o, P),
         own_ = ownedOf(o, P);
-      sheet = `<div class="cvsheet">${c && c.img ? `<img src="${esc(c.img)}" alt="">` : ""}<div class="t"><b>${esc(o.name)}</b><span class="meta">${o.n} in deck · you own ${own_}${o.n > own_ ? ` · need ${o.n - own_}` : ""}</span></div><span class="qc"><button type="button" data-dq="${esc(o.name)}" data-d="-1" aria-label="One fewer">−</button><span>${o.n}</span><button type="button" data-dq="${esc(o.name)}" data-d="1" aria-label="One more"${o.n < maxCopies(d, c) ? "" : " disabled"}>+</button></span><button type="button" data-dz="d:${d.cards.indexOf(o)}">Open</button><button type="button" data-dside="${esc(o.name)}" aria-label="Move one to the sideboard">⇣ Side</button></div>`;
+      sheet = `<div class="cvsheet">${c && c.img ? `<img src="${esc(c.img)}" alt="">` : ""}<div class="t"><b>${esc(o.name)}</b><span class="meta">${o.n} in deck · you own ${own_}${o.n > own_ ? ` · need ${o.n - own_}` : ""}</span></div><span class="qc"><button type="button" data-dq="${esc(o.name)}" data-d="-1" aria-label="One fewer">−</button><span>${o.n}</span><button type="button" data-dq="${esc(o.name)}" data-d="1" aria-label="One more"${o.n < maxCopies(d, c) ? "" : " disabled"}>+</button></span><button type="button" data-dz="d:${d.cards.indexOf(o)}">Open</button><button type="button" data-dside="${esc(o.name)}" aria-label="Move one ${esc(o.name)} to the sideboard">Sideboard</button></div>`;
     }
   }
   return `<div class="dsec"><div class="cvwrap">${colHtml}${landHtml}</div>${sheet}<p class="meta">Tap a card to change how many copies are in the deck. Greyed cards are ones you don't own enough of.</p></div>`;
@@ -899,8 +899,8 @@ async function loadUpgrades(d) {
           (
             s,
             k
-          ) => `<div class="upr"><div class="upo">${s.out.c.img ? `<img src="${esc(s.out.c.img)}" alt="">` : ""}<div><span class="meta">Out</span><b>${esc(s.out.o.name)}</b><span class="meta">${esc(weakWhy(s.out.c, d))}</span></div></div><span class="uparrow" aria-hidden="true">→</span>
-      <div class="upi">${s.inC.img ? `<img src="${esc(s.inC.img)}" alt="">` : ""}<div><span class="meta">In · ${s.own ? "you own it" : gbp(s.p)}</span><b>${esc(s.inC.name)}</b><span class="meta">${esc(whyOf(s.inC, d.theme))}${s.inC.cmc != null ? ` · ${s.inC.cmc} mana` : ""}</span></div></div>
+          ) => `<div class="upr"><button type="button" class="upo" data-upv="${k}:o" aria-label="Read ${esc(s.out.o.name)} (out)">${s.out.c.img ? `<img src="${esc(s.out.c.img)}" alt="">` : ""}<span><span class="meta">Out</span><b>${esc(s.out.o.name)}</b><span class="meta">${esc(weakWhy(s.out.c, d))}</span></span></button><span class="uparrow" aria-hidden="true">→</span>
+      <button type="button" class="upi" data-upv="${k}:i" aria-label="Read ${esc(s.inC.name)} (in)">${s.inC.img ? `<img src="${esc(s.inC.img)}" alt="">` : ""}<span><span class="meta">In · ${s.own ? "you own it" : gbp(s.p)}</span><b>${esc(s.inC.name)}</b><span class="meta">${esc(whyOf(s.inC, d.theme))}${s.inC.cmc != null ? ` · ${s.inC.cmc} mana` : ""}</span></span></button>
       <button type="button" class="primary" data-upgo="${k}">Swap</button></div>`
         )
         .join(
@@ -1024,6 +1024,14 @@ $("deckView").addEventListener("click", async e => {
       if (DKSEL === c.name) DKSEL = "";
     }
     drawKeep();
+  } else if (ds.upv) {
+    /* either side of a suggested swap opens the card, so you can judge it yourself */
+    const [k, side] = ds.upv.split(":"),
+      sw = (dkUpKeep || [])[+k];
+    if (sw) {
+      const c = side === "i" ? sw.inC : sw.out.c;
+      openEdit(pool().get(fname(c.name))?.it || { card: c }); // your own copy if you have one
+    }
   } else if (ds.upgo != null) {
     const s = (dkUpKeep || [])[+ds.upgo];
     if (!s) return;

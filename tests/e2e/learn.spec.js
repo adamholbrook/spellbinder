@@ -84,7 +84,7 @@ test("goldfish verdicts teach: no lands is a mulligan, three lands and cheap pla
   expect(v).toEqual(["mull", "keep", "mull"]);
 });
 
-test("upgrade paths: weak expensive cards out, cheap cards the deck needs in, within budget; Swap applies it", async ({ page }) => {
+test("upgrade paths: weak expensive cards out, cheap cards the deck needs in, within budget; tap either card to read it; Swap applies it", async ({ page }) => {
   const items = []; for (let i = 0; i < 10; i++) items.push(item(sfCard({ name: `Big Knight ${i}`, colors: ["W"], type: "Creature — Knight", cmc: 6 }), { qty: 3 }));
   const web = [sfCard({ name: "Tiny Squire", colors: ["W"], type: "Creature — Human", cmc: 1, eur: 0.1 }), sfCard({ name: "Pricey Angel", colors: ["W"], type: "Creature — Angel", cmc: 1, eur: 40 })];
   await world(page, { scryfall: new FakeScryfall({ cards: web }) }); await openApp(page, { items });
@@ -93,6 +93,12 @@ test("upgrade paths: weak expensive cards out, cheap cards the deck needs in, wi
   await expect(row).toContainText("Tiny Squire");
   await expect(page.locator("#dkUp")).not.toContainText("Pricey Angel"); // over the £5 budget
   await expect(row.locator(".upo")).toContainText("Big Knight");
+  await row.locator('[data-upv$=":i"]').click(); // either card opens, so you can judge the swap yourself
+  await expect(page.locator("#eTitle")).toHaveText("Tiny Squire");
+  await page.click("#editDlg [data-close]");
+  await row.locator('[data-upv$=":o"]').click();
+  await expect(page.locator("#eTitle")).toHaveText(/Big Knight/);
+  await page.click("#editDlg [data-close]");
   await row.locator("[data-upgo]").click();
   expect(await page.evaluate(() => DK.cards.some(c => c.name === "Tiny Squire"))).toBe(true);
   expect(await page.evaluate(() => flags().upgrade)).toBe(1);

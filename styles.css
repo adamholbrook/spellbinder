@@ -3006,21 +3006,32 @@ dialog.scrolled > .dh {
   left: auto;
   right: 42px;
 }
+/* the selected card's controls: a compact two-row bar docked to the bottom of the card, so it fits narrow columns */
 .cvpm {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 30px;
-  display: flex;
-  justify-content: center;
-  gap: 6px;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #11121df2;
+  border: 1px solid var(--accent);
 }
 .cvpm button {
-  padding: 4px 10px;
-  border-radius: 99px;
-  background: #11121df0;
-  border-color: var(--accent);
-  font-weight: 800;
+  min-width: 0;
+  padding: 5px 2px;
+  border-radius: 7px;
+  font: 800 13px var(--disp);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cvpm button:nth-child(n + 3) {
+  grid-column: span 2;
+  font-size: 12px;
 }
 .cvempty {
   display: block;
@@ -3354,8 +3365,11 @@ dialog.scrolled > .dh {
   padding: 10px;
 }
 .qc .tos {
-  margin-left: 4px;
-  opacity: 0.75;
+  width: auto;
+  margin-left: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--dim);
 }
 .dside .qc button[data-dmain] {
   width: auto;
@@ -3743,6 +3757,18 @@ dialog.scrolled > .dh {
   gap: 10px;
   align-items: center;
   min-width: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 4px;
+  margin: -4px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.upo:hover,
+.upi:hover {
+  border-color: var(--line);
 }
 .upo img,
 .upi img {
@@ -3750,8 +3776,8 @@ dialog.scrolled > .dh {
   border-radius: 3px;
   flex: none;
 }
-.upo > div,
-.upi > div {
+.upo > span,
+.upi > span {
   display: flex;
   flex-direction: column;
   min-width: 0;
