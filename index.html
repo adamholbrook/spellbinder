@@ -425,7 +425,7 @@ dialog.scrolled>.dh{border-bottom-color:var(--line)}
 
 
 <footer>
-  <div class="row"><button id="export">Download backup</button><button id="csv">Download CSV</button><button id="impCsv">Import CSV</button><button id="tmpl">CSV template</button><button id="importBtn">Restore backup</button><input type="file" id="csvFile" accept=".csv,text/csv" hidden><input type="file" id="file" accept=".json" hidden></div>
+  <div class="row"><button id="export">Download backup</button><button id="csv">Download CSV</button><button id="impCsv" title="From Manabox, Moxfield, Archidekt, Deckbox, or the CSV template">Import CSV</button><button id="tmpl">CSV template</button><button id="importBtn">Restore backup</button><input type="file" id="csvFile" accept=".csv,text/csv" hidden><input type="file" id="file" accept=".json" hidden></div>
   <span id="where">Your collection is saved in this browser only, so download a backup now and then.</span> Card data and images from Scryfall; exchange rates from Frankfurter. Prices are market estimates. Condition lowers a card's value by a set amount: Lightly Played 15%, Moderately Played 30%, Heavily Played 45%, Damaged 60%. Unofficial fan content, not approved or endorsed by Wizards of the Coast.
   <div style="margin-top:12px">Made by Adam Holbrook and Claude, an AI model from Anthropic.</div>
 </footer>
@@ -927,7 +927,7 @@ $("refresh").onclick=()=>refresh(true);
 
 function download(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
-/* CSV import: Spellbinder template, Manabox, Moxfield, Deckbox, or any sheet with these column names */
+/* CSV import: Spellbinder template, Manabox, Moxfield, Archidekt, Deckbox, or any sheet with these column names */
 function parseCSV(t){t=t.replace(/^﻿/,"");const rows=[];let r=[],f="",q=false;
   for(let i=0;i<t.length;i++){const c=t[i];
     if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
@@ -935,13 +935,13 @@ function parseCSV(t){t=t.replace(/^﻿/,"");const rows=[];let r=[],f="",q=false;
     else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;r.push(f);f="";rows.push(r);r=[]}
     else f+=c}
   if(f!==""||r.length){r.push(f);rows.push(r)}return rows.filter(r=>r.some(x=>x.trim()!==""))}
-const HEAD={name:["name","card","card name"],code:["set code","set","edition code","setcode","code"],setname:["edition","set name"],num:["collector number","number","card number","collector no","no"],
+const HEAD={name:["name","card","card name"],code:["set code","set","edition code","setcode","code"],setname:["edition","set name","edition name"],num:["collector number","number","card number","collector no","no"],
   fin:["finish","foil","printing"],cond:["condition"],qty:["quantity","count","qty","amount"],sid:["scryfall id","scryfall_id"],tag:["tag","tags"]};
 const CONDMAP={nm:"Near Mint",m:"Near Mint",mint:"Near Mint","near mint":"Near Mint",lp:"Lightly Played",sp:"Lightly Played","lightly played":"Lightly Played","slightly played":"Lightly Played","good (lightly played)":"Lightly Played",
   mp:"Moderately Played","moderately played":"Moderately Played",played:"Moderately Played",hp:"Heavily Played","heavily played":"Heavily Played",poor:"Heavily Played",dmg:"Damaged",d:"Damaged",damaged:"Damaged"};
 function rowsToWants(rows){const h=rows[0].map(x=>x.trim().toLowerCase()),col={};
   for(const k in HEAD){const i=h.findIndex(x=>HEAD[k].includes(x));if(i>=0)col[k]=i}
-  if(col.name==null&&col.sid==null)throw new Error("Couldn't find a Name column. Use the template (CSV template button) or a Manabox, Moxfield or Deckbox export.");
+  if(col.name==null&&col.sid==null)throw new Error("Couldn't find a Name column. Use the template (CSV template button) or a Manabox, Moxfield, Archidekt or Deckbox export.");
   if(col.code!=null&&col.setname==null&&h[col.code]==="set"&&rows.slice(1,6).some(r=>(r[col.code]||"").trim().length>5)){col.setname=col.code;delete col.code}
   return rows.slice(1).map(r=>{const g=k=>col[k]==null?"":(r[col[k]]||"").trim(),f=g("fin").toLowerCase();
     const code=g("code").toLowerCase();
@@ -1790,15 +1790,20 @@ async function drawPre(){const v=$("preView");$("prTitle").textContent=PV?"Add a
     <h3 style="font:700 16px var(--disp);margin:18px 0 6px">Find an official deck</h3>
     ${PRE.idx.length?`<input id="prQ" type="search" placeholder="e.g. Warhammer, Final Fantasy, starter kit" value="${esc(PRE.q||"")}" autocomplete="off"><div class="prlist">${words.length?hits.length?hits.map(x=>{const st=SETS&&SETS.find(z=>z.code===x.code);return`<button type="button" class="prrow" data-pr="${esc(x.id)}"><span><span class="sym">${st&&safeIcon(st.icon)?`<img src="${esc(st.icon)}" alt="">`:"🎁"}</span><span><b>${esc(x.name)}</b><span class="meta">${x.face?esc(String(x.face))+" · ":""}${esc(x.type||"Deck")} · ${esc((x.date||"").slice(0,4))} · ${+x.n||0} cards</span></span></span><span class="meta">Preview ›</span></button>`}).join(""):'<p class="meta">No decks match that. Try fewer words, or paste the list below.</p>':'<p class="meta">Type part of the deck or product name.</p>'}</div>`
       :'<p class="meta">The official deck list isn\'t available on this site yet. You can still paste a decklist below.</p>'}
-    <h3 style="font:700 16px var(--disp);margin:22px 0 6px">Or paste a decklist</h3><p class="meta" style="margin-top:0">One card per line, like "1 Abaddon the Despoiler (40K) 2" or "4 Lightning Bolt". Lists copied from Moxfield, Arena or the Wizards site work.</p>
+    <h3 style="font:700 16px var(--disp);margin:22px 0 6px">Or paste a decklist</h3><p class="meta" style="margin-top:0">One card per line, like "1 Abaddon the Despoiler (40K) 2" or "4 Lightning Bolt". Lists copied from Moxfield, Archidekt, Arena or the Wizards site work.</p>
     <label>Deck name<input id="prName" maxlength="60" placeholder="e.g. The Ruinous Powers"></label><textarea id="prPaste" spellcheck="false" placeholder="1 Abaddon the Despoiler (40K) 2&#10;1 Sol Ring&#10;10 Mountain"></textarea><div class="row" style="margin-top:8px"><button type="button" class="primary" id="prGoPaste">Preview</button></div>`;
   const qi=$("prQ");if(qi)qi.oninput=()=>{const p=qi.selectionStart;PRE.q=qi.value;drawPre().then(()=>{const z=$("prQ");if(z){z.focus();z.setSelectionRange(p,p)}})};
   $("prGoPaste").onclick=()=>{const t=$("prPaste").value,nm=$("prName").value.trim();if(!t.trim())return toast("Paste a decklist first.");previewPaste(t,nm||"Pasted deck")}}
 function parseList(t){const out=[];let board="m";for(let line of t.split(/\r?\n/)){line=line.trim();if(!line||line.startsWith("//")||line.startsWith("#"))continue;
     if(/^(sideboard|maybeboard|tokens?)\b:?$/i.test(line)){board="s";continue}if(/^(commander|deck|main ?deck|mainboard|companion|about|name .*)\b:?$/i.test(line)){board=/^commander/i.test(line)?"c":"m";continue}
     const m=line.match(/^(\d+)\s*x?\s+(.+?)\s*$/i)||[null,"1",line];let n=Math.min(99,parseInt(m[1])||1),rest=m[2],foil=/\*F\*|\*E\*|\(F\)/i.test(rest);rest=rest.replace(/\*[FE]\*|\(F\)|\*[^*]*\*/gi,"").trim();
+    /* Archidekt: "1x Sol Ring (cmm) 400 [Ramp]" and "1x Rocco, Street Chef (mat) 44 [Commander{top}] ^Have,#37d67a^".
+       Categories come in [square brackets] after a (set); the first one can say Commander / Sideboard / Maybeboard. */
+    rest=rest.replace(/\s*\^[^^]*\^/g,"").trim();let cat="";const brs=[...rest.matchAll(/\[([^\]]*)\]/g)];
+    if(brs.length&&(/\([A-Za-z0-9]{2,8}\)/.test(rest)||brs.some(b=>!/^[A-Za-z0-9]{2,8}$/.test(b[1])))){cat=brs[0][1];rest=rest.replace(/\s*\[[^\]]*\]/g,"").trim()}
+    let cardBoard=board;if(/^commander/i.test(cat))cardBoard="c";else if(/^(sideboard|maybeboard|considering)/i.test(cat))cardBoard="s";
     let set="",num="";const sm=rest.match(/^(.*?)\s*[\(\[]([A-Za-z0-9]{2,8})[\)\]]\s*([A-Za-z0-9★†-]+)?\s*$/);if(sm){rest=sm[1].trim();set=sm[2].toLowerCase();num=sm[3]||""}
-    if(rest.length<2||rest.length>150)continue;out.push({name:rest,set,num,n,foil,board})}return out}
+    if(rest.length<2||rest.length>150)continue;out.push({name:rest,set,num,n,foil,board:cardBoard})}return out}
 async function lookupIdents(rows){const key=r=>r.sid?{id:r.sid}:r.set&&r.num?{set:r.set,collector_number:r.num}:r.set?{name:r.name.split(" // ")[0],set:r.set}:{name:r.name.split(" // ")[0]};
   const uniq=[...new Map(rows.map(r=>[JSON.stringify(key(r)),key(r)])).values()],found=new Map();
   for(let i=0;i<uniq.length;i+=75){const part=uniq.slice(i,i+75);if(PV)PV.status=`Looking up cards ${Math.min(i+75,uniq.length)}/${uniq.length}…`,drawPreview();

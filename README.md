@@ -4,7 +4,7 @@
 
 [![Tests](https://github.com/adamholbrook/spellbinder/actions/workflows/tests.yml/badge.svg)](https://github.com/adamholbrook/spellbinder/actions/workflows/tests.yml)
 
-**Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/) · **Tests:** [68 automated checks](tests/README.md) on every push
+**Live:** [adamholbrook.github.io/spellbinder](https://adamholbrook.github.io/spellbinder/) · **Tests:** [70 automated checks](tests/README.md) on every push
 
 ![Collection value over time, where the value is by colour, and biggest movers with what each card is worth now](docs/portfolio.jpg)
 
@@ -35,7 +35,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 - **Search by name**, then pick the exact printing. Each printing is labelled (Promo pack · Planeswalker stamp, Extended art, Prerelease · Foil only…) so you can tell near-identical cards apart.
 - **Set browser:** every card in any set, upcoming sets included, marked owned or missing. Sort by number, name, value or rarity.
 - **Pre-made decks:** add a whole boxed precon (e.g. a Warhammer 40K Commander deck) in one go, and remove it cleanly again. Removal takes off exactly what the deck added and never goes below zero. A weekly GitHub Action keeps a library of **3,100+ official decklists** (including boxed sets like the Foundations Starter Collection) from MTGJSON up to date.
-- **CSV import** from a downloadable template, or straight from Manabox, Moxfield or Deckbox exports.
+- **CSV import** from a downloadable template, or straight from Manabox, Moxfield, Archidekt or Deckbox exports. Decklists pasted from Moxfield, Archidekt, Arena or MTGO work too (Archidekt's category tags are understood, so the commander is spotted).
 - **Pack log:** record what you paid and pulled from a booster, add the pulls in one go, and track whether your packs pay for themselves.
 - Wishlist with **target-price alerts**, free-form **tags**, and **duplicate detection** that merges repeat adds instead of creating copies.
 
@@ -83,7 +83,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 I work in quality engineering, so testing was part of every change rather than an afterthought. The suite lives in [`tests/`](tests/README.md) and runs in GitHub Actions on every push:
 
 - **7 database security tests** run the real SQL in an in-memory Postgres (PGlite). They prove a friend can read but never edit or delete, a friend request only opens up both ways once it's accepted, a share can't be forged, and signed-out visitors see nothing. The rules are tested where they live, in about a second (shift-left).
-- **61 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
+- **63 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
 - **Every bug found in real use became a regression test:** the foil effect showing on the wrong card, duplicate entries, scroll flicker, and the "don't go below zero" edge case.
 - **The tests are themselves tested.** Old bugs were put back on purpose to confirm the right test goes red. That's how a weak test was found and fixed.
 

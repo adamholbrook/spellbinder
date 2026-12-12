@@ -34,3 +34,28 @@ test("explains what's wrong with a file it can't read", async ({ page }) => {
   await page.setInputFiles("#csvFile", csvFile("bad.csv", "Foo,Bar\n1,2\n"));
   await expect(page.locator("#toast")).toContainText("Couldn't find a Name column");
 });
+
+test("reads an Archidekt collection export (Edition Name/Code, Finish, Scryfall ID)", async ({ page }) => {
+  await page.setInputFiles("#csvFile", csvFile("archidekt.csv",
+    "Quantity,Name,Finish,Condition,Date Added,Language,Purchase Price,Tags,Edition Name,Edition Code,Multiverse Id,Scryfall ID,MTGO ID,Collector Number\n" +
+    `2,Serra Angel,Normal,NM,2026-01-01,EN,,"angels deck",Foundations,fdn,,${cards[0].id},,147\n1,Sol Ring,Foil,LP,2026-01-01,EN,,,Commander Masters,cmm,,,,400\n`));
+  await expect.poll(() => collection(page)).toEqual(["Serra Angel|2|nonfoil|Near Mint", "Sol Ring|1|foil|Lightly Played"]);
+  expect(await page.evaluate(() => S.items.find(i => i.card.name === "Serra Angel").tags)).toEqual(["angels deck"]);
+});
+
+test("reads an Archidekt deck text export: categories aren't mistaken for sets, and the commander is spotted", async ({ page }) => {
+  const rows = await page.evaluate(() => parseList([
+    "1x Rocco, Street Chef (mat) 44 [Commander{top}] ^Have,#37d67a^",
+    "1x Sol Ring (cmm) 400 [Ramp]",
+    "2x Lightning Bolt (2xm) 117 *F* [Removal,Burn]",
+    "1x Serra Angel (fdn) 147 [Maybeboard{noDeck}{noPrice}]",
+    "4 Lightning Bolt [M10]", // other sites' [SET] format still works
+  ].join("\n")));
+  expect(rows.map(r => [r.name, r.set, r.num, r.n, r.foil, r.board])).toEqual([
+    ["Rocco, Street Chef", "mat", "44", 1, false, "c"],
+    ["Sol Ring", "cmm", "400", 1, false, "m"],
+    ["Lightning Bolt", "2xm", "117", 2, true, "m"],
+    ["Serra Angel", "fdn", "147", 1, false, "s"],
+    ["Lightning Bolt", "m10", "", 4, false, "m"],
+  ]);
+});
