@@ -30,8 +30,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm ci
+      # Playwright fails a test the first time it writes a baseline (so it gets reviewed). Write any missing
+      # baselines (or all of them, when "update" is ticked) first, then compare everything for real.
+      - name: Write baselines for new screens${{ inputs.update && ' (and refresh all)' || '' }}
+        run: npx playwright test --project=visual --retries=0 --update-snapshots=${{ inputs.update && 'all' || 'missing' }} || true
       - name: Compare screenshots with the baselines
-        run: npx playwright test --project=visual --update-snapshots=${{ inputs.update && 'all' || 'missing' }}
+        run: npx playwright test --project=visual
       - name: Save new or updated baselines
         if: github.event_name != 'pull_request'
         working-directory: .
