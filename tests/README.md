@@ -1,6 +1,6 @@
 # Spellbinder's tests
 
-There are 63 automated checks in two layers. Together they run in about a minute, locally or on every push through GitHub Actions.
+There are 68 automated checks in two layers. Together they run in about a minute, locally or on every push through GitHub Actions.
 
 ```bash
 cd tests
@@ -28,7 +28,7 @@ They load the real `setup.sql`, `friends.sql` and `games.sql` into **PGlite**, a
 
 **Why test here and not through the browser?** The rules live in the database, so that's where they're tested. A bug in the interface can't hide a hole in the database, and these tests run in about a second with no Supabase account. That's shift-left in practice: the cheapest, fastest check sits closest to the thing it protects.
 
-### 2. Browser tests (`e2e/`, 56 tests, about a minute)
+### 2. Browser tests (`e2e/`, 61 tests, about a minute)
 These use **Playwright** to drive the real `index.html` in Chromium the way a person would: clicking, typing, uploading files and reading what's on screen. Each spec file covers one area:
 
 | File | What it proves |
@@ -40,6 +40,7 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 | `wishlist.spec.js` | Target prices, staying out of collection value, moving cards into the collection |
 | `sets.spec.js` | Set completion, upcoming sets, the set browser and its sorting |
 | `friends.spec.js` | Friend requests and accepting, unfriending, Compare, and that a friend's data can never run as code |
+| `game-night.spec.js` | Pod mode logging a game by itself with friends and decks, commander damage, who goes first, matchups, the monthly table, night MVP, Wrapped and their badges |
 | `shared-games.spec.js` | Picking friends as players, friends' games shown read-only, a game you both logged counted once, strangers' games never shown, and linking old games without changing anything else |
 | `collection-says.spec.js` | The collection summary adapts to size: "can I build a deck yet?" for new players, best decks, tribes and Commander options for big collections |
 | `decks.spec.js` | The builder only uses cards you own unless asked, dual lands, suggestions, filling gaps with cards you don't own, the Curve view, and unowned cards surviving a reload |
