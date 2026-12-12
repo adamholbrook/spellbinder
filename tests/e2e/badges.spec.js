@@ -67,3 +67,19 @@ test("badges earned on another device aren't wiped by this one saving its own li
   await expect.poll(() => page.sb.T.games.find(r => r.id === "meta:badges").data.earned.binder).toBeTruthy();
   expect(page.sb.T.games.find(r => r.id === "meta:badges").data.earned.rules).toBe(1700000000000);
 });
+
+test("the Badges popup keeps Close in view while scrolling, and tapping the backdrop closes it", async ({ page }) => {
+  await world(page);
+  await openApp(page, { items: [item(sfCard())] });
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.click("#badgeBtn");
+  const dlg = page.locator("#badgeDlg");
+  await dlg.evaluate(d => d.scrollTo(0, d.scrollHeight));
+  const close = page.locator("#badgeDlg .dh [data-close]");
+  await expect(close).toBeInViewport();                         // pinned header
+  await page.mouse.click(8, 350);                                // the dimmed area beside the popup
+  await expect(dlg).toBeHidden();
+  await page.click("#badgeBtn");
+  await dlg.locator(".bdg").first().click();                     // a tap inside doesn't close it
+  await expect(dlg).toBeVisible();
+});

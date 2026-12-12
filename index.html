@@ -308,6 +308,9 @@ button,a,select,label,summary,[role=button],[data-id],[data-z],.mov,.mini{touch-
 .seg button:focus-visible{outline-offset:-2px}
 /* Dialogs take focus themselves when opened (autofocus on the dialog), so no button gets a stray focus ring */
 dialog:focus-visible{outline:none}
+/* Popups: the title and Close stay pinned to the top while you scroll */
+dialog>.dh{position:sticky;top:-20px;z-index:3;background:var(--panel);margin:-20px -20px 14px;padding:20px 20px 12px;border-bottom:1px solid transparent;transition:border-color .15s}
+dialog.scrolled>.dh{border-bottom-color:var(--line)}
 </style>
 </head>
 <body>
@@ -854,8 +857,11 @@ $("addBtn").onclick=openAdd;
 $("empty").onclick=e=>{const a=e.target.dataset.act;if(a==="add")openAdd();if(a==="sample")sample(e.target)};
 $("grid").onclick=e=>{const b=e.target.closest("[data-id]");if(b)openEdit(S.items.find(i=>i.id===b.dataset.id))};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
-/* tap the dimmed backdrop to close a popup (not the full-screen ones) */
-for(const id of ["addDlg","editDlg","friendDlg","cmpDlg","authDlg"]){const d=$(id);let downOut=false;
+/* Tap the dimmed backdrop to close any popup. Full-screen views (Play, Decks, Set, Packs, Pre-made) have no backdrop,
+   and the enlarged card closes on its own tap, so they're left out. New popups get this automatically. */
+document.querySelectorAll("dialog").forEach(d=>d.addEventListener("scroll",()=>d.classList.toggle("scrolled",d.scrollTop>4),{passive:true}));
+const FULL=new Set(["playDlg","deckDlg","setDlg","packDlg","preDlg","zoomDlg"]);
+for(const d of document.querySelectorAll("dialog")){if(FULL.has(d.id))continue;let downOut=false;
   const out=e=>{if(e.target!==d)return false;const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
   d.addEventListener("pointerdown",e=>downOut=out(e));d.addEventListener("click",e=>{if(downOut&&out(e))d.close();downOut=false})}
 ["filter","colour","sort","tagSel"].forEach(i=>$(i).oninput=render);

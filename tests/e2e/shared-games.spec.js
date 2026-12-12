@@ -30,11 +30,12 @@ test("last night's games link to Chris in one tap, and nothing else about them c
   const banner = page.locator(".glink");
   await expect(banner).toContainText("“Chris” in 4 games isn't linked to an account yet.");
   await expect(banner.locator("select")).toHaveValue(CHRIS); // guessed from the name
-  const before = JSON.parse(JSON.stringify(page.sb.T.games));
+  const gamesOnly = () => page.sb.T.games.filter(r => r.data.players); // badges are stored in the same table
+  const before = JSON.parse(JSON.stringify(gamesOnly()));
   await banner.locator("[data-lkgo]").click();
   await expect(page.locator(".glink")).toHaveCount(0);
 
-  const after = page.sb.T.games;
+  const after = gamesOnly();
   expect(after).toHaveLength(4);
   for (const b of before) {
     const a = after.find(r => r.id === b.id).data;
