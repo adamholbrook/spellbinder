@@ -83,6 +83,29 @@ async function bMatch(q) {
   if (q.card && !q.card.finishes.includes(q.fin)) q.fin = q.card.finishes[0];
   drawBulk();
 }
+/* Add copies of one printing to the collection, merging into a matching entry (same printing, finish, Near Mint) */
+function addCopies(card, fin, n, k = 0) {
+  const ex = S.items.find(
+    i => !i.wish && !i.example && i.card.id === card.id && i.finish === fin && i.cond === "Near Mint"
+  );
+  if (ex) {
+    ex.qty += n;
+    queue(ex.id, "put");
+    return;
+  }
+  const it = {
+    id: uid(),
+    added: Date.now() - k,
+    card,
+    finish: fin,
+    cond: "Near Mint",
+    qty: n,
+    tags: [],
+    base: { ...card.prices },
+  };
+  S.items.push(it);
+  queue(it.id, "put");
+}
 function bAdd(text, fromSpeech) {
   for (const line of text.split(/\r?\n/)) {
     let p;
@@ -141,26 +164,7 @@ function drawBulk() {
     $("bGo").onclick = () => {
       let n = 0;
       for (const q of BQ.filter(q => q.card)) {
-        const ex = S.items.find(
-          i => !i.wish && !i.example && i.card.id === q.card.id && i.finish === q.fin && i.cond === "Near Mint"
-        );
-        if (ex) {
-          ex.qty += q.n;
-          queue(ex.id, "put");
-        } else {
-          const it = {
-            id: uid(),
-            added: Date.now() - n,
-            card: q.card,
-            finish: q.fin,
-            cond: "Near Mint",
-            qty: q.n,
-            tags: [],
-            base: { ...q.card.prices },
-          };
-          S.items.push(it);
-          queue(it.id, "put");
-        }
+        addCopies(q.card, q.fin, q.n, n);
         n += q.n;
       }
       BQ = BQ.filter(q => !q.card);

@@ -411,10 +411,11 @@ function drawDeck() {
       <label>Theme (optional)<input id="dkTheme" maxlength="30" value="${esc(dkForm.theme)}" placeholder="angels, elves, flying, lifelink, zombies…"></label>
       <div class="row"><select id="dkSize" style="width:auto" aria-label="Deck size"><option value="60"${dkForm.size === 60 ? " selected" : ""}>60 cards (normal)</option><option value="40"${dkForm.size === 40 ? " selected" : ""}>40 cards (quick games)</option></select><button type="button" class="primary" id="dkGo"${n ? "" : " disabled"}>Build from my cards</button><button type="button" id="dkGoAny"${n ? "" : " disabled"}>Build, filling gaps with cards I don't own</button></div>
       ${n ? '<p class="meta" style="margin:0">"Build from my cards" uses only your collection. The other fills any gaps with cheap cards you don\'t own yet, shown greyed out so you know what to pick up. Basic lands are added for you (they\'re free at most shops). Kitchen-table rules: no format checks.</p>' : '<p class="meta" style="margin:0">Add some cards to your collection first.</p>'}</div>
-      <details class="dimport"${dkImpOpen ? " open" : ""}><summary>Import a deck from Archidekt, Moxfield or Arena</summary>
-        <p class="meta">In Archidekt use Export → Text (Moxfield: Export → Text; Arena: Export) and paste it here. Your sideboard or maybeboard comes in as the deck's sideboard. Nothing is added to your collection; cards you don't own show greyed out.</p>
+      <details class="dimport"${dkImpOpen ? " open" : ""}><summary>Type in a deck you've built, or import one</summary>
+        <p class="meta">Type one card per line, like <b>4 Lightning Bolt</b> (add a set and number for an exact printing: <b>1 Swamp (dmu) 269</b>). Or paste an export: Archidekt and Moxfield (Export → Text) or Arena (Export). A "Sideboard" line, or an Archidekt sideboard or maybeboard, becomes the deck's sideboard.</p>
         <label>Deck name (optional)<input id="dkImpName" maxlength="40" placeholder="Uses the commander's name if you leave it blank"></label>
-        <textarea id="dkImpText" rows="8" placeholder="1x Rocco, Street Chef (mat) 44 [Commander{top}]&#10;1x Sol Ring (cmm) 400 [Ramp]&#10;…"></textarea>
+        <textarea id="dkImpText" rows="8" aria-label="Deck list" placeholder="4 Lightning Bolt&#10;2 Serra Angel&#10;1 Sol Ring (cmm) 400&#10;10 Mountain&#10;…"></textarea>
+        <label style="display:flex;gap:8px;align-items:baseline;margin:8px 0"><input type="checkbox" id="dkImpMine" style="width:auto"><span>These are my cards: add them to my collection too <span class="meta">(only copies you don't already have; basic lands are left out)</span></span></label>
         <div class="row"><button type="button" class="primary" id="dkImpGo">Import deck</button><span class="meta" id="dkImpMsg"></span></div></details>
       ${D.err === "setup" ? '<p class="meta">Saving decks to your account needs games.sql (the same one as the game log).</p>' : ""}
       <h3 style="font-family:var(--disp);margin:20px 0 0">Your decks</h3>${
@@ -457,6 +458,7 @@ function drawDeck() {
       try {
         const r = await importDeck(t, $("dkImpName").value);
         flag("deckimp");
+        const added = $("dkImpMine").checked ? addDeckToCollection(r.d) : 0;
         DK = r.d;
         DK.dirty = true;
         DKSEL = "";
@@ -464,7 +466,7 @@ function drawDeck() {
         drawDeck();
         v.scrollTop = 0;
         toast(
-          `Imported ${r.total} cards${r.side ? ` and ${r.side} in the sideboard` : ""}${r.bad.length ? `. Couldn't find ${r.bad.length}: ${r.bad.slice(0, 3).join(", ")}${r.bad.length > 3 ? "…" : ""}` : ""}. Save it to keep it.`
+          `Imported ${r.total} cards${r.side ? ` and ${r.side} in the sideboard` : ""}${added ? `, and added ${plural(added, "card")} you didn't have yet to your collection` : ""}${r.bad.length ? `. Couldn't find ${r.bad.length}: ${r.bad.slice(0, 3).join(", ")}${r.bad.length > 3 ? "…" : ""}` : ""}. Save the deck to keep it.`
         );
       } catch (x) {
         b.disabled = false;
@@ -795,6 +797,30 @@ async function importDeck(text, name) {
   d.cols = cmdr && cmdr.colors.length ? cmdr.colors : "WUBRG".split("").filter(x => cols.has(x));
   d.name = (name || "").trim().slice(0, 40) || (cmdr ? cmdr.name.split(" // ")[0] : "") || "Imported deck";
   return { d, bad, total, side: d.side.reduce((a, c) => a + c.n, 0) };
+}
+/* "These are my cards": a deck you've built from real cards also goes into your collection. Only the shortfall is added
+   (copies beyond what you already own, matched by name), so typing a deck whose cards are partly logged never doubles up. */
+function addDeckToCollection(d) {
+  const P = pool(),
+    want = new Map();
+  for (const o of [...d.cards, ...(d.side || [])]) {
+    const c = DCARD.get(o.cid);
+    if (!c || isBasic(c)) continue;
+    const k = fname(c.name);
+    want.set(k, { c, n: (want.get(k)?.n || 0) + o.n });
+  }
+  let n = 0;
+  for (const [k, w] of want) {
+    const need = w.n - (P.get(k)?.owned || 0);
+    if (need <= 0) continue;
+    addCopies(w.c, w.c.finishes.includes("nonfoil") ? "nonfoil" : w.c.finishes[0], need, n);
+    n += need;
+  }
+  if (n) {
+    if (!S.updated) S.updated = Date.now();
+    changed();
+  }
+  return n;
 }
 /* Upgrade paths: rank the deck's cards by how much they do (theme, removal / draw / ramp, sensible cost), then pair the
    weakest with cards that fill what the deck lacks. Owned cards cost nothing; the rest stay within the budget. */

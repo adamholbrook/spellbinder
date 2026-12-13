@@ -51,6 +51,34 @@ test("import an Archidekt deck: commander named, basics become land counts, mayb
   expect(await page.evaluate(() => flags().deckimp)).toBe(1);
 });
 
+test("type in a deck you've built and tick 'these are my cards': it lands in Decks and the collection, only the copies you're missing", async ({ page }) => {
+  await world(page, { scryfall: new FakeScryfall({ cards }) });
+  await openApp(page, { items: [item(cards[2], { qty: 1 })] }); // you've already logged one Lightning Bolt
+  await page.click("#deckBtn");
+  await page.click(".dimport summary");
+  await page.fill("#dkImpName", "Boros burn");
+  await page.fill("#dkImpText", "4 Lightning Bolt\n2 Serra Angel\n1 Sol Ring\n10 Mountain\n\nSideboard\n1 Rocco, Street Chef");
+  await page.check("#dkImpMine");
+  await page.click("#dkImpGo");
+  await expect(page.locator("#dkName")).toHaveValue("Boros burn");
+  await expect(page.locator("#toast")).toContainText("added 7 cards you didn't have yet to your collection");
+  const own = await page.evaluate(() => Object.fromEntries(S.items.map(i => [i.card.name, i.qty])));
+  // 3 more Bolts (not 4), both Angels, the Sol Ring and the sideboard card; no Mountains
+  expect(own).toEqual({ "Lightning Bolt": 4, "Serra Angel": 2, "Sol Ring": 1, "Rocco, Street Chef": 1 });
+  await expect(page.locator(".drow.need")).toHaveCount(0); // so nothing in the deck shows as missing
+});
+
+test("deck import leaves the collection alone unless you say they're your cards", async ({ page }) => {
+  await world(page, { scryfall: new FakeScryfall({ cards }) });
+  await openApp(page);
+  await page.click("#deckBtn");
+  await page.click(".dimport summary");
+  await page.fill("#dkImpText", "4 Lightning Bolt");
+  await page.click("#dkImpGo");
+  await expect(page.locator("#dkName")).toHaveValue("Imported deck");
+  expect(await page.evaluate(() => S.items.length)).toBe(0);
+});
+
 test("add cards from a typed or dictated list: quantities and foil understood, misses flagged, then add them all", async ({ page }) => {
   await world(page, { scryfall: new FakeScryfall({ cards }) });
   await openApp(page);
