@@ -244,3 +244,35 @@ test("from an open deck, the header's '‹ Decks' link and Escape step back to D
   await page.click("#deckDlg [data-close]");
   await expect(page.locator("#deckDlg")).toBeHidden();
 });
+
+test("deck art: automatic by default, pick any card in the deck instead, saved with Save changes, Automatic puts it back", async ({ page }) => {
+  await world(page, { scryfall: new FakeScryfall({ cards: worth }) });
+  const items = collection();
+  items.forEach((it, i) => (it.card.img = `https://cards.scryfall.io/normal/front/a/${i}/x${i}.jpg`));
+  items[0].card.rarity = "mythic"; // Angel 0 is the standout card
+  await openApp(page, { items });
+  await page.click("#deckBtn");
+  await page.click('[data-pc="W"]');
+  await page.click("#dkGo");
+  await page.click("#dkSave");
+  const tileArt = () => page.locator(".dcard[data-open]").first().locator(".dimg img").getAttribute("src");
+
+  await page.click("[data-artpick]");
+  await expect(page.locator('.dap[data-cover=""]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('.dap[data-cover=""]')).toContainText("Automatic (Angel 0)");
+  await page.locator('.dap[data-cover="Knight 2"]').click();
+  await expect(page.locator('.dap[data-cover="Knight 2"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#dkState")).toHaveText(" · unsaved changes"); // like any other edit
+  await page.click("#dkSave");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("spellbinder.decks"))[0].cover)).toBe("Knight 2");
+
+  await page.click("#dkBack");
+  expect(await tileArt()).toContain("/art_crop/front/a/10/"); // Knight 2's art on the tile
+
+  await page.locator(".dcard[data-open]").first().click();
+  await page.click("[data-artpick]");
+  await page.locator('.dap[data-cover=""]').click();
+  await page.click("#dkSave");
+  await page.click("#dkBack");
+  expect(await tileArt()).toContain("/art_crop/front/a/0/"); // back to the automatic pick
+});

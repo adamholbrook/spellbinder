@@ -6,6 +6,7 @@ const CNAME = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green" },
 let dkBudget = 5,
   dkUpKeep = null,
   dkImpOpen = false,
+  DKART = false /* the deck art picker is open */,
   DKQ = "" /* the Add cards search, kept while you add card after card */,
   ANYC = new Map() /* all-card search results, so redraws don't hit Scryfall again */,
   D = { list: [], loaded: false },
@@ -70,6 +71,7 @@ function cleanDeck(d) {
   for (const c of "WUBRG") L[c] = Math.max(0, Math.min(99, parseInt(d.lands?.[c]) || 0));
   return {
     box: !!d.box,
+    ...(d.cover ? { cover: String(d.cover).slice(0, 80) } : {}),
     ...(d.blank ? { blank: true } : {}),
     ...(d.auto ? { auto: true } : {}),
     id: String(d.id || "").slice(0, 64),
@@ -175,11 +177,23 @@ const artOf = u =>
   typeof u === "string" && u.startsWith("https://cards.scryfall.io/") ? u.replace("/normal/", "/art_crop/") : "";
 function deckCover(d, I) {
   const rows = I.rows.filter(r => r.c && r.c.img);
+  const mine = d.cover && rows.find(r => fname(r.name) === fname(d.cover));
+  if (mine) return mine.c; // the art you chose
   const cmd = rows.find(r => r.o?.why === "Commander" || r.why === "Commander");
   if (cmd) return cmd.c;
   const score = c =>
     (({ mythic: 40, rare: 30, uncommon: 10 })[c.rarity] || 0) + (c.cmc || 0) + (/\bCreature\b/.test(c.type) ? 3 : 0);
   return rows.filter(r => !isLand(r.c)).sort((a, b) => score(b.c) - score(a.c))[0]?.c || rows[0]?.c || null;
+}
+/* Choose the deck's art: Automatic (commander or standout card) or any card in the deck that has a picture */
+function artPicker(d, I) {
+  const auto = deckCover({ ...d, cover: "" }, I),
+    cur = deckCover(d, I),
+    seen = new Set(),
+    opts = I.rows.filter(r => r.c && r.c.img && !isBasic(r.c) && !seen.has(fname(r.name)) && seen.add(fname(r.name)));
+  const tile = (key, c, label, on) =>
+    `<button type="button" class="dap" data-cover="${esc(key)}" aria-pressed="${on}"><span class="dapi">${c && artOf(c.img) ? `<img src="${esc(artOf(c.img))}" alt="" loading="lazy">` : ""}</span><span class="dapn">${esc(label)}</span></button>`;
+  return `<div class="dartpick"><p class="meta" style="margin:0 0 8px">Pick the card whose art shows on this deck's tile. Automatic uses the commander, or the deck's standout card.</p><div class="daplist">${tile("", auto, "Automatic" + (auto ? ` (${auto.name.split(" // ")[0]})` : ""), !d.cover)}${opts.map(r => tile(r.name, r.c, r.name.split(" // ")[0], !!d.cover && fname(d.cover) === fname(r.name) && cur === r.c)).join("")}</div></div>`;
 }
 function deckTile(x) {
   const I = deckInfo(x),
@@ -427,6 +441,8 @@ function drawDeck() {
   $("dkBack").dataset.arm = "";
   $("dkBack").textContent = "‹ Decks";
   if (!d) {
+    v.dataset.deck = ""; // reopening a deck starts fresh: picker shut, search empty
+    DKART = false;
     const n = own().length;
     v.innerHTML = `<div class="dbuild"><h3 style="margin:0;font-family:var(--disp)">Build a deck from your collection</h3>
       <div><div class="meta" style="margin-bottom:6px">Colours (leave all off and it picks your best two)</div><div class="pips">${"WUBRG"
@@ -587,13 +603,17 @@ function drawDeck() {
   const keepU = $("dkUp") && v.dataset.deck === d.id ? $("dkUp").innerHTML : "",
     keepW = DK && $("dkWorth") && v.dataset.deck === d.id ? $("dkWorth").innerHTML : "",
     keepL = $("dkLands") && v.dataset.deck === d.id ? $("dkLands").innerHTML : "";
-  if (v.dataset.deck !== d.id) DKQ = ""; // a different deck starts with an empty search
+  if (v.dataset.deck !== d.id) {
+    DKQ = ""; // a different deck starts with an empty search
+    DKART = false;
+  }
   const addSec = `<div class="dsec dadd"><h3>Add cards</h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Search your cards, or any card (3+ letters)" : "Search your cards, or any card: name or type, like angel or instant"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
   v.dataset.deck = d.id;
   dkSig = ownSig();
   v.innerHTML = `<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name">${saved ? `<button type="button" id="dkReset" title="Undo every change since the last save"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button><button type="button" id="dkDel">Delete</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
     <div class="dbar"><p class="meta" style="margin:0">${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total !== d.size ? ` (aim for ${d.size})` : ""}${NE.n ? ` · ${I.total - NE.n} owned` : ""}<span id="dkState">${saved ? (ch ? " · unsaved changes" : " · saved") : " · not saved yet"}</span></p>
-      <span class="row"><button type="button" id="dkFish" title="Shuffle and draw a sample opening hand">🐟 Goldfish</button><div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV === "list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV === "curve"}">Curve</button></div></span></div>
+      <span class="row"><button type="button" data-artpick="1" aria-expanded="${DKART}">🖼 Deck art</button><button type="button" id="dkFish" title="Shuffle and draw a sample opening hand">🐟 Goldfish</button><div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV === "list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV === "curve"}">Curve</button></div></span></div>
+    ${DKART ? artPicker(d, I) : ""}
     ${NE.n ? `<div class="dneed"><span>${NE.n} card${NE.n === 1 ? "" : "s"} missing${NE.gbp ? ` · about ${gbp(NE.gbp)}` : ""}</span><button type="button" class="primary" data-wishall="1">Add missing to wishlist</button></div>` : ""}
     ${I.total < d.size ? `<div class="dfill"><span>${d.size - I.total} short of ${d.size}. Fill the gaps with:</span><button type="button" data-fill="own">Cards I own</button><button type="button" data-fill="any">Cards I don't own (cheapest first)</button></div>` : ""}
     ${d.blank ? addSec : ""}
@@ -1122,6 +1142,17 @@ $("deckView").addEventListener("click", async e => {
   }
   const d = DK,
     ds = b.dataset;
+  if (ds.artpick) {
+    DKART = !DKART;
+    drawKeep(true);
+    return;
+  }
+  if (ds.cover != null) {
+    if (ds.cover) d.cover = ds.cover;
+    else delete d.cover; // back to the automatic pick
+    drawKeep(); // part of the deck: Save changes keeps it, Reset undoes it
+    return;
+  }
   if (ds.dview) {
     DKV = ds.dview;
     lsSet("spellbinder.deckView", DKV);
