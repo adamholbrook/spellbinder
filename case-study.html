@@ -90,7 +90,7 @@ code{font:14px ui-monospace,Menlo,monospace;background:var(--raised);padding:1px
   <div class="layer"><div><b>Browser tests</b><span class="n">120 tests · ~2 minutes</span></div><div>Playwright drives the real page, while Scryfall, exchange rates and Supabase are replaced with in-memory fakes. Tests are fast, repeatable and never hit a real API. The fakes enforce the same limits as the real services (like a 16 KB row limit), so tests fail where production would.</div></div>
   <div class="layer"><div><b>Accessibility</b><span class="n">34 scans</span></div><div>axe-core checks 16 app screens and popups, plus this page, at desktop and phone size against WCAG 2.2 AA. Any violation fails the build with the rule and element named.</div></div>
   <div class="layer"><div><b>Lighthouse</b><span class="n">every push</span></div><div>Budgets for accessibility, best practices and SEO fail the build; performance warns. Scores land in each CI run's summary.</div></div>
-  <div class="layer"><div><b>Visual regression</b><span class="n">10 screens</span></div><div>Screenshots compared with approved baselines inside Playwright's Docker image, with the clock frozen, dice rolls seeded and animations off. Refreshing baselines after a deliberate design change is a one-click workflow.</div></div>
+  <div class="layer"><div><b>Visual regression</b><span class="n">11 screens</span></div><div>Screenshots compared with approved baselines inside Playwright's Docker image, with the clock frozen, dice rolls seeded and animations off. Refreshing baselines after a deliberate design change is a one-click workflow.</div></div>
 </div>
 
 <h2>How the codebase grew up</h2>
@@ -124,7 +124,7 @@ code{font:14px ui-monospace,Menlo,monospace;background:var(--raised);padding:1px
 </tbody></table></div>
 
 <h3>Testing the tests</h3>
-<p>The visual regression suite passed its first runs, and a passing suite proves very little on its own. So I had Claude open a throwaway pull request that nudged the accent colour from <code>#8f7bff</code> to <code>#7b8fff</code>. The suite passed it. The 1% pixel budget and the default colour tolerance were forgiving enough for a real design change to slip through. Because the screenshots render identically in Docker, we tightened the settings. The same canary then failed on 9 of 10 screens, while unchanged screens still passed run after run. Earlier in the project, the same idea, deliberately breaking the code to check a test notices, exposed a pre-made deck test that would have passed even if removal was broken.</p>
+<p>The visual regression suite passed its first runs, and a passing suite proves very little on its own. So I had Claude open a throwaway pull request that nudged the accent colour from <code>#8f7bff</code> to <code>#7b8fff</code>. The suite passed it. The 1% pixel budget and the default colour tolerance were forgiving enough for a real design change to slip through. Because the screenshots render identically in Docker, we tightened the settings. The same canary then failed on 9 of 11 screens, while unchanged screens still passed run after run. Earlier in the project, the same idea, deliberately breaking the code to check a test notices, exposed a pre-made deck test that would have passed even if removal was broken.</p>
 <blockquote>A green build is a claim. A canary is how you check whether the claim means anything.</blockquote>
 
 <h2>Principles I'd take to any team</h2>

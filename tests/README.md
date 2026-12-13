@@ -67,7 +67,7 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 **Visual regression** (`visual/`, its own workflow). Screenshots of ten key screens are compared with approved baselines. Visual suites have a reputation for flakiness, so this one is built to avoid the usual causes:
 - It only runs inside Playwright's official Docker image, so fonts and rendering are identical on every run. It's not part of `npm test`, because your laptop renders text slightly differently.
 - All outside data is faked, the clock is frozen at a fixed date, shuffles use a fixed random seed, and animations are off.
-- Comparisons are strict (a small per-pixel colour tolerance and at most 100 differing pixels). The first version allowed 1% of pixels to differ, and a canary pull request that nudged the accent colour from `#8f7bff` to `#7b8fff` sailed through. With the strict settings the same canary fails on 9 of 10 screens, and unchanged screens still pass run after run, because the Docker image renders identically every time.
+- Comparisons are strict (a small per-pixel colour tolerance and at most 100 differing pixels). The first version allowed 1% of pixels to differ, and a canary pull request that nudged the accent colour from `#8f7bff` to `#7b8fff` sailed through. With the strict settings the same canary fails on 9 of 11 screens, and unchanged screens still pass run after run, because the Docker image renders identically every time.
 - **When you change the design on purpose:** Actions → Visual → Run workflow, tick "update", and it commits fresh baselines. New screens get a baseline automatically the first time they run.
 - When it fails, the `visual-diffs` artifact shows expected, actual and the difference side by side.
 

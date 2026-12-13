@@ -37,6 +37,17 @@ test("deck: curve view", async ({ page }) => {
   await open(page); await page.click("#deckBtn"); await page.click('[data-pc="W"]'); await page.click('[data-pc="R"]'); await page.click("#dkGo"); await page.click('[data-dview="curve"]');
   await expect(page.locator("#dkUp")).not.toContainText("Working out"); await shot(page, "deck-curve");
 });
+test("decks: your decks tiles", async ({ page }) => {
+  await open(page); await page.click("#deckBtn");
+  for (const cols of [["W"], ["R"], ["W", "R"]]) {
+    for (const c of cols) await page.click(`[data-pc="${c}"]`);
+    await page.click("#dkGo"); await page.click("#dkSave"); await page.click("#dkBack");
+    for (const c of cols) await page.click(`[data-pc="${c}"]`); // back off for the next one
+  }
+  await page.mouse.move(0, 0); // no hover lift
+  await page.locator(".dlist").scrollIntoViewIfNeeded();
+  await expect(page.locator(".dlist")).toHaveScreenshot("deck-tiles.png", { animations: "disabled" });
+});
 test("goldfish", async ({ page }) => {
   await open(page); await page.click("#deckBtn"); await page.click('[data-pc="W"]'); await page.click('[data-pc="R"]'); await page.click("#dkGo"); await page.click("#dkFish"); await shot(page, "goldfish");
 });
