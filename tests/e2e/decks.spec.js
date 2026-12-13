@@ -176,3 +176,47 @@ test("start a blank deck: search stays put while you add card after card, colour
   expect(saved.cards.map(c => c.name)).toEqual(["Angel 0", "Angel 1", "Goblin 0"]);
   expect(saved.blank).toBe(true);
 });
+
+test("a saved deck only changes when you press Save changes; Reset puts back the last save; leaving asks before discarding", async ({ page }) => {
+  await world(page, { scryfall: new FakeScryfall({ cards: worth }) });
+  await openApp(page, { items: collection() });
+  await page.click("#deckBtn");
+  await page.click('[data-pc="W"]');
+  await page.click("#dkGo");
+  await page.fill("#dkName", "Angels");
+  await page.click("#dkSave");
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("spellbinder.decks"))[0]);
+  const before = await stored();
+  await expect(page.locator("#dkSave")).toBeDisabled(); // nothing to save yet
+  await expect(page.locator("#dkReset")).toBeDisabled();
+  await expect(page.locator("#dkState")).toHaveText(" · saved");
+
+  // rename and change the cards: nothing is stored until Save changes
+  await page.fill("#dkName", "Angels v2");
+  await expect(page.locator("#dkSave")).toBeEnabled();
+  await expect(page.locator("#dkState")).toHaveText(" · unsaved changes");
+  await page.locator('[data-dq][data-d="-1"]').first().click();
+  await page.waitForTimeout(800); // longer than the old autosave delay
+  expect(await stored()).toEqual(before);
+
+  // Reset: back to the saved name and cards
+  await page.click("#dkReset");
+  await expect(page.locator("#dkName")).toHaveValue("Angels");
+  expect(await page.evaluate(() => DK.cards.map(c => [c.name, c.n]))).toEqual(before.cards.map(c => [c.name, c.n]));
+  await expect(page.locator("#dkSave")).toBeDisabled();
+
+  // change again, then leave: asks first, and the second tap discards
+  await page.fill("#dkName", "Angels v3");
+  await page.click("#dkBack");
+  await expect(page.locator("#dkBack")).toHaveText("Discard changes?");
+  await page.click("#dkBack");
+  await expect(page.locator(".dcard")).toContainText("Angels");
+  expect((await stored()).name).toBe("Angels");
+
+  // and Save changes does store it
+  await page.locator(".dcard").first().click();
+  await page.fill("#dkName", "Angels v4");
+  await page.click("#dkSave");
+  await expect(page.locator("#dkSave")).toBeDisabled();
+  expect((await stored()).name).toBe("Angels v4");
+});

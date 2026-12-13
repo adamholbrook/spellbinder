@@ -343,7 +343,24 @@ $("zImg").onclick = () => {
   }
   $("zoomDlg").close();
 };
-$("zImg").addEventListener("cardtap", () => $("zoomDlg").close());
+/* A tap closes on touch-up. The browser's follow-up click then lands on whatever was under the enlarged card (usually
+   the card art, which would open it again), so swallow that one click. */
+let ghostUntil = 0;
+document.addEventListener(
+  "click",
+  e => {
+    if (Date.now() < ghostUntil) {
+      ghostUntil = 0;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },
+  true
+);
+$("zImg").addEventListener("cardtap", () => {
+  ghostUntil = Date.now() + 600;
+  $("zoomDlg").close();
+});
 $("zClose").onclick = () => $("zoomDlg").close();
 $("zoomDlg").onclick = e => {
   if (e.target === $("zoomDlg")) $("zoomDlg").close();

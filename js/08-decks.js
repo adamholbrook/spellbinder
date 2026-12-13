@@ -537,6 +537,7 @@ function drawDeck() {
   const I = deckInfo(d),
     mx = Math.max(1, ...I.curve),
     saved = D.list.some(x => x.id === d.id),
+    ch = saved && unsaved(d),
     tips = I.total
       ? deckTips(d, I)
       : [
@@ -573,8 +574,8 @@ function drawDeck() {
   const addSec = `<div class="dsec dadd"><h3>Add cards</h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Search your cards, or any card (3+ letters)" : "Search your cards, or any card: name or type, like angel or instant"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
   v.dataset.deck = d.id;
   dkSig = ownSig();
-  v.innerHTML = `<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name"><button type="button" id="dkBack">‹ All decks</button>${saved ? `<button type="button" id="dkDel">Delete</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
-    <div class="dbar"><p class="meta" style="margin:0">${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total !== d.size ? ` (aim for ${d.size})` : ""}${NE.n ? ` · ${I.total - NE.n} owned` : ""}${saved ? " · saved, changes save automatically" : " · not saved yet"}</p>
+  v.innerHTML = `<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name"><button type="button" id="dkBack">‹ All decks</button>${saved ? `<button type="button" id="dkReset" title="Undo every change since the last save"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button><button type="button" id="dkDel">Delete</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
+    <div class="dbar"><p class="meta" style="margin:0">${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total !== d.size ? ` (aim for ${d.size})` : ""}${NE.n ? ` · ${I.total - NE.n} owned` : ""}<span id="dkState">${saved ? (ch ? " · unsaved changes" : " · saved") : " · not saved yet"}</span></p>
       <span class="row"><button type="button" id="dkFish" title="Shuffle and draw a sample opening hand">🐟 Goldfish</button><div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV === "list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV === "curve"}">Curve</button></div></span></div>
     ${NE.n ? `<div class="dneed"><span>${NE.n} card${NE.n === 1 ? "" : "s"} missing${NE.gbp ? ` · about ${gbp(NE.gbp)}` : ""}</span><button type="button" class="primary" data-wishall="1">Add missing to wishlist</button></div>` : ""}
     ${I.total < d.size ? `<div class="dfill"><span>${d.size - I.total} short of ${d.size}. Fill the gaps with:</span><button type="button" data-fill="own">Cards I own</button><button type="button" data-fill="any">Cards I don't own (cheapest first)</button></div>` : ""}
@@ -672,21 +673,41 @@ function drawDeck() {
   };
   if (DKQ.trim().length >= 3) anyFind();
   D.spare = spare;
-  $("dkName").onchange = e => {
+  $("dkName").oninput = e => {
     d.name = e.target.value.trim().slice(0, 40) || "Untitled deck";
     autosave();
   };
-  $("dkBack").onclick = () => {
+  $("dkBack").onclick = e => {
+    const b = e.currentTarget;
+    if (unsaved(d) && b.dataset.arm !== "1") {
+      b.dataset.arm = "1";
+      b.textContent = "Discard changes?";
+      setTimeout(() => {
+        if (!b.isConnected) return;
+        b.dataset.arm = "";
+        b.textContent = "‹ All decks";
+      }, 3000);
+      return;
+    }
     DK = null;
     drawDeck();
   };
+  if ($("dkReset"))
+    $("dkReset").onclick = () => {
+      const s0 = savedOf(d);
+      if (!s0) return;
+      DK = JSON.parse(JSON.stringify(s0));
+      DKSEL = "";
+      drawKeep(true);
+      toast("Back to how it was last saved");
+    };
   $("dkFish").onclick = () => openFish(d);
   if ($("dkSave"))
     $("dkSave").onclick = async () => {
       try {
         d.name = $("dkName").value.trim() || d.name;
         await saveDeck(cleanDeck(d));
-        DK = D.list.find(x => x.id === d.id);
+        DK = JSON.parse(JSON.stringify(D.list.find(x => x.id === d.id))); // keep editing a copy
         toast("Deck saved");
         pop("Saved");
         drawDeck();
@@ -1046,20 +1067,24 @@ async function fillAny(d) {
   }
   return added;
 }
-let saveT;
+/* Saved decks change only when you press Save changes. Edits work on a copy; Reset goes back to the last save. */
+const deckSig = d => {
+  const c = cleanDeck(d);
+  if (c) delete c.updated;
+  return JSON.stringify(c);
+};
+const savedOf = d => d && D.list.find(x => x.id === d.id);
+const unsaved = d => {
+  const s0 = savedOf(d);
+  return !!s0 && deckSig(d) !== deckSig(s0);
+};
 function autosave() {
-  if (!DK || !D.list.some(x => x.id === DK.id)) return;
-  clearTimeout(saveT);
-  saveT = setTimeout(
-    () =>
-      saveDeck(cleanDeck(DK))
-        .then(() => {
-          const i = D.list.findIndex(x => x.id === DK.id);
-          if (i >= 0) D.list[i] = Object.assign(DK, D.list[i]);
-        })
-        .catch(() => toast("Couldn't save your deck changes.")),
-    600
-  );
+  const d = DK;
+  if (!d || !savedOf(d)) return;
+  const ch = unsaved(d);
+  if ($("dkSave")) $("dkSave").disabled = !ch;
+  if ($("dkReset")) $("dkReset").disabled = !ch;
+  if ($("dkState")) $("dkState").textContent = ch ? " · unsaved changes" : " · saved";
 }
 $("deckView").addEventListener("keydown", e => {
   const cv = e.target.closest?.("[data-cv]");

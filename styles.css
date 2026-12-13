@@ -1508,6 +1508,7 @@ footer .row {
   gap: 10px;
   flex-wrap: wrap;
   align-items: center;
+  padding-top: 6px; /* room for the name box's focus ring: #deckView scrolls, so it clips anything above its top edge */
 }
 .dhead input {
   flex: 1 1 220px;

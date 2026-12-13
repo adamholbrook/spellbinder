@@ -55,6 +55,8 @@ test("dragging a finger across the enlarged card tilts it, letting go settles it
 
   await page.touchscreen.tap(cx, cy);
   await expect(page.locator("#zoomDlg")).toBeHidden();
+  await page.waitForTimeout(400);
+  await expect(page.locator("#zoomDlg")).toBeHidden(); // and stays shut: the follow-up click mustn't reopen it from the art below
 });
 
 test("opening a screen doesn't leave a focus ring on its first button, tab rings sit inside the pill, and long set names wrap", async ({ page }) => {
