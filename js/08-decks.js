@@ -6,6 +6,8 @@ const CNAME = { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green" },
 let dkBudget = 5,
   dkUpKeep = null,
   dkImpOpen = false,
+  DKQ = "" /* the Add cards search, kept while you add card after card */,
+  ANYC = new Map() /* all-card search results, so redraws don't hit Scryfall again */,
   D = { list: [], loaded: false },
   DK = null,
   dkForm = { cols: [], theme: "", size: 60 },
@@ -68,6 +70,8 @@ function cleanDeck(d) {
   for (const c of "WUBRG") L[c] = Math.max(0, Math.min(99, parseInt(d.lands?.[c]) || 0));
   return {
     box: !!d.box,
+    ...(d.blank ? { blank: true } : {}),
+    ...(d.auto ? { auto: true } : {}),
     id: String(d.id || "").slice(0, 64),
     kind: "deck",
     name: String(d.name || "Untitled deck").slice(0, 40),
@@ -354,7 +358,7 @@ function deckTips(d, I) {
     );
   if (I.total < sz)
     t.push(
-      `It's ${n(sz - I.total)} short of ${sz} (${I.total} so far). Use "Fill the gaps" above, add cards from "Add cards" below, or add a few more lands.${d.theme ? ` Leaving out the "${d.theme}" theme or adding a colour gives the builder more to choose from.` : ""}`
+      `It's ${n(sz - I.total)} short of ${sz} (${I.total} so far). Use "Fill the gaps" above, add cards from "Add cards" ${d.blank ? "above" : "below"}, or add a few more lands.${d.theme ? ` Leaving out the "${d.theme}" theme or adding a colour gives the builder more to choose from.` : ""}`
     );
   else if (I.total > sz && !box)
     t.push(
@@ -411,6 +415,7 @@ function drawDeck() {
       <label>Theme (optional)<input id="dkTheme" maxlength="30" value="${esc(dkForm.theme)}" placeholder="angels, elves, flying, lifelink, zombies…"></label>
       <div class="row"><select id="dkSize" style="width:auto" aria-label="Deck size"><option value="60"${dkForm.size === 60 ? " selected" : ""}>60 cards (normal)</option><option value="40"${dkForm.size === 40 ? " selected" : ""}>40 cards (quick games)</option></select><button type="button" class="primary" id="dkGo"${n ? "" : " disabled"}>Build from my cards</button><button type="button" id="dkGoAny"${n ? "" : " disabled"}>Build, filling gaps with cards I don't own</button></div>
       ${n ? '<p class="meta" style="margin:0">"Build from my cards" uses only your collection. The other fills any gaps with cheap cards you don\'t own yet, shown greyed out so you know what to pick up. Basic lands are added for you (they\'re free at most shops). Kitchen-table rules: no format checks.</p>' : '<p class="meta" style="margin:0">Add some cards to your collection first.</p>'}</div>
+      <div class="dbuild dblank"><div><h3 style="margin:0;font-family:var(--disp)">Start from scratch</h3><p class="meta" style="margin:4px 0 0">An empty deck you fill yourself, from your collection or any card. Colours picked above narrow the suggestions; leave them off and it follows whatever you add.</p></div><button type="button" id="dkBlank">Start a blank deck</button></div>
       <details class="dimport"${dkImpOpen ? " open" : ""}><summary>Type in a deck you've built, or import one</summary>
         <p class="meta">Type one card per line, like <b>4 Lightning Bolt</b> (add a set and number for an exact printing: <b>1 Swamp (dmu) 269</b>). Or paste an export: Archidekt and Moxfield (Export → Text) or Arena (Export). A "Sideboard" line, or an Archidekt sideboard or maybeboard, becomes the deck's sideboard.</p>
         <label>Deck name (optional)<input id="dkImpName" maxlength="40" placeholder="Uses the commander's name if you leave it blank"></label>
@@ -475,6 +480,28 @@ function drawDeck() {
     };
     $("dkTheme").oninput = e => (dkForm.theme = e.target.value);
     $("dkSize").onchange = e => (dkForm.size = +e.target.value);
+    $("dkBlank").onclick = () => {
+      DK = {
+        id: "deck:" + uid(),
+        kind: "deck",
+        name: "New deck",
+        cols: dkForm.cols.slice(),
+        theme: dkForm.theme.replace(/[^A-Za-z' -]/g, "").trim(),
+        size: dkForm.size,
+        lands: { W: 0, U: 0, B: 0, R: 0, G: 0 },
+        cards: [],
+        side: [],
+        updated: 0,
+        blank: true,
+        auto: !dkForm.cols.length,
+      };
+      DK.dirty = true;
+      DKSEL = "";
+      DKQ = "";
+      drawDeck();
+      v.scrollTop = 0;
+      $("dkFind")?.focus();
+    };
     $("dkGo").onclick = () => {
       DK = buildDeck(dkForm.cols, dkForm.theme.replace(/[^A-Za-z' -]/g, "").trim(), dkForm.size);
       DK.dirty = true;
@@ -497,10 +524,24 @@ function drawDeck() {
     };
     return;
   }
+  if (d.auto) {
+    /* a blank deck with no colours picked takes its colours from the cards you add */
+    const P0 = pool(),
+      cs = new Set();
+    for (const o of d.cards) {
+      const c = P0.get(fname(o.name))?.it.card || DCARD.get(o.cid);
+      if (c && !isLand(c)) c.colors.forEach(x => cs.add(x));
+    }
+    d.cols = "WUBRG".split("").filter(x => cs.has(x));
+  }
   const I = deckInfo(d),
     mx = Math.max(1, ...I.curve),
     saved = D.list.some(x => x.id === d.id),
-    tips = deckTips(d, I),
+    tips = I.total
+      ? deckTips(d, I)
+      : [
+          "Empty so far. Search above for cards to add, from your collection or any card. Tips on balance start once there's something to look at.",
+        ],
     P = pool(),
     NE = deckNeeds(d);
   const sec = (title, rows) =>
@@ -512,7 +553,13 @@ function drawDeck() {
   const inDeck = new Set(d.cards.map(c => fname(c.name))),
     spare = [...P.values()]
       .filter(
-        x => !inDeck.has(fname(x.name)) && (isLand(x.it.card) ? landFits(x.it.card, d.cols) : fits(x.it.card, d.cols))
+        x =>
+          !inDeck.has(fname(x.name)) &&
+          (d.auto // colours follow the cards, so every card stays on offer
+            ? !isBasic(x.it.card)
+            : isLand(x.it.card)
+              ? landFits(x.it.card, d.cols)
+              : fits(x.it.card, d.cols))
       )
       .sort(
         (a, b) =>
@@ -522,6 +569,8 @@ function drawDeck() {
   const keepU = $("dkUp") && v.dataset.deck === d.id ? $("dkUp").innerHTML : "",
     keepW = DK && $("dkWorth") && v.dataset.deck === d.id ? $("dkWorth").innerHTML : "",
     keepL = $("dkLands") && v.dataset.deck === d.id ? $("dkLands").innerHTML : "";
+  if (v.dataset.deck !== d.id) DKQ = ""; // a different deck starts with an empty search
+  const addSec = `<div class="dsec dadd"><h3>Add cards</h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Search your cards, or any card (3+ letters)" : "Search your cards, or any card: name or type, like angel or instant"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
   v.dataset.deck = d.id;
   dkSig = ownSig();
   v.innerHTML = `<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name"><button type="button" id="dkBack">‹ All decks</button>${saved ? `<button type="button" id="dkDel">Delete</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
@@ -529,6 +578,7 @@ function drawDeck() {
       <span class="row"><button type="button" id="dkFish" title="Shuffle and draw a sample opening hand">🐟 Goldfish</button><div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV === "list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV === "curve"}">Curve</button></div></span></div>
     ${NE.n ? `<div class="dneed"><span>${NE.n} card${NE.n === 1 ? "" : "s"} missing${NE.gbp ? ` · about ${gbp(NE.gbp)}` : ""}</span><button type="button" class="primary" data-wishall="1">Add missing to wishlist</button></div>` : ""}
     ${I.total < d.size ? `<div class="dfill"><span>${d.size - I.total} short of ${d.size}. Fill the gaps with:</span><button type="button" data-fill="own">Cards I own</button><button type="button" data-fill="any">Cards I don't own (cheapest first)</button></div>` : ""}
+    ${d.blank ? addSec : ""}
     <div class="dstats"><div><div class="meta">Mana curve</div><div class="curve">${I.curve.map((k, i) => `<div><span>${k || ""}</span><i style="height:${(k / mx) * 70}px"></i>${i === 6 ? "6+" : i}</div>`).join("")}</div></div>
       <div><div class="meta">Makeup</div><table style="width:100%;font-size:14px">${Object.entries(I.types)
         .filter(([, k]) => k)
@@ -553,7 +603,7 @@ function drawDeck() {
     ${sideHtml(d, P)}
     <div class="dsec dup"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Upgrade paths</h3><label class="meta">Budget <select id="dkBudget" style="width:auto">${[2, 5, 10, 20].map(b => `<option value="${b}"${b === dkBudget ? " selected" : ""}>£${b}</option>`).join("")}</select></label></div>
       <p class="meta">Specific swaps that make this deck better: the weakest card out, a better one in, and why. Tap either card to read it. Cards you already own are free upgrades, so they come first.</p><div id="dkUp"><p class="meta">Working out swaps…</p></div></div>
-    <div class="dsec"><h3>Add cards</h3><input id="dkFind" type="search" placeholder="Search your cards, or any card (3+ letters)" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>
+    ${d.blank ? "" : addSec}
     <div class="dsec"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>
     ${d.cols.length > 1 ? `<div class="dsec"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length > 2 ? " and tri" : ""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands"><p class="meta">Looking on Scryfall…</p></div></div>` : ""}`;
   const pick = () => {
@@ -589,7 +639,9 @@ function drawDeck() {
     box.innerHTML = '<p class="meta">Searching all cards…</p>';
     anyT = setTimeout(async () => {
       try {
-        const j = await api("/cards/search?order=edhrec&unique=cards&q=" + encodeURIComponent(`${q} game:paper`));
+        const path = "/cards/search?order=edhrec&unique=cards&q=" + encodeURIComponent(`${q} game:paper`);
+        if (!ANYC.has(path)) ANYC.set(path, await api(path));
+        const j = ANYC.get(path);
         if ($("dkFind")?.value.trim() !== q) return;
         const ownd = new Set(own().map(i => fname(i.card.name))),
           inD = new Set(d.cards.map(c => fname(c.name))),
@@ -614,9 +666,11 @@ function drawDeck() {
   };
   pick();
   $("dkFind").oninput = () => {
+    DKQ = $("dkFind").value;
     pick();
     anyFind();
   };
+  if (DKQ.trim().length >= 3) anyFind();
   D.spare = spare;
   $("dkName").onchange = e => {
     d.name = e.target.value.trim().slice(0, 40) || "Untitled deck";

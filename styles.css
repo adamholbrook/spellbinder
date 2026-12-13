@@ -1326,6 +1326,17 @@ footer .row {
   flex-direction: column;
   gap: 12px;
 }
+.dblank {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.dblank > div {
+  flex: 1 1 320px;
+  min-width: 0;
+}
 .pips {
   display: flex;
   gap: 8px;

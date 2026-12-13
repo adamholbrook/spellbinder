@@ -146,3 +146,33 @@ test("a saved deck keeps cards you don't own, and fetches their details again af
   await expect(page.locator(".drow.need", { hasText: "Budget Pegasus" }).locator("img")).toHaveAttribute("src", peg.image_uris.normal);
   expect(sf.calls.some(c => c.startsWith("/cards/collection"))).toBe(true); // details came back from Scryfall by id
 });
+
+test("start a blank deck: search stays put while you add card after card, colours follow the cards, basics appear, and it saves", async ({ page }) => {
+  await world(page, { scryfall: new FakeScryfall({ cards: worth }) });
+  await openApp(page, { items: collection() });
+  await page.click("#deckBtn");
+  await page.click("#dkBlank");
+  await expect(page.locator("#dkName")).toHaveValue("New deck");
+  expect(await page.evaluate(() => [DK.cards.length, Object.values(DK.lands).reduce((a, b) => a + b, 0)])).toEqual([0, 0]);
+  await expect(page.locator("#dkFind")).toBeFocused(); // ready to type, at the top of the page
+
+  await page.fill("#dkFind", "angel");
+  await page.locator('#dkPick [data-da="Angel 0"]').click();
+  await expect(page.locator("#dkFind")).toHaveValue("angel"); // the search survives the redraw
+  await page.locator('#dkPick [data-da="Angel 1"]').click();
+  await page.fill("#dkFind", "goblin");
+  await page.locator('#dkPick [data-da="Goblin 0"]').click();
+  const d = await page.evaluate(() => ({ cards: DK.cards.map(c => c.name), cols: DK.cols }));
+  expect(d.cards).toEqual(["Angel 0", "Angel 1", "Goblin 0"]);
+  expect(d.cols).toEqual(["W", "R"]); // picked none, so they come from the cards
+  await expect(page.locator(".drow", { hasText: "Plains" })).toBeVisible(); // basic lands to add for those colours
+  await page.locator('[data-dl="W"][data-d="1"]').first().click();
+  expect(await page.evaluate(() => DK.lands.W)).toBe(1);
+
+  await page.fill("#dkName", "My angels");
+  await page.locator("#dkName").blur();
+  await page.click("#dkSave");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("spellbinder.decks")).find(x => x.name === "My angels"));
+  expect(saved.cards.map(c => c.name)).toEqual(["Angel 0", "Angel 1", "Goblin 0"]);
+  expect(saved.blank).toBe(true);
+});
