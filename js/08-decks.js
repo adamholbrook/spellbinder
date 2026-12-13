@@ -169,6 +169,27 @@ const landWhy = c => {
       ? `Dual land: makes ${pm.map(x => CNAME[x].toLowerCase()).join(" or ")}`
       : `Makes ${pm.map(x => CNAME[x].toLowerCase()).join("")} mana`;
 };
+/* Your decks, Arena-style: each tile shows the deck's key card art, its colour pips and a frame in its colours */
+const DCOL = { W: "#e8dcae", U: "#4a8fd6", B: "#9a86b0", R: "#dc5a40", G: "#3f9a5a" };
+const artOf = u =>
+  typeof u === "string" && u.startsWith("https://cards.scryfall.io/") ? u.replace("/normal/", "/art_crop/") : "";
+function deckCover(d, I) {
+  const rows = I.rows.filter(r => r.c && r.c.img);
+  const cmd = rows.find(r => r.o?.why === "Commander" || r.why === "Commander");
+  if (cmd) return cmd.c;
+  const score = c =>
+    (({ mythic: 40, rare: 30, uncommon: 10 })[c.rarity] || 0) + (c.cmc || 0) + (/\bCreature\b/.test(c.type) ? 3 : 0);
+  return rows.filter(r => !isLand(r.c)).sort((a, b) => score(b.c) - score(a.c))[0]?.c || rows[0]?.c || null;
+}
+function deckTile(x) {
+  const I = deckInfo(x),
+    c = deckCover(x, I),
+    art = c ? artOf(c.img) : "",
+    cols = x.cols.length ? x.cols : [],
+    fr = cols.length ? cols.map(k => DCOL[k]) : ["#8d8ca0"],
+    m = deckNeeds(x).n;
+  return `<button type="button" class="dcard" data-open="${esc(x.id)}" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}"><span class="dart">${art ? `<span class="dimg"><img src="${esc(art)}" alt="" loading="lazy"></span>` : ""}${m ? `<span class="dmiss">${m} missing</span>` : ""}<span class="dpips">${cols.map(k => msym(k)).join("") || '<span class="dcless">Colourless</span>'}</span></span><span class="nm">${esc(x.name)}</span><span class="meta">${I.total} cards<span class="dcre"> · ${I.types.Creatures} creatures</span> · avg ${I.avg.toFixed(1)}</span></button>`;
+}
 const msym = c => `<img class="msym" src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${CNAME[c]}">`;
 const themeHit = (c, t) => {
   if (!t) return false;
@@ -430,20 +451,12 @@ function drawDeck() {
         !D.loaded
           ? '<p class="meta">Loading…</p>'
           : D.list.length
-            ? `<div class="dlist">${D.list
+            ? `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">Start from scratch</span></button>${D.list
                 .slice()
                 .sort((a, b) => b.updated - a.updated)
-                .map(x => {
-                  const I = deckInfo(x);
-                  return `<button type="button" class="dcard" data-open="${esc(x.id)}"><span class="nm">${esc(x.name)}</span><span class="meta">${x.cols.map(c => CNAME[c]).join(" · ") || "Colourless"} · ${I.total} cards</span><span class="meta">${I.types.Creatures} creatures · ${I.rem} removal · avg ${I.avg.toFixed(1)}</span>${(() => {
-                    const m = deckNeeds(x).n;
-                    return m
-                      ? `<span class="meta" style="color:var(--down)">${m} card${m === 1 ? "" : "s"} missing</span>`
-                      : "";
-                  })()}</button>`;
-                })
+                .map(x => deckTile(x))
                 .join("")}</div>`
-            : '<p class="meta">No saved decks yet.</p>'
+            : `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">Start from scratch</span></button></div><p class="meta">No saved decks yet.</p>`
       }`;
     v.querySelectorAll("[data-pc]").forEach(
       b =>
@@ -483,6 +496,7 @@ function drawDeck() {
     };
     $("dkTheme").oninput = e => (dkForm.theme = e.target.value);
     $("dkSize").onchange = e => (dkForm.size = +e.target.value);
+    if ($("dkNew")) $("dkNew").onclick = () => $("dkBlank").click();
     $("dkBlank").onclick = () => {
       DK = {
         id: "deck:" + uid(),

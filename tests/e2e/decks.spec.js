@@ -140,7 +140,7 @@ test("a saved deck keeps cards you don't own, and fetches their details again af
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("spellbinder.decks"))[0].cards.find(c => c.name === "Budget Pegasus"))).toMatchObject({ cid: peg.id, n: 2 });
   await page.reload();
   await page.click("#deckBtn");
-  await expect(page.locator(".dcard")).toContainText("2 cards missing");
+  await expect(page.locator(".dcard[data-open]")).toContainText("2 missing");
   await page.locator("[data-open]").first().click();
   await expect(page.locator(".drow.need", { hasText: "Budget Pegasus" })).toContainText("You don't own this yet · need 2");
   await expect(page.locator(".drow.need", { hasText: "Budget Pegasus" }).locator("img")).toHaveAttribute("src", peg.image_uris.normal);
@@ -210,11 +210,11 @@ test("a saved deck only changes when you press Save changes; Reset puts back the
   await page.click("#dkBack");
   await expect(page.locator("#dkBack")).toHaveText("Discard changes?");
   await page.click("#dkBack");
-  await expect(page.locator(".dcard")).toContainText("Angels");
+  await expect(page.locator(".dcard[data-open]")).toContainText("Angels");
   expect((await stored()).name).toBe("Angels");
 
   // and Save changes does store it
-  await page.locator(".dcard").first().click();
+  await page.locator(".dcard[data-open]").first().click();
   await page.fill("#dkName", "Angels v4");
   await page.click("#dkSave");
   await expect(page.locator("#dkSave")).toBeDisabled();
@@ -234,13 +234,13 @@ test("from an open deck, the header's '‹ Decks' link and Escape step back to D
   await expect(page.locator("#dkTitle")).toHaveText("Decks");
   await expect(page.locator("#deckDlg")).toBeVisible();
 
-  await page.locator(".dcard").first().click();
+  await page.locator(".dcard[data-open]").first().click();
   await page.locator("#dkTitle").click(); // focus off the name box
   await page.keyboard.press("Escape");
   await expect(page.locator("#dkTitle")).toHaveText("Decks"); // one level up, not out to the main page
   await expect(page.locator("#deckDlg")).toBeVisible();
 
-  await page.locator(".dcard").first().click();
+  await page.locator(".dcard[data-open]").first().click();
   await page.click("#deckDlg [data-close]");
   await expect(page.locator("#deckDlg")).toBeHidden();
 });
