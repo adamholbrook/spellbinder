@@ -24,8 +24,11 @@ class FakeScryfall {
       return c ? json(c) : json({ object: "error", status: 404, details: "No cards found" }, 404);
     }
     if (p === "/cards/search") {
-      const q = url.searchParams.get("q") || "", e = q.match(/(?:^|\s)e:(\w+)/), name = q.match(/!?"([^"]+)"/);
-      let list = this.cards.filter(c => (!e || c.set === e[1]) && (!name || c.name.toLowerCase() === name[1].toLowerCase()));
+      const q = url.searchParams.get("q") || "", e = q.match(/(?:^|\s)e:(\w+)/), name = q.match(/!"([^"]+)"/), cn = q.match(/cn:"?([^"\s]+)"?/);
+      // with a collector number, the other bare words must all appear in the name (as Scryfall does)
+      const words = cn ? q.split(/\s+/).filter(t => t && !t.includes(":") && !t.includes('"')).map(t => t.toLowerCase()) : [];
+      let list = this.cards.filter(c => (!e || c.set === e[1]) && (!name || c.name.toLowerCase() === name[1].toLowerCase())
+        && (!cn || c.collector_number.toLowerCase() === cn[1]) && words.every(w => c.name.toLowerCase().includes(w)));
       return list.length ? json({ data: list, has_more: false }) : json({ object: "error", status: 404 }, 404);
     }
     const r = p.match(/^\/cards\/([0-9a-f-]{36})(\/rulings)?$/);

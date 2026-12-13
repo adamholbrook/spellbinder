@@ -26,6 +26,44 @@ test.describe("Adding cards", () => {
     await expect(page.locator("#backSugg")).toBeVisible(); // can go back to the other names without closing
   });
 
+  test("a collector number finds the exact printing, like Collectr: name + number, number alone, and set code + number", async ({ page }) => {
+    const sf = new FakeScryfall({
+      cards: [
+        sfCard({ name: "Swamp", set: "dom", set_name: "Dominaria", num: 261 }),
+        sfCard({ name: "Swamp", set: "dmu", set_name: "Dominaria United", num: 269 }),
+        sfCard({ name: "Swamp", set: "one", set_name: "Phyrexia: All Will Be One", num: 269 }),
+        sfCard({ name: "Serra Angel", set: "dom", set_name: "Dominaria", num: 269 }),
+        sfCard({ name: "Llanowar Elves", set: "dom", set_name: "Dominaria", num: 168 }),
+      ],
+      sets: [{ code: "dom", name: "Dominaria", size: 269 }, { code: "dmu", name: "Dominaria United", size: 281 }, { code: "one", name: "Phyrexia: All Will Be One", size: 271 }],
+    });
+    await world(page, { scryfall: sf });
+    await openApp(page);
+    await page.click("#addBtn");
+    const sets = () => page.locator("#prints .card .nm").allTextContents();
+
+    await page.fill("#q", "swamp 269"); // straight to printings: only Swamps numbered 269
+    await expect(page.locator("#prints .card")).toHaveCount(2);
+    expect((await sets()).sort()).toEqual(["Dominaria United", "Phyrexia: All Will Be One"]);
+    await expect(page.locator("#sugg button")).toHaveCount(0);
+
+    await page.fill("#q", "269"); // the number alone: anything with that number
+    await expect(page.locator("#prints .card")).toHaveCount(3);
+
+    await page.fill("#q", "dmu 269"); // a set code pins it to one card
+    await expect(page.locator("#prints .card")).toHaveCount(1);
+    await expect(page.locator("#prints .card .meta")).toContainText("#269");
+    await page.locator("#prints .card").click();
+    await page.click("#save");
+    await expect(page.locator("#grid .card .nm")).toHaveText("Swamp");
+
+    await page.fill("#q", "swamp 999"); // the Add dialog stays open for the next card
+    await expect(page.locator("#status")).toContainText('No cards numbered 999 match "swamp"');
+
+    await page.fill("#q", "serra"); // plain names still work the usual way
+    await expect(page.getByRole("button", { name: "Serra Angel" })).toBeVisible();
+  });
+
   test("adding the same printing again merges into one entry", async ({ page }) => {
     const bolt = sfCard({ name: "Lightning Bolt", set: "2xm" });
     await world(page, { scryfall: new FakeScryfall({ cards: [bolt] }) });

@@ -1,6 +1,30 @@
 /* Adding cards (search, printings) and the card popup with its full-size view.
    Plain scripts loaded in order by index.html (no build step); they share one global scope. */
 /* Add flow: name suggestions, then pick the exact printing */
+/* Collector numbers, the way Collectr does it: "swamp 269" lists Swamps numbered 269, "269" alone every card with
+   that number, and a set code narrows it to one ("dom 269"). A word counts as a number only if it's all digits
+   (plus an optional letter or star, as in 12a or 269★), so card names never trip it. */
+const CN = /^#?\d+[a-z★]?$/i;
+async function numQuery(q) {
+  const w = q.split(/\s+/),
+    i = w.findIndex(t => CN.test(t));
+  if (i < 0) return null;
+  const cn = w[i].replace(/^#/, "").toLowerCase(),
+    rest = w
+      .filter((_, k) => k !== i)
+      .map(t => t.replace(/["():!]/g, ""))
+      .filter(Boolean);
+  await loadSets();
+  const codes = new Set((SETS || []).map(x => x.code.toLowerCase()));
+  const set = rest.find(t => t.length >= 2 && t.length <= 5 && codes.has(t.toLowerCase())),
+    name = rest.filter(t => t !== set);
+  const parts = [`cn:"${cn}"`, "game:paper", set ? `e:${set.toLowerCase()}` : "", ...name].filter(Boolean);
+  const said = [name.join(" "), set ? set.toUpperCase() : ""].filter(Boolean).join(" in ");
+  return {
+    path: "/cards/search?unique=prints&order=released&include_extras=true&q=" + encodeURIComponent(parts.join(" ")),
+    empty: `No cards numbered ${cn}${said ? ` match "${said}"` : ""}. Check the number, or try just the name.`,
+  };
+}
 let timer,
   seq = 0,
   nextPage = null,
@@ -15,7 +39,7 @@ $("q").oninput = () => {
   $("prints").innerHTML = "";
   $("more").hidden = true;
   results = [];
-  if (q.length < 2) {
+  if (q.length < 2 && !CN.test(q)) {
     $("sugg").innerHTML = "";
     $("status").textContent = "";
     return;
@@ -23,6 +47,13 @@ $("q").oninput = () => {
   $("status").textContent = "Searching…";
   timer = setTimeout(async () => {
     try {
+      const nq = await numQuery(q);
+      if (my !== seq) return;
+      if (nq) {
+        $("sugg").innerHTML = "";
+        loadPrints(nq.path, nq.empty);
+        return;
+      }
       const j = await api("/cards/autocomplete?q=" + encodeURIComponent(q));
       if (my !== seq) return;
       $("sugg").innerHTML = j.data
@@ -37,7 +68,7 @@ $("q").oninput = () => {
     }
   }, 350);
 };
-async function loadPrints(path) {
+async function loadPrints(path, empty) {
   const my = ++seq;
   $("status").textContent = "Loading printings…";
   $("more").hidden = true;
@@ -52,7 +83,7 @@ async function loadPrints(path) {
         return `<button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released || "").slice(0, 4))}</div><span class="seeset" role="link" tabindex="0" data-sc="${esc(c.code)}" data-sn="${esc(c.set)}">See whole set ›</span><div class="kind">${esc(c.kind || "")}</div><div class="price">${gbp(u?.v)}</div></button>`;
       })
       .join("");
-    $("status").textContent = results.length ? "Choose your printing." : "No paper printings found.";
+    $("status").textContent = results.length ? "Choose your printing." : empty || "No paper printings found.";
     $("more").hidden = !nextPage;
   } catch (e) {
     $("status").textContent = e.message || "Couldn't reach Scryfall.";
