@@ -227,6 +227,16 @@ $("grid").onclick = e => {
   if (b) openEdit(S.items.find(i => i.id === b.dataset.id));
 };
 document.querySelectorAll("[data-close]").forEach(b => (b.onclick = () => b.closest("dialog").close()));
+/* Escape steps back a level when the header shows a back link (an open deck, a pre-made preview, the pack form),
+   so it never throws you out to the main page from two screens deep. Close always closes. */
+document.querySelectorAll("dialog").forEach(d =>
+  d.addEventListener("cancel", e => {
+    const b = d.querySelector(".hback:not([hidden])");
+    if (!b) return;
+    e.preventDefault();
+    b.click();
+  })
+);
 /* Tap the dimmed backdrop to close any popup. Full-screen views (Play, Decks, Set, Packs, Pre-made) have no backdrop,
    and the enlarged card closes on its own tap, so they're left out. New popups get this automatically. */
 document

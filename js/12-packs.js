@@ -74,6 +74,11 @@ function packStats(list, live) {
 async function drawPacks() {
   const v = $("packView");
   $("pkTitle").textContent = PN ? "Log a pack" : "Packs";
+  $("pkBack").hidden = !PN;
+  $("pkBack").onclick = () => {
+    PN = null;
+    drawPacks();
+  };
   if (PN) return drawPackForm();
   if (!PK.loaded) {
     v.innerHTML = '<p class="meta">Loading your packs…</p>';

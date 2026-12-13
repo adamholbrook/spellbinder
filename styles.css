@@ -1054,6 +1054,24 @@ footer .row {
   gap: 10px;
   padding-top: env(safe-area-inset-top);
 }
+.ptl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+/* the way back up a level: a small link above the screen's title, like a breadcrumb */
+.hback {
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  border-radius: 6px;
+  color: var(--accent);
+  font: 600 14px var(--disp);
+}
+.hback:hover {
+  text-decoration: underline;
+}
 .ptop .seg {
   align-self: auto;
 }

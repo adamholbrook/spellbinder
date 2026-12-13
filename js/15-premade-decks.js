@@ -108,6 +108,7 @@ async function delPreBatch(id) {
 async function drawPre() {
   const v = $("preView");
   $("prTitle").textContent = PV ? "Add a pre-made deck" : "Pre-made decks";
+  $("pvBack").hidden = !PV;
   if (PV) return drawPreview();
   if (!PRE.loaded || PRE.idx === null) {
     v.innerHTML = '<p class="meta">Loading…</p>';
@@ -324,7 +325,7 @@ function drawPreview() {
     l.length
       ? `<div class="dsec"><h3>${t} <span class="meta">(${l.reduce((a, r) => a + r.n, 0)})</span></h3>${l.map(r => `<div class="drow"><img src="${esc(r.card.img || "")}" alt="" loading="lazy"><button type="button" class="t" data-pv="${esc(r.card.id)}"><b>${esc(r.card.name)}</b><span class="why">${esc(r.card.set)} #${esc(r.card.num)}${r.foil ? " · foil" : ""} · ${gbp(unit(r.card, finFor(r.card, r.foil))?.v)}</span></button><span class="qc"><span>×${r.n}</span></span></div>`).join("")}</div>`
       : "";
-  v.innerHTML = `<div class="dhead"><input id="pvName" maxlength="60" value="${esc(p.name)}" aria-label="Deck name"><button type="button" id="pvBack">‹ Back</button></div>
+  v.innerHTML = `<div class="dhead"><input id="pvName" maxlength="60" value="${esc(p.name)}" aria-label="Deck name"></div>
     ${
       p.status
         ? `<p class="meta">${esc(p.status)}</p>`

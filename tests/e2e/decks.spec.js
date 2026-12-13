@@ -220,3 +220,27 @@ test("a saved deck only changes when you press Save changes; Reset puts back the
   await expect(page.locator("#dkSave")).toBeDisabled();
   expect((await stored()).name).toBe("Angels v4");
 });
+
+test("from an open deck, the header's '‹ Decks' link and Escape step back to Decks; Close still closes", async ({ page }) => {
+  await world(page, { scryfall: new FakeScryfall({ cards: worth }) });
+  await openApp(page, { items: collection() });
+  await page.click("#deckBtn");
+  await expect(page.locator("#dkBack")).toBeHidden(); // already at the top level
+  await page.click('[data-pc="W"]');
+  await page.click("#dkGo");
+  await page.click("#dkSave");
+  await expect(page.locator("#dkBack")).toBeVisible();
+  await page.click("#dkBack");
+  await expect(page.locator("#dkTitle")).toHaveText("Decks");
+  await expect(page.locator("#deckDlg")).toBeVisible();
+
+  await page.locator(".dcard").first().click();
+  await page.locator("#dkTitle").click(); // focus off the name box
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#dkTitle")).toHaveText("Decks"); // one level up, not out to the main page
+  await expect(page.locator("#deckDlg")).toBeVisible();
+
+  await page.locator(".dcard").first().click();
+  await page.click("#deckDlg [data-close]");
+  await expect(page.locator("#deckDlg")).toBeHidden();
+});
