@@ -644,26 +644,57 @@ function drawDeck() {
     ${d.blank ? "" : addSec}
     <div class="dsec"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>
     ${d.cols.length > 1 ? `<div class="dsec"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length > 2 ? " and tri" : ""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands"><p class="meta">Looking on Scryfall…</p></div></div>` : ""}`;
+  /* how many different printings you own of a card, so "you own 5" can say "across 3 printings" */
+  const prints = name =>
+    new Set(
+      own()
+        .filter(i => fname(i.card.name) === fname(name))
+        .map(i => i.card.id)
+    ).size;
+  const ownTxt = (name, n) => {
+    const k = prints(name);
+    return `you own ${n}${k > 1 ? ` across ${k} printings` : ""}`;
+  };
   const pick = () => {
     const q = $("dkFind").value.trim().toLowerCase(),
-      l = spare.filter(x => !q || (x.name + " " + x.it.card.type).toLowerCase().includes(q)).slice(0, q ? 30 : 8);
-    $("dkPick").innerHTML = l.length
-      ? l
-          .map(x =>
-            dRow(
-              {
-                name: x.name,
-                x,
-                c: x.it.card,
-                n: 0,
-                why: (isLand(x.it.card) ? landWhy(x.it.card) : whyOf(x.it.card, d.theme)) + ` · you own ${x.owned}`,
-              },
-              `<button type="button" data-da="${esc(x.name)}">Add</button>`,
-              "p:" + spare.indexOf(x)
-            )
-          )
-          .join("")
-      : '<p class="meta">Nothing else in these colours.</p>';
+      hit = x => !q || (x.name + " " + x.it.card.type).toLowerCase().includes(q),
+      l = spare.filter(hit).slice(0, q ? 30 : 8),
+      /* cards already in the deck still show when you search, so you can add another copy from here */
+      have = q
+        ? d.cards
+            .map((o, i) => ({ o, i, x: P.get(fname(o.name)) }))
+            .filter(r => r.x && hit(r.x))
+            .slice(0, 10)
+        : [];
+    const rowsHtml = [
+      ...have.map(({ o, i, x }) =>
+        dRow(
+          {
+            name: x.name,
+            x,
+            c: x.it.card,
+            n: 0,
+            why: `in this deck ×${o.n} · ${ownTxt(x.name, x.owned)}`,
+          },
+          `<button type="button" data-dq="${esc(o.name)}" data-d="1"${o.n < maxCopies(d, x.it.card) ? "" : " disabled"}>Add another</button>`,
+          "d:" + i
+        )
+      ),
+      ...l.map(x =>
+        dRow(
+          {
+            name: x.name,
+            x,
+            c: x.it.card,
+            n: 0,
+            why: (isLand(x.it.card) ? landWhy(x.it.card) : whyOf(x.it.card, d.theme)) + ` · ${ownTxt(x.name, x.owned)}`,
+          },
+          `<button type="button" data-da="${esc(x.name)}">Add</button>`,
+          "p:" + spare.indexOf(x)
+        )
+      ),
+    ];
+    $("dkPick").innerHTML = rowsHtml.length ? rowsHtml.join("") : '<p class="meta">Nothing else in these colours.</p>';
   };
   let anyT;
   const anyFind = () => {
@@ -674,29 +705,34 @@ function drawDeck() {
       box.innerHTML = "";
       return;
     }
+    const path = "/cards/search?order=edhrec&unique=cards&q=" + encodeURIComponent(`${q} game:paper`);
+    const show = j => {
+      const ownd = new Set(own().map(i => fname(i.card.name))),
+        inD = new Set(d.cards.map(c => fname(c.name))),
+        l = (j.data || [])
+          .map(slim)
+          .filter(c => !ownd.has(fname(c.name)) && !inD.has(fname(c.name)))
+          .slice(0, 12);
+      l.forEach(c => DCARD.set(c.id, c));
+      box.innerHTML = l.length
+        ? `<div class="meta" style="margin:10px 0 4px">Not in your collection</div>` +
+          l
+            .map(
+              c =>
+                `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${esc(c.type)} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}</span></span><button type="button" data-sadd="${esc(c.id)}">Add</button></div>`
+            )
+            .join("")
+        : "";
+    };
+    /* Already searched (the usual case when the deck redraws after a tap): draw it now, so the page is its full height
+       before the scroll position is put back. Waiting would leave the page short and the view would jump down. */
+    if (ANYC.has(path)) return show(ANYC.get(path));
     box.innerHTML = '<p class="meta">Searching all cards…</p>';
     anyT = setTimeout(async () => {
       try {
-        const path = "/cards/search?order=edhrec&unique=cards&q=" + encodeURIComponent(`${q} game:paper`);
         if (!ANYC.has(path)) ANYC.set(path, await api(path));
-        const j = ANYC.get(path);
         if ($("dkFind")?.value.trim() !== q) return;
-        const ownd = new Set(own().map(i => fname(i.card.name))),
-          inD = new Set(d.cards.map(c => fname(c.name))),
-          l = (j.data || [])
-            .map(slim)
-            .filter(c => !ownd.has(fname(c.name)) && !inD.has(fname(c.name)))
-            .slice(0, 12);
-        l.forEach(c => DCARD.set(c.id, c));
-        box.innerHTML = l.length
-          ? `<div class="meta" style="margin:10px 0 4px">Not in your collection</div>` +
-            l
-              .map(
-                c =>
-                  `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${esc(c.type)} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}</span></span><button type="button" data-sadd="${esc(c.id)}">Add</button></div>`
-              )
-              .join("")
-          : "";
+        show(ANYC.get(path));
       } catch (e) {
         if ($("dkAny")) box.innerHTML = '<p class="meta">No other cards match.</p>';
       }

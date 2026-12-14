@@ -276,3 +276,38 @@ test("deck art: automatic by default, pick any card in the deck instead, saved w
   await page.click("#dkBack");
   expect(await tileArt()).toContain("/art_crop/front/a/0/"); // back to the automatic pick
 });
+
+test("blank deck: a card stays in Add cards after adding it (with its printings), and tapping cards in the deck doesn't jump the page", async ({ page }) => {
+  const others = Array.from({ length: 12 }, (_, i) => sfCard({ name: `Rakdos Thing ${i}`, colors: ["B", "R"], type: "Creature — Demon", cmc: 3, eur: 0.5 }));
+  await world(page, { scryfall: new FakeScryfall({ cards: others }) });
+  const gate = n => sfCard({ name: "Rakdos Guildgate", colors: [], type: "Land — Gate", cmc: 0, num: n });
+  await openApp(page, { items: [item(gate(256), { qty: 2 }), item(gate(255), { qty: 3 }), item(sfCard({ name: "Rakdos Firewheeler", colors: ["B", "R"], type: "Creature — Human Rogue", cmc: 4 }), { qty: 1 })] });
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.click("#deckBtn");
+  await page.click("#dkBlank");
+  await page.fill("#dkFind", "rakdos");
+  await expect(page.locator("#dkAny .drow")).toHaveCount(12);
+  await expect(page.locator("#dkPick .drow", { hasText: "Rakdos Guildgate" })).toContainText("you own 5 across 2 printings");
+  await page.locator('#dkPick [data-da="Rakdos Guildgate"]').click();
+
+  // still there, now as "add another"
+  const row = page.locator("#dkPick .drow", { hasText: "Rakdos Guildgate" });
+  await expect(row).toContainText("in this deck ×1 · you own 5 across 2 printings");
+  await row.getByRole("button", { name: "Add another" }).click();
+  expect(await page.evaluate(() => DK.cards.find(c => c.name === "Rakdos Guildgate").n)).toBe(2);
+
+  // scroll down to the deck itself and tap the card: the view stays put
+  await page.click('[data-dview="curve"]');
+  const cv = page.locator(".cv").first();
+  await cv.scrollIntoViewIfNeeded();
+  const y0 = await page.evaluate(() => $("deckView").scrollTop);
+  expect(y0).toBeGreaterThan(300); // the search results really are above it
+  const top0 = (await cv.boundingBox()).y;
+  await cv.click();
+  await page.waitForTimeout(600); // past the search's 400 ms wait
+  expect(await page.evaluate(() => $("deckView").scrollTop)).toBe(y0);
+  expect(Math.abs((await page.locator(".cv.sel").boundingBox()).y - top0)).toBeLessThan(4);
+  await page.locator(".cv.sel .cvpm button", { hasText: "+" }).click();
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => $("deckView").scrollTop)).toBe(y0);
+});
