@@ -218,6 +218,12 @@ function whyOf(c, t) {
   if (themeHit(c, t))
     return `${/\bCreature\b/.test(c.type) && c.type.toLowerCase().includes(t.toLowerCase().replace(/s$/, "")) ? t.replace(/s?$/, "")[0].toUpperCase() + t.replace(/s?$/, "").slice(1) : "Fits the " + t + " theme"}${(c.kw || []).length ? " · " + c.kw.slice(0, 2).join(", ").toLowerCase() : ""}`;
   const r = c.roles || [];
+  /* cards fetched since the classifier was rewritten carry a plain description of what they do */
+  if (c.job) {
+    if (/\bCreature\b/.test(c.type) && !r.length && !/takes out/.test(c.job))
+      return `${c.cmc <= 2 ? "Early creature" : c.cmc >= 5 ? "Big finisher" : "Mid-game creature"}: ${c.job}`;
+    return c.job;
+  }
   if (r.includes("removal")) return "Removal: deals with their best creature";
   if (r.includes("draw")) return "Card draw: keeps your hand full";
   if (r.includes("ramp")) return "Ramp: gets you more mana sooner";
@@ -988,13 +994,14 @@ function cardWorth(c, d) {
   if ((c.cmc || 0) <= 2 && /\bCreature\b/.test(c.type)) s += 0.4;
   return s;
 }
+/* Why a card is the one to cut: what it actually does, then what counts against it here */
 function weakWhy(c, d) {
   const r = c.roles || [],
-    bits = [];
-  if (!r.length && !themeHit(c, d.theme))
-    bits.push(d.theme ? `not part of the ${d.theme} plan` : "doesn't remove, draw or ramp");
-  if ((c.cmc || 0) >= 5) bits.push(`costs ${c.cmc}`);
-  return bits.length ? bits.join(", ") : "one of the weakest cards here";
+    why = [];
+  if (d.theme && !themeHit(c, d.theme)) why.push(`not part of the ${d.theme} plan`);
+  if ((c.cmc || 0) >= 5) why.push(`costs ${c.cmc}, slow for this deck`);
+  const what = c.job || (r.length ? "" : "doesn't remove, draw or ramp");
+  return [what, ...why].filter(Boolean).join(" · ") || "one of the weakest cards here";
 }
 async function loadUpgrades(d) {
   const box = $("dkUp");
@@ -1067,8 +1074,15 @@ async function loadUpgrades(d) {
     swaps.push({ out, inC: x.c, own: x.own, p });
   }
   dkUpKeep = swaps;
+  const remAim = { 40: "3–5", 60: "5–8", 100: "8–12" }[d.size] || "5–8",
+    lead = [
+      needRem
+        ? `this deck has ${I.rem} removal spell${I.rem === 1 ? "" : "s"} (aim for ${remAim}), so most swaps bring removal in`
+        : "",
+      needEarly ? `it's light on cheap early plays, so some swaps bring those in` : "",
+    ].filter(Boolean);
   box.innerHTML = swaps.length
-    ? `<div class="uplist">${swaps
+    ? `${lead.length ? `<p class="upwhy"><b>Why these swaps:</b> ${lead.join("; ")}. The card going out is the one doing least for the deck.</p>` : ""}<div class="uplist">${swaps
         .map(
           (
             s,
@@ -1079,7 +1093,7 @@ async function loadUpgrades(d) {
         )
         .join(
           ""
-        )}</div><p class="meta">${swaps.length} swap${swaps.length === 1 ? "" : "s"} for ${spent ? gbp(spent) : "nothing (all from your collection)"}${needRem ? " · this deck is short on removal" : ""}${needEarly ? " · and on cheap early plays" : ""}.</p>`
+        )}</div><p class="meta">${swaps.length} swap${swaps.length === 1 ? "" : "s"} for ${spent ? gbp(spent) : "nothing (all from your collection)"}.</p>`
     : `<p class="meta">No clear upgrades within £${dkBudget}. ${dkBudget < 20 ? "Try a bigger budget, or " : ""}it may already be in good shape.</p>`;
 }
 /* Fill a short deck: from your collection (the builder's scoring), or from cheap cards you don't own (popular first, cheapest wins) */

@@ -103,3 +103,42 @@ test("upgrade paths: weak expensive cards out, cheap cards the deck needs in, wi
   expect(await page.evaluate(() => DK.cards.some(c => c.name === "Tiny Squire"))).toBe(true);
   expect(await page.evaluate(() => flags().upgrade)).toBe(1);
 });
+
+test("what a card does: removal means dealing with a creature on the battlefield, and every card gets an honest description", async ({ page }) => {
+  await world(page);
+  await openApp(page);
+  const got = await page.evaluate(() => {
+    const C = [
+      ["Immersturm Predator", "Creature — Vampire Dragon", "Flying\nWhenever Immersturm Predator becomes tapped, exile up to one target card from a graveyard and put a +1/+1 counter on Immersturm Predator.\nSacrifice another creature: Immersturm Predator gains indestructible until end of turn. Tap it.", ["Flying"], "4", "4"],
+      ["Lobelia Sackville-Baggins", "Legendary Creature — Halfling Citizen", "When Lobelia Sackville-Baggins enters the battlefield, exile target artifact or creature card from an opponent's graveyard.", [], "2", "2"],
+      ["Viashino Pyromancer", "Creature — Lizard Wizard", "When Viashino Pyromancer enters the battlefield, it deals 2 damage to target player or planeswalker.", [], "2", "1"],
+      ["Goblin Trashmaster", "Creature — Goblin Warrior", "Other Goblins you control get +1/+1.\nSacrifice a Goblin: Destroy target artifact.", [], "3", "3"],
+      ["Parasitic Impetus", "Enchantment — Aura", "Enchant creature\nEnchanted creature gets +2/+0.\nWhenever enchanted creature attacks, each opponent loses 2 life and you gain 2 life."],
+      ["Supernatural Stamina", "Instant", "Until end of turn, target creature gets +2/+0 and gains \"When this creature dies, return it to the battlefield tapped under its owner's control.\""],
+      ["Demonic Pact", "Enchantment", "At the beginning of your upkeep, choose one that hasn't been chosen —\n• Demonic Pact deals 4 damage to any target and you gain 4 life.\n• Target opponent discards two cards.\n• Draw two cards.\n• You lose the game."],
+      ["Murder", "Instant", "Destroy target creature."],
+      ["Wrath of God", "Sorcery", "Destroy all creatures. They can't be regenerated."],
+    ];
+    return Object.fromEntries(C.map(([name, type_line, oracle_text, keywords = [], power, toughness]) => [name, cardJob({ name, type_line, oracle_text, keywords, power, toughness })]));
+  });
+  expect(got["Immersturm Predator"]).toEqual({ roles: [], job: "4/4 with flying" }); // a graveyard card isn't a creature in play
+  expect(got["Lobelia Sackville-Baggins"].roles).toEqual([]);
+  expect(got["Viashino Pyromancer"]).toEqual({ roles: [], job: "2/1, burns a player for 2" }); // face damage isn't removal
+  expect(got["Goblin Trashmaster"]).toEqual({ roles: [], job: "Answer: destroys an artifact" });
+  expect(got["Parasitic Impetus"].job).toBe("Aura: buffs one of your creatures");
+  expect(got["Supernatural Stamina"].job).toBe("Combat trick: pumps a creature for a turn");
+  expect(got["Demonic Pact"]).toEqual({ roles: ["removal", "draw"], job: "Removal: 4 damage to any target" });
+  expect(got["Murder"]).toEqual({ roles: ["removal"], job: "Removal: takes out a creature" });
+  expect(got["Wrath of God"].job).toBe("Board wipe: clears the creatures");
+});
+
+test("cards saved before the classifier changed get their details fetched again on load", async ({ page }) => {
+  const c = sfCard({ name: "Murder", colors: ["B"], type: "Instant", cmc: 3, oracle: "Destroy target creature." });
+  await world(page, { scryfall: new FakeScryfall({ cards: [c] }) });
+  const it = item(c);
+  it.card.rv = 1; // an old save
+  it.card.roles = [];
+  await openApp(page, { items: [it] });
+  await expect.poll(() => page.evaluate(() => S.items[0].card.rv)).toBe(2);
+  expect(await page.evaluate(() => S.items[0].card)).toMatchObject({ roles: ["removal"], job: "Removal: takes out a creature" });
+});

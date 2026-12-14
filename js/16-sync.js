@@ -83,7 +83,10 @@ async function freshen() {
   if (m || b) changed();
   if (m) toast(`Merged ${m} duplicate entr${m > 1 ? "ies" : "y"}`);
   render();
-  if (S.items.length && (Date.now() - S.updated > 864e5 || S.items.some(i => !i.card.roles || !i.card.pm)))
+  if (
+    S.items.length &&
+    (Date.now() - S.updated > 864e5 || S.items.some(i => !i.card.roles || !i.card.pm || i.card.rv !== ROLE_V))
+  )
     await refresh(false);
   else if (S.items.length) {
     snapshot();

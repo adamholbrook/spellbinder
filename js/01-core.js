@@ -145,34 +145,166 @@ const kindOf = c => {
     k.push(fin.includes("etched") && !fin.includes("foil") ? "Etched only" : "Foil only");
   return k.join(" · ") || "Regular";
 };
-const roleOf = c => {
-  const t = [c.oracle_text, ...(c.card_faces || []).map(f => f.oracle_text)].filter(Boolean).join("\n"),
-    land = /\bLand\b/.test(c.type_line || ""),
-    r = [];
-  if (
-    /\b(destroy|exile)s? (target|each|all|up to \w+ target)[^.]*?(creature|permanent|artifact|enchantment|planeswalker)(?!s? you (control|own))|deals? (\d+|X|that much) damage to (any target|target [^.]*creature|each creature|each other creature|target player or planeswalker)|\bfights?\b|gets -\d+\/-\d+|-X\/-X/i.test(
-      t
-    )
-  )
-    r.push("removal");
+/* What a card does, from its rules text: roles for deck maths, and a short accurate description for people */
+const KWX = [
+  "Flying",
+  "Trample",
+  "Lifelink",
+  "Deathtouch",
+  "Haste",
+  "Vigilance",
+  "First strike",
+  "Double strike",
+  "Reach",
+  "Menace",
+  "Hexproof",
+  "Indestructible",
+  "Ward",
+];
+function cardJob(c) {
+  const txt = [c.oracle_text, ...(c.card_faces || []).map(f => f.oracle_text)].filter(Boolean).join("\n"),
+    type = c.type_line || c.type || "",
+    land = /\bLand\b/.test(type),
+    r = [],
+    // one clause at a time, so "exile ... card from a graveyard" can't borrow "creature" from the next sentence
+    cl = txt
+      .split(/(?<=[.:•\n])\s*/)
+      .map(s => s.trim())
+      .filter(Boolean),
+    any = re => cl.some(s => re.test(s)),
+    dmgAt = { n: 0, any: false };
+  for (const s of cl) {
+    const m = s.match(
+      /deals? (\d+|X) damage to (any target|target (?:attacking |blocking |tapped )?creature|target creature or planeswalker|each creature|each other creature|each creature (?:your opponents control|you don't control))/i
+    );
+    if (m) {
+      const n = m[1] === "X" ? 4 : +m[1];
+      if (n >= dmgAt.n) Object.assign(dmgAt, { n, any: /any target/i.test(m[2]), x: m[1] === "X" });
+    }
+  }
+  const dmg = dmgAt.n,
+    face = (() => {
+      for (const s of cl) {
+        const m = s.match(
+          /deals? (\d+) damage to (each opponent|target player|target opponent|target player or planeswalker|that player)/i
+        );
+        if (m) return +m[1];
+      }
+      return 0;
+    })();
+  const onBoard = s => !/\bcards?\b|graveyard|from (your|their|a|an opponent's) hand|library/i.test(s);
+  const wipe = any(
+    /\b(destroy|exile) (all|each) (other )?(creatures|nonland permanents|permanents)|deals? \d+ damage to each (other )?creature|all creatures get -\d+\/-\d+/i
+  );
+  const kill =
+    cl.some(
+      s =>
+        /\b(destroy|exile)s? (target|up to (one|two|\w+) target)\b[^.]*\b(creature|permanent|planeswalker)\b/i.test(
+          s
+        ) &&
+        onBoard(s) &&
+        !/you control/i.test(s)
+    ) ||
+    any(
+      /target creature (an opponent controls )?gets -\d+\/-\d+|gets -X\/-X|\bfights?\b|(each opponent|target opponent|target player) sacrifices (a|an|two) (creature|attacking creature)|enchanted creature has "[^"]*sacrifice a creature|enchanted creature can't attack or block/i
+    ) ||
+    dmg >= 2;
+  const ans = cl.find(
+      s => /\b(destroy|exile)s? (target|up to \w+ target)\b[^.]*\b(artifact|enchantment)\b/i.test(s) && onBoard(s)
+    ),
+    answer = !kill && ans,
+    ansWhat = ans
+      ? /artifact/i.test(ans) && /enchantment/i.test(ans)
+        ? "an artifact or enchantment"
+        : /artifact/i.test(ans)
+          ? "an artifact"
+          : "an enchantment"
+      : "",
+    edict = any(
+      /(each opponent|target opponent|target player) sacrifices (a|an|two) (creature|attacking creature)|enchanted creature has "[^"]*sacrifice a creature/i
+    ),
+    pacify = any(/enchanted creature can't attack or block/i);
+  const bounce = any(/return (target|up to \w+ target) (nonland permanent|creature)[^.]* to (its|their) owner's hand/i);
+  if (wipe || kill) r.push("removal");
   if (
     !land &&
-    /\badd \{[WUBRGC]|\badd (one|two|three) mana|search your library for (a|up to \w+) (basic )?(land|forest|plains|island|swamp|mountain)/i.test(
-      t
+    any(
+      /\badd \{[WUBRGC]|\badd (one|two|three) mana|search your library for (a|up to \w+) (basic )?(land|forest|plains|island|swamp|mountain)/i
     )
   )
     r.push("ramp");
-  if (/\bdraws? (a|an additional|two|three|four|X|that many) cards?/i.test(t)) r.push("draw");
-  if (/\bcounter target (spell|creature spell|noncreature spell)/i.test(t)) r.push("counter");
-  return r;
-};
+  if (any(/\bdraws? (a|an additional|two|three|four|X|that many) cards?/i)) r.push("draw");
+  if (any(/\bcounter target (spell|creature spell|noncreature spell)/i)) r.push("counter");
+  const pt =
+    c.power != null
+      ? `${c.power}/${c.toughness}`
+      : c.card_faces?.[0]?.power != null
+        ? `${c.card_faces[0].power}/${c.card_faces[0].toughness}`
+        : "";
+  const kws = (c.keywords || c.kw || [])
+    .filter(k => KWX.includes(k))
+    .slice(0, 2)
+    .map(k => k.toLowerCase());
+  let job;
+  const extra = [face ? `burns a player for ${face}` : "", dmg === 1 ? "pings for 1" : ""].filter(Boolean).join(", ");
+  if (land) job = "Land";
+  else if (wipe) job = "Board wipe: clears the creatures";
+  else if (kill && dmg >= 2 && !any(/\b(destroy|exile)s? (target|up to)/i))
+    job = `Removal: ${dmgAt.x ? "X" : dmg} damage to ${dmgAt.any ? "any target" : "a creature"}`;
+  else if (kill && edict) job = "Removal: makes them sacrifice a creature";
+  else if (kill && pacify) job = "Removal: stops a creature attacking or blocking";
+  else if (kill)
+    job = /\bCreature\b/.test(type)
+      ? `${pt ? pt + " that" : "Creature that"} takes out one of theirs`
+      : "Removal: takes out a creature";
+  else if (answer) job = `Answer: destroys ${ansWhat}`;
+  else if (bounce) job = "Bounce: sends a creature back to its owner's hand";
+  else if (r.includes("counter")) job = "Counterspell: stops their big play";
+  else if (r.includes("draw")) job = "Card draw: keeps your hand full";
+  else if (r.includes("ramp")) job = "Ramp: gets you more mana sooner";
+  else if (/\bAura\b/.test(type))
+    job = any(
+      /enchanted creature gets \+|enchanted creature (has|gains) (flying|trample|lifelink|deathtouch|haste|vigilance|first strike|double strike|menace|hexproof|indestructible)/i
+    )
+      ? "Aura: buffs one of your creatures"
+      : "Aura: changes how one creature works";
+  else if (/\bEquipment\b/.test(type)) job = "Equipment: buffs whoever carries it";
+  else if (/\bPlaneswalker\b/.test(type)) job = "Planeswalker: a repeatable effect every turn";
+  else if (/\bCreature\b/.test(type))
+    job = (pt ? `${pt}${kws.length ? " with " + kws.join(" and ") : ""}` : "Creature") + (extra ? `, ${extra}` : "");
+  else if (any(/(put|return) target creature card from [^.]*graveyard (onto|to) the battlefield/i))
+    job = "Reanimation: brings a creature back from a graveyard";
+  else if (/\b(Instant|Sorcery)\b/.test(type) && any(/target creature (you control )?gets \+\d|target creature gains/i))
+    job = "Combat trick: pumps a creature for a turn";
+  else if (any(/create [^.]*tokens?/i)) job = "Makes creature tokens";
+  else if (any(/(each opponent|target opponent|target player) discards/i))
+    job = "Discard: strips cards from their hand";
+  else if (any(/\bgain \d+ life/i)) job = "Life gain";
+  else
+    job = /\bEnchantment\b/.test(type)
+      ? "Enchantment with an ongoing effect"
+      : /\bArtifact\b/.test(type)
+        ? "Artifact with an ongoing effect"
+        : "Spell";
+  return { roles: r, job };
+}
+const roleOf = c => cardJob(c).roles;
+/* bump when cardJob changes: saved cards older than this get their details fetched again (see freshen) */
+const ROLE_V = 2;
 const slim = c => ({
   id: c.id,
   name: c.name,
   kind: kindOf(c),
   cmc: c.cmc ?? 0,
   kw: (c.keywords || []).slice(0, 12),
-  roles: roleOf(c),
+  ...(({ roles, job }) => ({ roles, job }))(cardJob(c)),
+  pt:
+    c.power != null
+      ? `${c.power}/${c.toughness}`
+      : c.card_faces?.[0]?.power != null
+        ? `${c.card_faces[0].power}/${c.card_faces[0].toughness}`
+        : "",
+  rv: ROLE_V,
   pm: (c.produced_mana || []).filter(x => /^[WUBRGC]$/.test(x)),
   set: c.set_name,
   code: c.set,
