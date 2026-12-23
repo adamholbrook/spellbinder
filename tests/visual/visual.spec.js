@@ -45,6 +45,7 @@ test("decks: your decks tiles", async ({ page }) => {
     for (const c of cols) await page.click(`[data-pc="${c}"]`); // back off for the next one
   }
   await page.mouse.move(0, 0); // no hover lift
+  await page.evaluate(() => document.getElementById("toast").hidePopover()); // "Deck saved" comes and goes, so keep it out of shot
   await page.locator(".dlist").scrollIntoViewIfNeeded();
   await expect(page.locator(".dlist")).toHaveScreenshot("deck-tiles.png", { animations: "disabled" });
 });
