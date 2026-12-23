@@ -4382,3 +4382,51 @@ dialog.scrolled > .dh {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* quick tap: wishlist star or collection plus on each search result, never both */
+.qmode {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.qmode[hidden] {
+  display: none;
+}
+.qmode .seg {
+  align-self: auto;
+}
+.qadd {
+  display: none;
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  align-items: center;
+  border-radius: 99px;
+  background: #0c0d16e0;
+  border: 1px solid #ffffff40;
+}
+.qadd button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--up);
+}
+.qadd b {
+  min-width: 1.2em;
+  text-align: center;
+}
+.qown .qadd {
+  display: inline-flex;
+}
+.qown .star {
+  display: none;
+}
+.qown .sg > button:first-child {
+  border-radius: 12px;
+  border-right: 1px solid var(--line);
+}

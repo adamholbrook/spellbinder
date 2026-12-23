@@ -25,6 +25,69 @@ async function numQuery(q) {
     empty: `No cards numbered ${cn}${said ? ` match "${said}"` : ""}. Check the number, or try just the name.`,
   };
 }
+/* Quick tap on search results: ☆ puts a printing on the wishlist, + adds a copy to the collection. Both buttons are on
+   every tile and the mode decides which one shows. Opening the card still gives every option (foil, condition, tags). */
+let qMode = lsGet("spellbinder.quick") === "own" ? "own" : "wish";
+const QADD = new Map(); /* copies quick-added since Add a card was opened, by printing: what − can take back */
+const quickFin = c => (c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0]);
+const adder = c => {
+  const n = QADD.get(c.id) || 0,
+    nm = esc(`${c.name}, ${c.set} #${c.num}`);
+  return `${n ? `<button type="button" data-qa="-1" aria-label="Take one back: ${nm}">−</button><b>${n}</b>` : ""}<button type="button" data-qa="1" aria-label="Add one to your collection: ${nm}">+</button>`;
+};
+const HINT = {
+  names: {
+    wish: "Pick a name to see its printings, or tap ☆ to wishlist the cheapest one.",
+    own: "Pick a name to see its printings, then tap + on the one you have.",
+  },
+  prints: {
+    wish: "Choose your printing, or tap ☆ to add it to your wishlist.",
+    own: "Tap + for each copy you have, or open a card for foil, condition and tags.",
+  },
+};
+let hintNow = "";
+function hint(k) {
+  hintNow = k;
+  $("status").textContent = HINT[k][qMode];
+  $("qMode").hidden = false;
+}
+function setQuick(m) {
+  qMode = m;
+  $("addDlg").classList.toggle("qown", m === "own");
+  document.querySelectorAll("[data-qm]").forEach(b => b.setAttribute("aria-pressed", b.dataset.qm === m));
+  if (hintNow && !$("qMode").hidden) hint(hintNow);
+}
+$("qMode").onclick = e => {
+  const b = e.target.closest("[data-qm]");
+  if (!b) return;
+  lsSet("spellbinder.quick", b.dataset.qm);
+  setQuick(b.dataset.qm);
+};
+function quickAdd(c, d) {
+  const fin = quickFin(c),
+    same = i => i.card.id === c.id && i.finish === fin && i.cond === "Near Mint" && !i.example;
+  if (d > 0) {
+    addCopies(c, fin, 1);
+    if (!S.updated) S.updated = Date.now();
+  } else {
+    const it = own().find(same);
+    if (it && it.qty > 1) {
+      it.qty--;
+      queue(it.id, "put");
+    } else if (it) {
+      S.items = S.items.filter(i => i !== it);
+      queue(it.id, "del");
+    }
+  }
+  QADD.set(c.id, Math.max(0, (QADD.get(c.id) || 0) + d));
+  const have = own()
+    .filter(i => i.card.id === c.id && i.finish === fin)
+    .reduce((a, i) => a + i.qty, 0);
+  toast(
+    `${d > 0 ? "Added" : "Took back"} ${c.name}${fin === "nonfoil" ? "" : ` (${fin})`} · you have ${have} of this printing`
+  );
+  changed();
+}
 let timer,
   seq = 0,
   nextPage = null,
@@ -38,6 +101,7 @@ $("q").oninput = () => {
     my = ++seq;
   $("prints").innerHTML = "";
   $("more").hidden = true;
+  $("qMode").hidden = true;
   results = [];
   if (q.length < 2 && !CN.test(q)) {
     $("sugg").innerHTML = "";
@@ -62,9 +126,8 @@ $("q").oninput = () => {
           n => `<span class="sg"><button data-name="${esc(n)}">${esc(n)}</button>${starBtn({ name: n }, "name")}</span>`
         )
         .join("");
-      $("status").textContent = j.data.length
-        ? "Pick a name to see its printings, or tap ☆ to wishlist the cheapest one."
-        : "No card names match. Check the spelling.";
+      if (j.data.length) hint("names");
+      else $("status").textContent = "No card names match. Check the spelling.";
     } catch (e) {
       $("status").textContent = e.message || "Couldn't reach Scryfall.";
     }
@@ -82,12 +145,11 @@ async function loadPrints(path, empty) {
     $("prints").innerHTML = results
       .map((c, i) => {
         const u = unit(c, c.finishes[0]);
-        return `<div class="tw"><button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released || "").slice(0, 4))}</div><span class="seeset" role="link" tabindex="0" data-sc="${esc(c.code)}" data-sn="${esc(c.set)}">See whole set ›</span><div class="kind">${esc(c.kind || "")}</div><div class="price">${gbp(u?.v)}</div></button>${starBtn(c)}</div>`;
+        return `<div class="tw"><button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released || "").slice(0, 4))}</div><span class="seeset" role="link" tabindex="0" data-sc="${esc(c.code)}" data-sn="${esc(c.set)}">See whole set ›</span><div class="kind">${esc(c.kind || "")}</div><div class="price">${gbp(u?.v)}</div></button>${starBtn(c)}<span class="qadd" data-qi="${i}">${adder(c)}</span></div>`;
       })
       .join("");
-    $("status").textContent = results.length
-      ? "Choose your printing, or tap ☆ to add it to your wishlist."
-      : empty || "No paper printings found.";
+    if (results.length) hint("prints");
+    else $("status").textContent = empty || "No paper printings found.";
     $("more").hidden = !nextPage;
   } catch (e) {
     $("status").textContent = e.message || "Couldn't reach Scryfall.";
@@ -103,7 +165,7 @@ $("backSugg").onclick = () => {
   $("sugg").innerHTML = lastSugg;
   syncStars($("sugg"));
   $("backSugg").hidden = true;
-  $("status").textContent = "Pick a name to see its printings.";
+  hint("names");
   $("sugg").querySelector("button")?.focus();
 };
 $("sugg").onclick = e => {
@@ -119,6 +181,16 @@ $("sugg").onclick = e => {
 };
 $("more").onclick = () => loadPrints(nextPage);
 $("prints").onclick = e => {
+  const qa = e.target.closest("[data-qa]");
+  if (qa) {
+    const box = qa.closest(".qadd"),
+      c = results[box.dataset.qi],
+      d = +qa.dataset.qa;
+    quickAdd(c, d);
+    box.innerHTML = adder(c);
+    (box.querySelector(`[data-qa="${d}"]`) || box.querySelector("button")).focus();
+    return;
+  }
   const ss = e.target.closest("[data-sc]");
   if (ss) {
     e.stopPropagation();

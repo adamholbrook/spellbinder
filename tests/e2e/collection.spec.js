@@ -93,3 +93,45 @@ test.describe("Value", () => {
     await expect(page.locator("#gain")).toContainText("+£2.00");
   });
 });
+
+test("quick add: switch to + Collection and tap once per copy, take one back, foil-only goes in as foil, and the choice is remembered", async ({ page }) => {
+  const cards = [sfCard({ name: "Massacre Wurm", set: "m21", num: 114, eur: 3 }), sfCard({ name: "Massacre Wurm", set: "pm21", num: "114s", eur: 6, finishes: ["foil"] })];
+  await world(page, { scryfall: new FakeScryfall({ cards }) });
+  await openApp(page, { items: [item(cards[0], { qty: 1 })] }); // already have one
+  const have = () => page.evaluate(() => own().map(i => [i.card.code, i.finish, i.qty]));
+  await page.click("#addBtn");
+  await expect(page.locator("#qMode")).toBeHidden(); // nothing to tap yet
+  await page.fill("#q", "massacre");
+  await expect(page.locator("#sugg .star")).toBeVisible(); // stars until you say otherwise
+  await page.click('[data-qm="own"]');
+  await expect(page.locator("#sugg .star")).toBeHidden(); // a name alone doesn't say which printing you own
+  await expect(page.locator("#status")).toContainText("then tap + on the one you have");
+  await page.locator('#sugg [data-name="Massacre Wurm"]').click();
+
+  const tile = n => page.locator("#prints .tw").nth(n), plus = n => tile(n).locator('[data-qa="1"]');
+  await expect(tile(0).locator(".star")).toBeHidden();
+  await plus(0).click();
+  await expect(page.locator("#toast")).toHaveText("Added Massacre Wurm · you have 2 of this printing");
+  await plus(0).click();
+  await expect(tile(0).locator(".qadd b")).toHaveText("2");
+  await tile(0).locator('[data-qa="-1"]').click();
+  await tile(0).locator('[data-qa="-1"]').click();
+  await expect(tile(0).locator('[data-qa="-1"]')).toHaveCount(0); // can't take back the one you had before
+  await plus(1).click();
+  await expect(page.locator("#toast")).toContainText("Massacre Wurm (foil)");
+  expect(await have()).toEqual([["m21", "nonfoil", 1], ["pm21", "foil", 1]]);
+  expect(await page.evaluate(() => wishes().length)).toBe(0);
+
+  await page.locator("#prints .card").first().click(); // opening a card still works as before
+  await expect(page.locator("#save")).toHaveText("Add to portfolio");
+  await expect(page.locator("#wishBtn")).toBeVisible();
+
+  await page.reload();
+  await page.click("#addBtn");
+  await page.fill("#q", "massacre");
+  await expect(page.locator('[data-qm="own"]')).toHaveAttribute("aria-pressed", "true");
+  await page.click("#addDlg [data-close]");
+  await page.selectOption("#mode", "wish"); // from the wishlist it's always stars
+  await page.click("#addBtn");
+  await expect(page.locator('[data-qm="wish"]')).toHaveAttribute("aria-pressed", "true");
+});
