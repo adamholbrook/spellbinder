@@ -53,9 +53,18 @@ test("friend requests: one-way until accepted, a count on the button, and unfrie
   await expect(page.locator("#frList")).not.toContainText("Cara"); // not a friend until she accepts
 
   const unf = page.locator('#frList [data-unf="u-ben"]');
+  const shared = () => page.sb.T.shares.filter(x => [x.owner, x.viewer].includes(BEN)).length;
+  for (const wayOut of [() => page.click("#unfNo"), () => page.keyboard.press("Escape")]) { // asks first, and backing out changes nothing
+    await unf.click();
+    await expect(page.locator("#unfTitle")).toHaveText("Unfriend Ben?");
+    await expect(page.locator("#unfNo")).toBeFocused(); // so a stray Enter keeps the friend
+    await wayOut();
+    await expect(page.locator("#unfDlg")).toBeHidden();
+    await expect(page.locator("#frList")).toContainText("Ben");
+    expect(shared()).toBe(2);
+  }
   await unf.click();
-  await expect(unf).toHaveText("Tap again to unfriend");
-  await unf.click();
+  await page.click("#unfYes");
   await expect(page.locator("#fMsg")).toContainText("Unfriended");
   expect(page.sb.T.shares.filter(x => [x.owner, x.viewer].includes(BEN))).toEqual([]);
 });

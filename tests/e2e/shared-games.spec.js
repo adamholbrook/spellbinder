@@ -235,4 +235,28 @@ test.describe("friends' decks", () => {
     await page.click("#fdBack");
     await expect(page.locator("#deckDlg")).toBeVisible();
   });
+
+  test("a friend's row opens their collection and their decks, each with a way back", async ({ page }) => {
+    await setup(page, { cards, games: [row(CHRIS, deck("mb", "Mono Black")), row(CHRIS, deck("rats", "Rat Pack", { updated: 5 }))] });
+    await page.click("#playDlg [data-close]");
+    await page.click("#friendsBtn");
+    await expect(page.locator("#frList button")).toHaveText(["New cards", "Collection", "Decks", "Unfriend"]);
+    await page.click("#frList [data-col]");
+    await expect(page.locator('#cmpBody [data-tab="all"]')).toHaveAttribute("aria-pressed", "true");
+    await page.click("#cmpDlg [data-close]");
+    await page.click("#frList [data-decks]");
+    await expect(page.locator("#fdTitle")).toHaveText("Chris's decks");
+    await expect(page.locator("#fdView .dcard .nm")).toHaveText(["Rat Pack", "Mono Black"]); // latest first
+    await axe(page);
+    await page.locator("#fdView .dcard", { hasText: "Mono Black" }).click();
+    await expect(page.locator("#fdTitle")).toHaveText("Mono Black");
+    await expect(page.locator("#fdView")).toContainText("Murder");
+    await page.keyboard.press("Escape"); // back to the list, then back to Friends
+    await expect(page.locator("#fdTitle")).toHaveText("Chris's decks");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#fdDlg")).toBeHidden();
+    await expect(page.locator("#friendDlg")).toBeVisible();
+    await page.click("#frList [data-unf]");
+    await axe(page);
+  });
 });

@@ -74,7 +74,7 @@ function drawFriends() {
         .map(id =>
           row(
             id,
-            `<button data-newc="${esc(id)}">New cards</button><button class="primary" data-cmp="${esc(id)}">Compare</button><button data-unf="${esc(id)}">Unfriend</button>`
+            `<button data-newc="${esc(id)}">New cards</button><button data-col="${esc(id)}">Collection</button><button data-decks="${esc(id)}">Decks</button><button class="quiet" data-unf="${esc(id)}">Unfriend</button>`
           )
         )
         .join("")
@@ -150,7 +150,25 @@ $("shareForm").onsubmit = async e => {
     fmsg(x.message || "Couldn't send the request.");
   }
 };
-let unfArm = "";
+$("unfNo").onclick = () => $("unfDlg").close();
+$("unfYes").onclick = async () => {
+  const id = $("unfDlg").dataset.id,
+    b = $("unfYes");
+  b.disabled = true;
+  try {
+    ok(await db.from("shares").delete().eq("owner", user.id).eq("viewer", id));
+    ok(await db.from("shares").delete().eq("owner", id).eq("viewer", user.id));
+    FR.out = FR.out.filter(x => x !== id);
+    FR.in = FR.in.filter(x => x !== id);
+    G.loaded = false;
+    drawFriends();
+    fmsg("Unfriended. Games you logged together stay in your own log.");
+  } catch (x) {
+    fmsg(x.message || "Something went wrong.");
+  }
+  b.disabled = false;
+  $("unfDlg").close();
+};
 $("friendDlg").onclick = async e => {
   const b = e.target.closest("button");
   if (!b) return;
@@ -177,26 +195,16 @@ $("friendDlg").onclick = async e => {
       fmsg(`You and ${nameOf(d.acc)} are friends now. Games you log together show up for both of you.`);
     }
     if (d.unf) {
-      if (unfArm !== d.unf) {
-        unfArm = d.unf;
-        b.textContent = "Tap again to unfriend";
-        setTimeout(() => {
-          if (unfArm === d.unf) {
-            unfArm = "";
-            b.textContent = "Unfriend";
-          }
-        }, 3000);
-        return;
-      }
-      unfArm = "";
-      ok(await db.from("shares").delete().eq("owner", user.id).eq("viewer", d.unf));
-      ok(await db.from("shares").delete().eq("owner", d.unf).eq("viewer", user.id));
-      FR.out = FR.out.filter(x => x !== d.unf);
-      FR.in = FR.in.filter(x => x !== d.unf);
-      G.loaded = false;
-      drawFriends();
-      fmsg("Unfriended. Games you logged together stay in your own log.");
+      const who = nameOf(d.unf);
+      $("unfDlg").dataset.id = d.unf;
+      $("unfTitle").textContent = `Unfriend ${who}?`;
+      $("unfText").textContent =
+        `You and ${who} won't be able to see each other's collections, wishlists or decks any more. Games you each logged stay in your own logs. To undo it, one of you has to send a new request.`;
+      $("unfDlg").showModal();
+      $("unfNo").focus();
     }
+    if (d.col) compare(d.col, "all");
+    if (d.decks) openFriendDecks(d.decks);
     if (d.cmp) compare(d.cmp);
     if (d.newc) openNewCards(d.newc);
   } catch (x) {
@@ -330,7 +338,7 @@ const setGot = (items, x) => {
   );
 };
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-async function compare(fid) {
+async function compare(fid, tab = "overview") {
   flag("compare");
   const who = nameOf(fid);
   $("cmpTitle").textContent = `You and ${who}`;
@@ -341,7 +349,7 @@ async function compare(fid) {
     CMP = {
       who,
       named: !!FR.names[fid],
-      tab: "overview",
+      tab,
       tOwn: theirs.filter(i => !i.wish),
       tWish: theirs.filter(i => i.wish),
       open: {},
@@ -395,7 +403,7 @@ function drawCmp() {
     M = byName(mOwn),
     sum = l => l.reduce((a, i) => a + val(i), 0),
     cnt = l => l.reduce((a, i) => a + i.qty, 0);
-  const tabs = `<div class="seg cmptabs"><button type="button" data-tab="overview" aria-pressed="${C.tab === "overview"}">Overview</button><button type="button" data-tab="all" aria-pressed="${C.tab === "all"}">${who}'s collection (${C.tOwn.length})</button><button type="button" data-tab="wish" aria-pressed="${C.tab === "wish"}">${who}'s wishlist (${C.tWish.length})</button><button type="button" data-tab="sets" aria-pressed="${C.tab === "sets"}">Sets</button></div>`;
+  const tabs = `<div class="seg cmptabs"><button type="button" data-tab="overview" aria-pressed="${C.tab === "overview"}">Compare</button><button type="button" data-tab="all" aria-pressed="${C.tab === "all"}">${who}'s collection (${C.tOwn.length})</button><button type="button" data-tab="wish" aria-pressed="${C.tab === "wish"}">${who}'s wishlist (${C.tWish.length})</button><button type="button" data-tab="sets" aria-pressed="${C.tab === "sets"}">Sets</button></div>`;
   const grid = (key, items, make) => {
     C.lists[key] = items.map(x => x.it || x);
     return `<div class="mini">${items.map((x, k) => make(x, `${key}:${k}`)).join("")}</div>`;
@@ -628,7 +636,8 @@ $("cmpBody").onclick = e => {
 /* Friends' decks, read-only. Decks sit in the games table, which friends can already read (and only read), so there is
    nothing extra to share. They open from the game log, by the deck name noted on a game, and from the Decks page. */
 let FDK = [], // every deck your friends have saved, each with whose it is in `by`
-  FDV = null; // the one that's open
+  FDV = null, // the one that's open
+  FDL = ""; // whose list of decks it was opened from, if any
 const friendDecks = () => FDK.filter(d => FR.in.includes(d.by));
 function keepFriendDecks(fid, rows) {
   const l = [];
@@ -739,8 +748,8 @@ async function openFriendDeck(by, id) {
   const d = friendDecks().find(x => x.by === by && x.id === id);
   if (!d) return;
   FDV = d;
-  $("fdBack").textContent = $("playDlg").open ? "‹ Game log" : "‹ Decks";
-  $("fdDlg").showModal();
+  $("fdBack").textContent = FDL ? `‹ ${nameOf(by)}'s decks` : $("playDlg").open ? "‹ Game log" : "‹ Decks";
+  if (!$("fdDlg").open) $("fdDlg").showModal();
   drawFriendDeck();
   $("fdView").scrollTop = 0;
   /* they may have changed it since the page loaded */
@@ -758,6 +767,32 @@ async function openFriendDeck(by, id) {
   } catch (e) {}
   const cur = FDV;
   needCards([cur], () => FDV === cur && drawFriendDeck()).catch(() => {});
+}
+/* Everything one friend has saved, from the Friends screen. The same popup then shows a deck, with a way back to the list. */
+async function openFriendDecks(fid) {
+  FDL = fid;
+  FDV = null;
+  $("fdDlg").showModal();
+  drawFriendList(true);
+  await loadFriendDecks().catch(() => {});
+  drawFriendList();
+  if (FDL !== fid) return;
+  needCards(
+    friendDecks().filter(d => d.by === fid),
+    () => drawFriendList()
+  ).catch(() => {});
+}
+function drawFriendList(loading) {
+  if (!FDL || FDV || !$("fdDlg").open) return;
+  const l = friendDecks()
+      .filter(d => d.by === FDL)
+      .sort((a, b) => b.updated - a.updated),
+    who = nameOf(FDL);
+  $("fdBack").textContent = "‹ Friends";
+  $("fdTitle").textContent = `${who}'s decks`;
+  $("fdView").innerHTML = l.length
+    ? `<p class="meta" style="margin:0">${plural(l.length, "deck")} to look through, not to change.</p><div class="dlist">${l.map(friendTile).join("")}</div>`
+    : `<p class="meta">${loading ? "Loading…" : `${esc(who)} hasn't saved any decks yet.`}</p>`;
 }
 const regular = c => (c ? (unit(c, c.finishes?.includes("nonfoil") ? "nonfoil" : c.finishes?.[0])?.v ?? null) : null);
 function drawFriendDeck() {
@@ -827,8 +862,16 @@ function drawFriendDeck() {
     ${sec("Sideboard", side)}`;
   v.scrollTop = y;
 }
-$("fdBack").onclick = () => $("fdDlg").close();
-$("fdDlg").addEventListener("close", () => (FDV = null));
+$("fdBack").onclick = () => {
+  if (!FDV || !FDL) return $("fdDlg").close();
+  FDV = null;
+  drawFriendList();
+  $("fdView").scrollTop = 0;
+};
+$("fdDlg").addEventListener("close", () => {
+  FDV = null;
+  FDL = "";
+});
 document.addEventListener("click", e => {
   const b = e.target.closest?.("[data-fd]");
   if (b) openFriendDeck(b.dataset.fby, b.dataset.fd);

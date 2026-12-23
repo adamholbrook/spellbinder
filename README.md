@@ -57,7 +57,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 
 ### 🤝 Friends
 - **Friend requests:** add someone by name; when they accept, you can see each other's collections, wishlists, decks and games, read-only. Under the hood a friendship is simply a share in each direction, so it's enforced by the database, not just hidden in the interface.
-- **Friends' decks:** look through any deck a friend has saved: its cards, curve, value and which cards you own too. Open them from the Decks page, or tap a deck's name on a logged game, so a deck you borrowed for the night is one tap away. Names with no saved deck behind them say so.
+- **Friends' decks:** look through any deck a friend has saved: its cards, curve, value and which cards you own too. Open them from Friends or the Decks page, or tap a deck's name on a logged game, so a deck you borrowed for the night is one tap away. Names with no saved deck behind them say so.
 - **Compare:** each side's totals, then *"on his wishlist and you have it"* (instant trade ideas), what each of you has that the other doesn't, his biggest movers, and set completion side by side. You can jump from any of his cards into the full set browser with both of your counts shown.
 
 ### 🏆 Achievements
@@ -89,7 +89,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 I work in quality engineering, so testing was part of every change rather than an afterthought. The suite lives in [`tests/`](tests/README.md) and runs in GitHub Actions on every push:
 
 - **8 database security tests** run the real SQL in an in-memory Postgres (PGlite). They prove a friend can read but never edit or delete, a friend request only opens up both ways once it's accepted, a share can't be forged, and signed-out visitors see nothing. The rules are tested where they live, in about a second (shift-left).
-- **155 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
+- **156 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
 - **Accessibility, Lighthouse and visual checks** on every push: axe-core scans every screen against WCAG 2.2 AA, Lighthouse holds accessibility, best-practice and SEO budgets, and a visual regression suite (run in Playwright's Docker image for stable screenshots) compares ten key screens with approved baselines.
 - **Every bug found in real use became a regression test:** the foil effect showing on the wrong card, duplicate entries, scroll flicker, and the "don't go below zero" edge case.
 - **The tests are themselves tested.** Old bugs were put back on purpose to confirm the right test goes red. That's how a weak test was found and fixed.
