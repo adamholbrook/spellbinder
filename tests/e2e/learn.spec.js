@@ -118,6 +118,12 @@ test("what a card does: removal means dealing with a creature on the battlefield
       ["Demonic Pact", "Enchantment", "At the beginning of your upkeep, choose one that hasn't been chosen —\n• Demonic Pact deals 4 damage to any target and you gain 4 life.\n• Target opponent discards two cards.\n• Draw two cards.\n• You lose the game."],
       ["Murder", "Instant", "Destroy target creature."],
       ["Wrath of God", "Sorcery", "Destroy all creatures. They can't be regenerated."],
+      ["Swathcutter Giant", "Creature — Giant Soldier", "Vigilance\nWhenever this creature attacks, it deals 1 damage to each creature defending player controls.", ["Vigilance"], "5", "5"],
+      ["Small Sweep", "Sorcery", "Small Sweep deals 1 damage to each creature."],
+      ["Big Sweep", "Sorcery", "Big Sweep deals 3 damage to each creature."],
+      ["Ground Sweep", "Sorcery", "Ground Sweep deals X damage to each creature without flying and each player."],
+      ["One-sided Sweep", "Sorcery", "One-sided Sweep deals 2 damage to each creature you don't control."],
+      ["Sweeping Giant", "Creature — Giant", "When Sweeping Giant enters, it deals 3 damage to each other creature.", [], "5", "5"],
     ];
     return Object.fromEntries(C.map(([name, type_line, oracle_text, keywords = [], power, toughness]) => [name, cardJob({ name, type_line, oracle_text, keywords, power, toughness })]));
   });
@@ -129,7 +135,14 @@ test("what a card does: removal means dealing with a creature on the battlefield
   expect(got["Supernatural Stamina"].job).toBe("Combat trick: pumps a creature for a turn");
   expect(got["Demonic Pact"]).toEqual({ roles: ["removal", "draw"], job: "Removal: 4 damage to any target" });
   expect(got["Murder"]).toEqual({ roles: ["removal"], job: "Removal: takes out a creature" });
-  expect(got["Wrath of God"].job).toBe("Board wipe: clears the creatures");
+  expect(got["Wrath of God"]).toEqual({ roles: ["removal"], job: "Board wipe: clears the creatures" });
+  // 1 damage to everything isn't a board wipe, or removal; bigger sweeps say how much, and to whom
+  expect(got["Swathcutter Giant"]).toEqual({ roles: [], job: "5/5 with vigilance, pings each of their creatures for 1" });
+  expect(got["Small Sweep"]).toEqual({ roles: [], job: "Pings each creature for 1" });
+  expect(got["Big Sweep"]).toEqual({ roles: ["removal"], job: "Board wipe: 3 damage to each creature" });
+  expect(got["Ground Sweep"]).toEqual({ roles: ["removal"], job: "Board wipe: X damage to each creature without flying" });
+  expect(got["One-sided Sweep"]).toEqual({ roles: ["removal"], job: "Board wipe: 2 damage to each of their creatures" });
+  expect(got["Sweeping Giant"]).toEqual({ roles: ["removal"], job: "5/5 that deals 3 damage to each creature" });
 });
 
 test("cards saved before the classifier changed get their details fetched again on load", async ({ page }) => {
@@ -139,6 +152,6 @@ test("cards saved before the classifier changed get their details fetched again 
   it.card.rv = 1; // an old save
   it.card.roles = [];
   await openApp(page, { items: [it] });
-  await expect.poll(() => page.evaluate(() => S.items[0].card.rv)).toBe(2);
+  await expect.poll(() => page.evaluate(() => S.items[0].card.rv)).toBe(3);
   expect(await page.evaluate(() => S.items[0].card)).toMatchObject({ roles: ["removal"], job: "Removal: takes out a creature" });
 });

@@ -205,8 +205,25 @@ function cardJob(c) {
       return 0;
     })();
   const onBoard = s => !/\bcards?\b|graveyard|from (your|their|a|an opponent's) hand|library/i.test(s);
+  // damage to every creature: 1 only pings, 2 or more is removal; "their" when your own side is safe
+  const sweep = (() => {
+      let best = null;
+      for (const s of cl) {
+        const m = s.match(/deals? (\d+|X) damage to each (?:other )?creature\b( with(?:out)? flying)?([^.]*)/i);
+        if (!m) continue;
+        const n = m[1] === "X" ? 4 : +m[1],
+          theirs =
+            /^ (your opponents control|you don't control|(an|that|target|defending) (opponent|player) controls)/i.test(
+              m[3]
+            );
+        if (!best || n > best.n)
+          best = { n, amt: m[1], who: `each ${theirs ? "of their creatures" : "creature"}${m[2] || ""}` };
+      }
+      return best;
+    })(),
+    swept = !!sweep && sweep.n >= 2;
   const wipe = any(
-    /\b(destroy|exile) (all|each) (other )?(creatures|nonland permanents|permanents)|deals? \d+ damage to each (other )?creature|all creatures get -\d+\/-\d+/i
+    /\b(destroy|exile) (all|each) (other )?(creatures|nonland permanents|permanents)|all creatures get -([2-9]|\d\d+)\/-([2-9]|\d\d+)/i
   );
   const kill =
     cl.some(
@@ -237,7 +254,7 @@ function cardJob(c) {
     ),
     pacify = any(/enchanted creature can't attack or block/i);
   const bounce = any(/return (target|up to \w+ target) (nonland permanent|creature)[^.]* to (its|their) owner's hand/i);
-  if (wipe || kill) r.push("removal");
+  if (wipe || swept || kill) r.push("removal");
   if (
     !land &&
     any(
@@ -258,9 +275,18 @@ function cardJob(c) {
     .slice(0, 2)
     .map(k => k.toLowerCase());
   let job;
-  const extra = [face ? `burns a player for ${face}` : "", dmg === 1 ? "pings for 1" : ""].filter(Boolean).join(", ");
+  const extra = [
+    face ? `burns a player for ${face}` : "",
+    sweep && !swept ? `pings ${sweep.who} for 1` : dmg === 1 ? "pings for 1" : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
   if (land) job = "Land";
   else if (wipe) job = "Board wipe: clears the creatures";
+  else if (swept)
+    job = /\bCreature\b/.test(type)
+      ? `${pt || "Creature"} that deals ${sweep.amt} damage to ${sweep.who}`
+      : `Board wipe: ${sweep.amt} damage to ${sweep.who}`;
   else if (kill && dmg >= 2 && !any(/\b(destroy|exile)s? (target|up to)/i))
     job = `Removal: ${dmgAt.x ? "X" : dmg} damage to ${dmgAt.any ? "any target" : "a creature"}`;
   else if (kill && edict) job = "Removal: makes them sacrifice a creature";
@@ -288,6 +314,7 @@ function cardJob(c) {
     job = "Reanimation: brings a creature back from a graveyard";
   else if (/\b(Instant|Sorcery)\b/.test(type) && any(/target creature (you control )?gets \+\d|target creature gains/i))
     job = "Combat trick: pumps a creature for a turn";
+  else if (sweep) job = `Pings ${sweep.who} for 1`;
   else if (any(/create [^.]*tokens?/i)) job = "Makes creature tokens";
   else if (any(/(each opponent|target opponent|target player) discards/i))
     job = "Discard: strips cards from their hand";
@@ -302,7 +329,7 @@ function cardJob(c) {
 }
 const roleOf = c => cardJob(c).roles;
 /* bump when cardJob changes: saved cards older than this get their details fetched again (see freshen) */
-const ROLE_V = 2;
+const ROLE_V = 3;
 const slim = c => ({
   id: c.id,
   name: c.name,

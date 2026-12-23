@@ -22,7 +22,7 @@ function sfCard(o = {}) {
 function slim(c) {
   return { id: c.id, name: c.name, set: c.set_name, code: c.set, num: c.collector_number, rarity: c.rarity, type: c.type_line,
     colors: c.colors, img: c.image_uris.normal, back: "", finishes: c.finishes, released: c.released_at, prices: c.prices,
-    cmc: c.cmc, kw: c.keywords, roles: [], pm: c.produced_mana || [], kind: "Regular", at: Date.now(), rv: 2 /* ROLE_V: current, so loading doesn't refetch */ };
+    cmc: c.cmc, kw: c.keywords, roles: [], pm: c.produced_mana || [], kind: "Regular", at: Date.now(), rv: 3 /* ROLE_V: current, so loading doesn't refetch */ };
 }
 
 /** A collection entry. `base` is the price when it was added (defaults to today's price, i.e. no gain). */
