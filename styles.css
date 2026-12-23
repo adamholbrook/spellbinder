@@ -4290,10 +4290,18 @@ dialog.scrolled > .dh {
 }
 .sg > button:first-child {
   border-radius: 12px 0 0 12px;
-  border-right: 0;
   min-width: 0;
 }
+/* both halves keep a whole border and share a pixel; the highlighted one comes to the front so its edge isn't cut off */
+.sg > button {
+  position: relative;
+}
+.sg > button:hover,
+.sg > button:focus-visible {
+  z-index: 1;
+}
 .sg > .star {
+  margin-left: -1px;
   width: 42px;
   height: auto;
   min-height: 36px;
@@ -4428,7 +4436,6 @@ dialog.scrolled > .dh {
 }
 .qown .sg > button:first-child {
   border-radius: 12px;
-  border-right: 1px solid var(--line);
 }
 /* "✓ You own 2": on search results and in the card popup */
 .owned {

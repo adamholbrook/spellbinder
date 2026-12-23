@@ -179,3 +179,21 @@ test("you can see what you own before adding: on names, on each printing, and in
   await page.locator("#grid .card").first().click(); // a card in your collection: here the number is what you own
   await expect(page.locator("#qTxt")).toHaveText("How many you own");
 });
+
+test("highlighting a name result lights up its whole outline, in both quick tap modes", async ({ page, isMobile }) => {
+  test.skip(isMobile, "no hover on a phone");
+  await world(page, { scryfall: new FakeScryfall({ cards: [sfCard({ name: "Cling to Dust" })] }) });
+  await openApp(page);
+  await page.click("#addBtn");
+  await page.fill("#q", "cling");
+  const name = page.locator('#sugg [data-name="Cling to Dust"]');
+  for (const m of ["own", "wish"]) {
+    await page.click(`[data-qm="${m}"]`);
+    await name.hover();
+    const edges = () => name.evaluate(b => { const s = getComputedStyle(b); return ["Top", "Right", "Bottom", "Left"].map(k => s[`border${k}Width`] + " " + s[`border${k}Color`]); });
+    await expect.poll(async () => new Set(await edges()).size, m).toBe(1);
+    // and nothing is drawn over its right-hand edge
+    const r = await name.boundingBox();
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest("button").dataset.name, [r.x + r.width - 0.5, r.y + r.height / 2])).toBe("Cling to Dust");
+  }
+});
