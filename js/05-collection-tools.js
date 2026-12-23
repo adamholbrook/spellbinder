@@ -319,7 +319,7 @@ function openAdd() {
   QADD.clear();
   document.querySelectorAll("#prints .qadd").forEach(x => (x.innerHTML = adder(results[x.dataset.qi])));
   /* from the wishlist, ☆ is what you want; otherwise whichever you used last */
-  setQuick(mode === "wish" ? "wish" : lsGet("spellbinder.quick") === "own" ? "own" : "wish");
+  setQuick(mode === "wish" ? "wish" : lsGet("spellbinder.quickTap") === "wish" ? "wish" : "own");
   if (!BQ.length) bDest = mode === "wish" ? "wish" : "own"; // opened from the wishlist, lists go to the wishlist
   $("addDlg").showModal();
   $("q").focus();

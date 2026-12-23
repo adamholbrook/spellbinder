@@ -33,6 +33,7 @@ test("stars: wishlist card after card from search without leaving it, and a seco
   await openApp(page);
   await page.click("#addBtn");
   await page.fill("#q", "lightning");
+  await page.click('[data-qm="wish"]'); // the default is + Collection
   await page.locator('#sugg [data-nm="Lightning Bolt"]').click(); // straight from the name: the cheapest printing
   await expect(page.locator('#sugg [data-nm="Lightning Bolt"]')).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => page.evaluate(() => wishes().map(i => i.card.code))).toEqual(["clu"]);

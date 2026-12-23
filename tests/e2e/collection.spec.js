@@ -94,7 +94,7 @@ test.describe("Value", () => {
   });
 });
 
-test("quick add: switch to + Collection and tap once per copy, take one back, foil-only goes in as foil, and the choice is remembered", async ({ page }) => {
+test("quick add: + Collection is the default; tap once per copy, take one back, foil-only goes in as foil, and the choice is remembered", async ({ page }) => {
   const cards = [sfCard({ name: "Massacre Wurm", set: "m21", num: 114, eur: 3 }), sfCard({ name: "Massacre Wurm", set: "pm21", num: "114s", eur: 6, finishes: ["foil"] })];
   await world(page, { scryfall: new FakeScryfall({ cards }) });
   await openApp(page, { items: [item(cards[0], { qty: 1 })] }); // already have one
@@ -102,8 +102,7 @@ test("quick add: switch to + Collection and tap once per copy, take one back, fo
   await page.click("#addBtn");
   await expect(page.locator("#qMode")).toBeHidden(); // nothing to tap yet
   await page.fill("#q", "massacre");
-  await expect(page.locator("#sugg .star")).toBeVisible(); // stars until you say otherwise
-  await page.click('[data-qm="own"]');
+  await expect(page.locator('[data-qm="own"]')).toHaveAttribute("aria-pressed", "true"); // the default
   await expect(page.locator("#sugg .star")).toBeHidden(); // a name alone doesn't say which printing you own
   await expect(page.locator("#status")).toContainText("then tap + on the one you have");
   await page.locator('#sugg [data-name="Massacre Wurm"]').click();
@@ -126,10 +125,16 @@ test("quick add: switch to + Collection and tap once per copy, take one back, fo
   await expect(page.locator("#save")).toHaveText("Add to portfolio");
   await expect(page.locator("#wishBtn")).toBeVisible();
 
-  await page.reload();
-  await page.click("#addBtn");
-  await page.fill("#q", "massacre");
-  await expect(page.locator('[data-qm="own"]')).toHaveAttribute("aria-pressed", "true");
+  // switching to stars is remembered, and so is switching back
+  for (const m of ["wish", "own"]) {
+    if (await page.locator("#editDlg").isVisible()) await page.click("#editDlg [data-close]");
+    await page.click(`[data-qm="${m}"]`);
+    await page.reload();
+    await page.click("#addBtn");
+    await page.fill("#q", "massacre");
+    await expect(page.locator(`[data-qm="${m}"]`)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#qMode")).toBeVisible();
+  }
   await page.click("#addDlg [data-close]");
   await page.selectOption("#mode", "wish"); // from the wishlist it's always stars
   await page.click("#addBtn");

@@ -27,7 +27,7 @@ async function numQuery(q) {
 }
 /* Quick tap on search results: ☆ puts a printing on the wishlist, + adds a copy to the collection. Both buttons are on
    every tile and the mode decides which one shows. Opening the card still gives every option (foil, condition, tags). */
-let qMode = lsGet("spellbinder.quick") === "own" ? "own" : "wish";
+let qMode = lsGet("spellbinder.quickTap") === "wish" ? "wish" : "own";
 const QADD = new Map(); /* copies quick-added since Add a card was opened, by printing: what − can take back */
 const quickFin = c => (c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0]);
 const adder = c => {
@@ -116,7 +116,7 @@ function setQuick(m) {
 $("qMode").onclick = e => {
   const b = e.target.closest("[data-qm]");
   if (!b) return;
-  lsSet("spellbinder.quick", b.dataset.qm);
+  lsSet("spellbinder.quickTap", b.dataset.qm);
   setQuick(b.dataset.qm);
 };
 function quickAdd(c, d) {
