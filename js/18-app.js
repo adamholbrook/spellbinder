@@ -198,3 +198,72 @@ $("vchips").onclick = e => {
 };
 drawTabs();
 drawPhone();
+
+/* Taps on an iPhone. Safari only shows a button as pressed if the page listens for touches, and it drops a tap if the
+   thing under your finger was redrawn before you let go (a sync finishing, prices arriving) or if it takes the tap for a
+   mouse hovering. So: if a clean, quick tap on something doesn't turn into a click, click it (or what replaced it). */
+const TAPPABLE = 'button, a[href], summary, [role="button"], [data-cv]';
+let lastScroll = 0,
+  tap = null,
+  rescued = null;
+document.addEventListener("scroll", () => (lastScroll = performance.now()), { capture: true, passive: true });
+document.addEventListener(
+  "touchmove",
+  e => {
+    const t = e.touches[0];
+    if (tap && (e.touches.length > 1 || Math.hypot(t.clientX - tap.x, t.clientY - tap.y) > 10)) tap = null;
+  },
+  { passive: true }
+);
+document.addEventListener("touchcancel", () => (tap = null), { passive: true });
+document.addEventListener(
+  "touchstart",
+  e => {
+    const el = e.target.closest?.(TAPPABLE),
+      t = e.touches[0];
+    tap = rescued = null; // a new touch is a new tap, however fast
+    /* two fingers, or a touch that's only there to stop the page scrolling, isn't a tap */
+    if (!el || e.touches.length > 1 || performance.now() - lastScroll < 150) return;
+    const mine = (tap = { el, x: t.clientX, y: t.clientY, at: performance.now(), done: false });
+    /* listened for on the element itself: once it's been swapped out, its touches no longer reach the page */
+    e.target.addEventListener("touchend", () => endTap(mine), { once: true, passive: true });
+  },
+  { passive: true }
+);
+function endTap(t) {
+  if (tap !== t || performance.now() - t.at > 450 || performance.now() - lastScroll < 100) return;
+  setTimeout(() => {
+    if (tap !== t || t.done) return;
+    tap = null;
+    let el = t.el;
+    if (!el.isConnected) {
+      el = document.elementFromPoint(t.x, t.y)?.closest(TAPPABLE);
+      if (!el || !sameThing(t.el, el)) return; // something else is there now, so better to do nothing
+    }
+    if (el.disabled || el.closest("[inert]")) return;
+    rescued = { at: performance.now() };
+    el.click();
+  }, 120);
+}
+/* the same button before and after a redraw: same id, or the same data on it, or failing those the same words */
+function sameThing(a, b) {
+  if (a.tagName !== b.tagName || a.id !== b.id) return false;
+  if (a.id) return true;
+  const key = x => JSON.stringify(Object.entries(x.dataset).sort());
+  return key(a) === key(b) && (Object.keys(a.dataset).length > 0 || a.textContent === b.textContent);
+}
+document.addEventListener(
+  "click",
+  e => {
+    if (!e.isTrusted) return;
+    if (tap) tap.done = true;
+    /* the real click turned up late, after we'd already made it: once is enough. Wherever it lands, as the screen may have
+       changed since, and a new tap would have started with a new touch */
+    if (rescued && performance.now() - rescued.at < 500) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    rescued = null;
+  },
+  true
+);

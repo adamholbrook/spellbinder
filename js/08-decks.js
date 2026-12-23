@@ -67,8 +67,7 @@ const srcToggles = () =>
     )
     .join("")}</div>`;
 const ownedOf = (o, P) => P.get(fname(o.name))?.owned || 0;
-function deckNeeds(d) {
-  const P = pool();
+function deckNeeds(d, P = pool()) {
   let n = 0,
     w = 0,
     gbpSum = 0,
@@ -241,13 +240,13 @@ function artPicker(d, I) {
     `<button type="button" class="dap" data-cover="${esc(key)}" aria-pressed="${on}"><span class="dapi">${c && artOf(c.img) ? `<img src="${esc(artOf(c.img))}" alt="" loading="lazy">` : ""}</span><span class="dapn">${esc(label)}</span></button>`;
   return `<div class="dartpick"><p class="meta" style="margin:0 0 8px">Pick the card whose art shows on this deck's tile. Automatic uses the commander, or the deck's standout card.</p><div class="daplist">${tile("", auto, "Automatic" + (auto ? ` (${auto.name.split(" // ")[0]})` : ""), !d.cover)}${opts.map(r => tile(r.name, r.c, r.name.split(" // ")[0], !!d.cover && fname(d.cover) === fname(r.name) && cur === r.c)).join("")}</div></div>`;
 }
-function deckTile(x) {
-  const I = deckInfo(x),
+function deckTile(x, P = pool()) {
+  const I = deckInfo(x, P),
     c = deckCover(x, I),
     art = c ? artOf(c.img) : "",
     cols = x.cols.length ? x.cols : [],
     fr = cols.length ? cols.map(k => DCOL[k]) : ["#8d8ca0"],
-    m = deckNeeds(x).n;
+    m = deckNeeds(x, P).n;
   return `<button type="button" class="dcard" data-open="${esc(x.id)}" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}"><span class="dart">${art ? `<span class="dimg"><img src="${esc(art)}" alt="" loading="lazy"></span>` : ""}${m ? `<span class="dmiss">${m} missing</span>` : ""}<span class="dpips">${cols.map(k => msym(k)).join("") || '<span class="dcless">Colourless</span>'}</span></span><span class="nm">${esc(x.name)}</span><span class="meta">${I.total} cards<span class="dcre"> · ${I.types.Creatures} creatures</span> · avg ${I.avg.toFixed(1)}</span></button>`;
 }
 const msym = c => `<img class="msym" src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${CNAME[c]}">`;
@@ -498,7 +497,7 @@ function drawDeck() {
             ? `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">Start from scratch</span></button>${D.list
                 .slice()
                 .sort((a, b) => b.updated - a.updated)
-                .map(x => deckTile(x))
+                .map((x, i, l) => deckTile(x, (l.pool ||= pool()))) // count the collection once, not once per deck
                 .join("")}</div>`
             : `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">Start from scratch</span></button></div><p class="meta">No saved decks yet.</p>`
       }<div id="dkFriends"></div>`;

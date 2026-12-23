@@ -244,3 +244,69 @@ test("logging a game: no boxes overlap, and each remove button sits beside its p
   }
   expect(await page.locator("#gDate").evaluate(e => getComputedStyle(e).appearance)).toBe("none"); // what lets an iPhone size it like any other box
 });
+
+/* Safari on an iPhone drops a tap when what's under the finger is redrawn before it lifts, or when it takes the tap for a
+   mouse hovering. Chrome doesn't, so these send the touches without the click that should follow them. */
+const touch = (page, sel, { midway = "", dx = 0, hold = 30 } = {}) => page.evaluate(async ([sel, midway, dx, hold]) => {
+  const el = document.querySelector(sel), r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+  const ev = (type, x) => { const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y }), l = type === "touchend" ? [] : [t]; el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: l, targetTouches: l, changedTouches: [t] })); };
+  await new Promise(ok => setTimeout(ok, 200)); // any scrolling has settled
+  ev("touchstart", x);
+  if (midway) (0, eval)(midway);
+  if (dx) ev("touchmove", x + dx);
+  await new Promise(ok => setTimeout(ok, hold));
+  ev("touchend", x + dx);
+  await new Promise(ok => setTimeout(ok, 250));
+}, [sel, midway, dx, hold]);
+
+test("one tap is enough on an iPhone, even if the screen redraws under your finger", async ({ page }) => {
+  await world(page); await openApp(page, { items: [item(sfCard({ name: "Serra Angel" })), item(sfCard({ name: "Duress" }))] });
+  const open = page.locator("#editDlg");
+  await touch(page, "#grid .card", { midway: "render()" }); // prices arrive mid-tap
+  await expect(open).toBeVisible();
+  await page.click("#editDlg [data-close]");
+  await touch(page, "#grid .card"); // Safari thinks you're hovering
+  await expect(open).toBeVisible();
+  await page.click("#editDlg [data-close]");
+  await touch(page, "#deckBtn");
+  await expect(page.locator("#deckDlg")).toBeVisible();
+  await touch(page, "#cardsBtn");
+  await expect(page.locator("#deckDlg")).toBeHidden();
+});
+
+test("the tap safety net never acts on a scroll, a long press or a different button, and never counts a tap twice", async ({ page }) => {
+  await world(page); await openApp(page, { items: [item(sfCard({ name: "Serra Angel", eur: 9 })), item(sfCard({ name: "Duress", eur: 1 }))] });
+  const open = page.locator("#editDlg");
+  await touch(page, "#grid .card", { dx: 40 }); await expect(open).toBeHidden();
+  await touch(page, "#grid .card", { hold: 700 }); await expect(open).toBeHidden();
+  await touch(page, "#grid .card", { midway: 'S.items.shift(); render()' }); // another card has moved into its place
+  await expect(open).toBeHidden();
+  await page.evaluate(() => { window.n = 0; $("fltBtn").addEventListener("click", () => window.n++); });
+  for (let i = 0; i < 5; i++) await page.locator("#fltBtn").tap(); // real taps, as fast as they come
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.n)).toBe(5);
+  // Safari's own click turning up late, after the button has changed to "Sure?", must not press that too
+  await page.evaluate(() => { window.m = 0; const b = document.createElement("button"); b.id = "late"; b.textContent = "Delete"; b.onclick = () => { window.m++; b.outerHTML = '<button id="late" onclick="window.m++">Sure?</button>'; }; document.querySelector("header").after(b); });
+  await touch(page, "#late");
+  await page.evaluate(() => document.addEventListener("touchstart", e => e.stopImmediatePropagation(), { capture: true, once: true }));
+  await page.locator("#late").tap(); // no new touch as far as the app can tell: this is the late click
+  expect(await page.evaluate(() => window.m)).toBe(1);
+  // the life counter is where double-counting would hurt most
+  await page.click("#playBtn");
+  const life = () => page.evaluate(() => JSON.stringify([...document.querySelectorAll(".lp")].map(e => e.textContent.match(/\d+/)?.[0])));
+  const before = JSON.parse(await life()), minus = page.locator(".lp .tap").first();
+  for (let i = 0; i < 4; i++) await minus.tap();
+  await page.waitForTimeout(400);
+  expect(Math.abs(JSON.parse(await life())[0] - before[0])).toBe(4);
+});
+
+test("hover effects are for mice only, so a touchscreen never mistakes a tap for one", async () => {
+  const css = require("fs").readFileSync(require("path").join(__dirname, "../../styles.css"), "utf8");
+  let depth = 0; const stack = [], loose = [];
+  css.replace(/\/\*[^]*?\*\//g, m => m.replace(/[^\n]/g, " ")).split("\n").forEach((l, i) => {
+    if (l.includes(":hover") && !stack.some(x => x.includes("hover: hover"))) loose.push(i + 1 + ": " + l.trim());
+    for (const c of l) if (c === "{") { stack.push(l); depth++; } else if (c === "}") { stack.pop(); depth--; }
+  });
+  expect(depth).toBe(0);
+  expect(loose).toEqual([]);
+});

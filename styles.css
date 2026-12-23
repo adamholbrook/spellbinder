@@ -74,8 +74,10 @@ button {
   padding: 8px 14px;
   font-weight: 500;
 }
-button:hover {
-  border-color: var(--accent);
+@media (hover: hover) {
+  button:hover {
+    border-color: var(--accent);
+  }
 }
 button:disabled {
   opacity: 0.5;
@@ -238,8 +240,10 @@ select::-ms-expand {
     0 0 0 5px #c9a0ff,
     0 0 22px #8f7bff88;
 }
-.card:hover .art {
-  transform: translateY(-6px) rotate(-0.6deg);
+@media (hover: hover) {
+  .card:hover .art {
+    transform: translateY(-6px) rotate(-0.6deg);
+  }
 }
 .qty {
   position: absolute;
@@ -474,8 +478,10 @@ select::-ms-expand {
   font: inherit;
   width: 100%;
 }
-.csrow:hover {
-  background: var(--raised);
+@media (hover: hover) {
+  .csrow:hover {
+    background: var(--raised);
+  }
 }
 .csrow .sym {
   grid-row: span 3;
@@ -665,8 +671,10 @@ dialog h2 {
   color: var(--fg);
   text-decoration: none;
 }
-.linkbtn:hover {
-  border-color: var(--accent);
+@media (hover: hover) {
+  .linkbtn:hover {
+    border-color: var(--accent);
+  }
 }
 #eArt.zoomable {
   cursor: zoom-in;
@@ -694,9 +702,13 @@ dialog h2 {
     opacity: 1;
   }
 }
-#eArt.zoomable:hover::after,
 #eArt.zoomable:focus-visible::after {
   opacity: 1;
+}
+@media (hover: hover) {
+  #eArt.zoomable:hover::after {
+    opacity: 1;
+  }
 }
 #zoomDlg {
   width: 100vw;
@@ -960,8 +972,10 @@ footer .row {
   font: inherit;
   width: 100%;
 }
-.srow:hover {
-  background: var(--raised);
+@media (hover: hover) {
+  .srow:hover {
+    background: var(--raised);
+  }
 }
 .srow .sym {
   grid-row: span 2;
@@ -981,8 +995,10 @@ footer .row {
 .srow.none {
   opacity: 0.7;
 }
-.srow.none:hover {
-  opacity: 1;
+@media (hover: hover) {
+  .srow.none:hover {
+    opacity: 1;
+  }
 }
 .srow.soon .sn::after {
   content: " · upcoming";
@@ -1077,8 +1093,10 @@ footer .row {
   color: var(--accent);
   font: 600 14px var(--disp);
 }
-.hback:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .hback:hover {
+    text-decoration: underline;
+  }
 }
 .ptop .seg {
   align-self: auto;
@@ -1470,12 +1488,16 @@ input[type="date"]::-webkit-date-and-time-value {
     transform 0.15s,
     box-shadow 0.15s;
 }
-.dcard:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 24px -10px var(--f1);
+@media (hover: hover) {
+  .dcard:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px -10px var(--f1);
+  }
 }
-.dcard:hover .dart img {
-  transform: scale(1.06);
+@media (hover: hover) {
+  .dcard:hover .dart img {
+    transform: scale(1.06);
+  }
 }
 .dimg {
   position: absolute;
@@ -2590,8 +2612,10 @@ input[type="date"]::-webkit-date-and-time-value {
   padding: 5px 0;
   border-radius: 8px;
 }
-.mov:hover {
-  background: var(--raised);
+@media (hover: hover) {
+  .mov:hover {
+    background: var(--raised);
+  }
 }
 .mov img,
 .mov .ph {
@@ -3242,9 +3266,11 @@ dialog.scrolled > .dh {
 .cv.sel {
   max-height: 400px;
 }
-.cv:hover {
-  transform: translateY(-2px);
-  z-index: 2;
+@media (hover: hover) {
+  .cv:hover {
+    transform: translateY(-2px);
+    z-index: 2;
+  }
 }
 .cv.sel {
   outline: 2px solid var(--accent);
@@ -3386,8 +3412,10 @@ dialog.scrolled > .dh {
     max-height: none;
     scroll-snap-align: start;
   }
-  .cv:hover {
-    transform: none;
+  @media (hover: hover) {
+    .cv:hover {
+      transform: none;
+    }
   }
   .cvpm {
     display: none;
@@ -3909,8 +3937,10 @@ dialog.scrolled > .dh {
     transform 0.18s ease,
     filter 0.18s;
 }
-.fc:hover {
-  transform: translateY(-6px) rotate(-1deg);
+@media (hover: hover) {
+  .fc:hover {
+    transform: translateY(-6px) rotate(-1deg);
+  }
 }
 .fc:focus-visible {
   outline: 3px solid var(--accent);
@@ -4115,9 +4145,11 @@ dialog.scrolled > .dh {
   color: inherit;
   font: inherit;
 }
-.upo:hover,
-.upi:hover {
-  border-color: var(--line);
+@media (hover: hover) {
+  .upo:hover,
+  .upi:hover {
+    border-color: var(--line);
+  }
 }
 .upo img,
 .upi img {
@@ -4360,9 +4392,13 @@ dialog.scrolled > .dh {
 .sg > button {
   position: relative;
 }
-.sg > button:hover,
 .sg > button:focus-visible {
   z-index: 1;
+}
+@media (hover: hover) {
+  .sg > button:hover {
+    z-index: 1;
+  }
 }
 .sg > .star {
   margin-left: -1px;
@@ -5187,5 +5223,30 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
     line-height: 1.3;
     padding-block: 1px;
     margin-top: 2px;
+  }
+}
+
+/* a tab or button shows it's felt your finger straight away, before the screen it opens is ready */
+@media (pointer: coarse) {
+  #tabs button:active {
+    color: #b9adff;
+    transform: scale(0.94);
+  }
+  .card:active .art,
+  .dcard:active,
+  .cv:active {
+    transform: scale(0.97);
+    filter: brightness(1.15);
+    transition: transform 0.05s;
+  }
+}
+@media (max-width: 640px) {
+  /* cards off the screen cost nothing until you scroll to them, so big collections stay quick to tap around.
+     The padding leaves room for the count badge and foil glow, which are cut off at the edge otherwise. */
+  #grid .card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 260px;
+    padding: 9px;
+    margin: -9px;
   }
 }
