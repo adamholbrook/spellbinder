@@ -94,3 +94,70 @@ test("a 2–2 game night with a friend unlocks Game night and Dead heat", async 
   expect(got).toEqual(expect.arrayContaining(["gnight", "deadheat", "mates", "revenge"]));
   expect(got).not.toContain("marathon");
 });
+
+test.describe("re-ordering a night's games", () => {
+  const night = [
+    g("a1", "2026-12-22", [P("Adam", { uid: ME, won: true }), P("Chris", { uid: CHRIS })], "one"),
+    g("a2", "2026-12-22", [P("Adam", { uid: ME }), P("Chris", { uid: CHRIS, won: true })], "two"),
+    g("a3", "2026-12-22", [P("Adam", { uid: ME, won: true }), P("Chris", { uid: CHRIS })], "three"),
+  ];
+  // Chris logged a2 as well, plus one game only he logged
+  const his = [{ ...night[1], id: "b2" }, g("b9", "2026-12-22", [P("Chris", { uid: CHRIS }), P("Adam", { uid: ME })], "his draw")];
+  const notes = page => page.locator(".vnote").allTextContents();
+
+  test("arrows move a game, Cancel keeps the old order, Save order sticks and leaves the games themselves alone", async ({ page }) => {
+    await setup(page, { games: [...night.map(x => row(ME, x)), ...his.map(x => row(CHRIS, x))] });
+    await expect(page.locator(".vnote")).toHaveCount(4);
+    expect(await notes(page)).toEqual(["his draw", "three", "two", "one"]); // newest at the top
+    const before = JSON.stringify(page.sb.T.games.filter(r => r.data.players));
+
+    await page.click("[data-gore]");
+    await expect(page.locator(".orow")).toHaveCount(4);
+    await expect(page.locator(".orow").first().locator('[data-omv="1"]')).toBeDisabled();
+    await page.locator('.orow[data-oid="a1"] [data-omv="1"]').click();
+    await page.click("[data-ocancel]");
+    expect(await notes(page)).toEqual(["his draw", "three", "two", "one"]);
+
+    await page.click("[data-gore]");
+    const first = page.locator('.orow[data-oid="a1"]');
+    for (let i = 0; i < 3; i++) await first.locator('[data-omv="1"]').click(); // all the way up: it was the decider
+    await expect(first.locator(".onum")).toHaveText("4");
+    await expect(first.locator('[data-omv="-1"]')).toBeFocused(); // up has run out, so focus moves to down
+    await page.locator('.orow[data-oid="b9"] [data-omv="-1"]').click(); // Chris's own game moves too
+    await page.click("[data-osave]");
+    await expect(page.locator(".olist")).toHaveCount(0);
+    expect(await notes(page)).toEqual(["one", "three", "his draw", "two"]);
+    await expect(page.locator(".vgame").first()).toContainText("Game 4");
+    expect(JSON.stringify(page.sb.T.games.filter(r => r.data.players))).toBe(before);
+
+    // survives a reload from the account, and streaks follow the new order: two wins to finish the night
+    await page.reload();
+    await page.waitForFunction(() => user);
+    await page.click("#playBtn");
+    await expect(page.locator(".vnote")).toHaveCount(4);
+    expect(await notes(page)).toEqual(["one", "three", "his draw", "two"]);
+    expect(await page.evaluate(() => gameStats(allGames()).streak)).toBe("2 wins");
+  });
+
+  test("a friend's re-order shows up for you, and a game they can't see keeps its place", async ({ page }) => {
+    const solo = g("a4", "2026-12-22", [P("Adam", { uid: ME }), P("Simon", { won: true })], "simon");
+    const order = { id: "order:2026-12-22", kind: "order", date: "2026-12-22", at: 5, ids: [["b9"], ["a3"], ["b2", "a2"], ["a1"]] };
+    await setup(page, { games: [...[...night, solo].map(x => row(ME, x)), ...his.map(x => row(CHRIS, x)), { user_id: CHRIS, id: order.id, data: order }] });
+    await expect(page.locator(".vnote")).toHaveCount(5);
+    expect(await notes(page)).toEqual(["one", "simon", "two", "three", "his draw"]);
+  });
+
+  test("dragging the handle moves a game", async ({ page }) => {
+    await setup(page, { games: night.map(x => row(ME, x)) });
+    await page.click("[data-gore]");
+    const h = await page.locator('.orow[data-oid="a1"] .ohand').boundingBox(), top = await page.locator('.orow[data-oid="a3"]').boundingBox();
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2, h.y - 20, { steps: 4 });
+    await page.mouse.move(h.x + h.width / 2, top.y + 8, { steps: 6 });
+    await page.mouse.up();
+    await page.click("[data-osave]");
+    await expect(page.locator(".olist")).toHaveCount(0);
+    expect(await notes(page)).toEqual(["one", "three", "two"]);
+  });
+});

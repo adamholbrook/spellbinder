@@ -282,9 +282,11 @@ addEventListener("resize", () => {
 
 /* Game log: signed in → Supabase "games" table; otherwise this browser only */
 const today = () => new Date().toLocaleDateString("en-CA");
-let G = { mine: [], friends: [], loaded: false, err: "" },
+let G = { mine: [], friends: [], orders: [], loaded: false, err: "" },
   GF = null,
-  GKEY = "spellbinder.games";
+  GO = null /* the night being re-ordered: { date, ids } with the first game played first */,
+  GKEY = "spellbinder.games",
+  GOKEY = "spellbinder.gameorder";
 const pkey = p =>
   p.uid
     ? "u:" + p.uid
@@ -307,6 +309,51 @@ function cleanGame(g) {
     })),
   };
 }
+/* The order games were played in on a night. By default that's the order they were logged; re-ordering saves a small row of
+   its own ("order:<date>") rather than touching the games, so it also works for games a friend logged. Each entry lists
+   every id a game goes by, because two friends can each have logged it. The most recent re-order wins. */
+function cleanOrder(o) {
+  if (!o || o.kind !== "order" || !Array.isArray(o.ids)) return null;
+  return {
+    id: "order:" + String(o.date || ""),
+    kind: "order",
+    date: String(o.date || ""),
+    at: +o.at || 0,
+    ids: o.ids
+      .filter(Array.isArray)
+      .slice(0, 100)
+      .map(k => k.slice(0, 6).map(x => String(x).slice(0, 64))),
+  };
+}
+async function saveOrder(date, ids) {
+  const o = cleanOrder({ kind: "order", date, at: Date.now(), ids });
+  if (db && user) ok(await db.from("games").upsert({ user_id: user.id, id: o.id, data: o }));
+  G.orders = G.orders.filter(x => x.by || x.id !== o.id).concat(o);
+  if (!db || !user) lsSet(GOKEY, JSON.stringify(G.orders));
+  setTimeout(queueBadges, 50);
+}
+const byLogged = (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
+  byPlayed = (a, b) => a.date.localeCompare(b.date) || (a.seq || 0) - (b.seq || 0) || a.id.localeCompare(b.id);
+/* Number each night's games. An order only shuffles the games it knows about among the places they already hold, so a game
+   logged later, or one the friend who re-ordered can't see, stays where it was. */
+function numberGames(games) {
+  const nights = new Map();
+  for (const g of games.slice().sort(byLogged)) {
+    if (!nights.has(g.date)) nights.set(g.date, []);
+    nights.get(g.date).push(g);
+  }
+  for (const o of G.orders.slice().sort((a, b) => a.at - b.at)) {
+    const gs = nights.get(o.date);
+    if (!gs) continue;
+    const pos = new Map(o.ids.flatMap((k, i) => k.map(id => [id, i]))),
+      at = g => [g.id, ...(g.alts || [])].map(id => pos.get(id)).find(x => x != null),
+      slots = gs.map((g, i) => (at(g) != null ? i : -1)).filter(i => i >= 0),
+      known = slots.map(i => gs[i]).sort((a, b) => at(a) - at(b));
+    slots.forEach((i, k) => (gs[i] = known[k]));
+  }
+  for (const gs of nights.values()) gs.forEach((g, i) => (g.seq = i + 1));
+  return games;
+}
 async function loadGames() {
   G.err = "";
   if (!db || !user) {
@@ -315,18 +362,27 @@ async function loadGames() {
     } catch (e) {
       G.mine = [];
     }
+    try {
+      G.orders = (JSON.parse(lsGet(GOKEY) || "[]") || []).map(cleanOrder).filter(Boolean);
+    } catch (e) {
+      G.orders = [];
+    }
     G.friends = [];
     G.loaded = true;
     return;
   }
   try {
     if (!FR.names[user.id]) await loadFriends().catch(() => {});
-    G.mine = (await all("games", "id,data", user.id, "id")).map(r => cleanGame(r.data)).filter(Boolean);
+    const rows0 = await all("games", "id,data", user.id, "id");
+    G.mine = rows0.map(r => cleanGame(r.data)).filter(Boolean);
+    G.orders = rows0.map(r => cleanOrder(r.data)).filter(Boolean);
     G.friends = [];
     for (const f of new Set([...FR.in])) {
       try {
         const rows = await all("games", "id,data", f, "id");
         for (const r of rows) {
+          const o = cleanOrder(r.data);
+          if (o) G.orders.push({ ...o, by: f });
           const g = cleanGame(r.data);
           if (g && g.players.some(p => p.uid === user.id)) {
             g.by = f;
@@ -392,21 +448,25 @@ const gSig = g =>
     .join(",");
 function allGames() {
   const mine = new Map(G.mine.map(g => [gSig(g), g])),
-    out = G.mine.map(g => ({ ...g, also: "" }));
-  for (const g of G.friends) {
+    out = G.mine.map(g => ({ ...g, also: "", alts: [], from: [] }));
+  for (const g of G.friends.slice().sort(byLogged)) {
     const k = gSig(g);
     if (mine.has(k)) {
-      const m = out.find(x => gSig(x) === k);
-      if (m) m.also = g.by;
+      /* the same pairing and result can happen twice in a night: match first with first, second with second */
+      const same = out.filter(x => x.from && gSig(x) === k).sort(byLogged),
+        m = same.find(x => !x.from.includes(g.by)) || same[0];
+      if (m) {
+        m.also = g.by;
+        m.alts.push(g.id);
+        m.from.push(g.by);
+      }
     } else out.push(g);
   }
-  return out;
+  return numberGames(out);
 }
 function gameStats(games) {
   const me = meKey(),
-    mine = games
-      .filter(g => g.players.some(p => pkey(p) === me))
-      .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    mine = games.filter(g => g.players.some(p => pkey(p) === me)).sort(byPlayed);
   const res = g => {
     const p = g.players.find(p => pkey(p) === me);
     return g.players.some(x => x.won) ? (p.won ? "W" : "L") : "D";
@@ -626,6 +686,77 @@ function gameCard(g, num) {
     <div class="vfoot"><span class="meta">Game ${num}${g.format ? " · " + esc(g.format) : ""}${r ? ` · <b class="${r === "W" ? "up" : r === "L" ? "down" : ""}">${{ W: "Win", L: "Loss", D: "Draw" }[r]}</b>` : ""} · ${g.by ? `logged by ${esc(FR.names[g.by] || "a friend")}` : "logged by you"}${g.also ? ` · ${esc(FR.names[g.also] || "a friend")} logged it too` : ""}</span>
     ${g.by ? '<span class="meta">Read only</span>' : `<span class="acts"><button type="button" data-ge="${esc(g.id)}">Edit</button><button type="button" data-gd="${esc(g.id)}">Delete</button></span>`}</div>${g.note ? `<div class="vnote">${esc(g.note)}</div>` : ""}</article>`;
 }
+/* Re-ordering a night: short rows, latest game at the top like the log itself. Drag the handle, or use the arrows. */
+function orderList(gs) {
+  const rows = GO.ids
+    .map(id => gs.find(g => g.id === id))
+    .filter(Boolean)
+    .reverse();
+  const line = g => {
+    const w = g.players.filter(p => p.won).map(pName),
+      l = g.players.filter(p => !p.won).map(pName),
+      dk = g.players.filter(p => p.deck).map(p => p.deck);
+    return `<span class="ot"><b>${w.length ? `${esc(w.join(" & "))} beat ${esc(l.join(", "))}` : `${esc(l.join(" & "))} drew`}</b>${dk.length ? `<span class="meta">${esc(dk.join(" vs "))}</span>` : ""}</span>`;
+  };
+  return `<div class="gorder"><p class="meta">Put them in the order you played them: first game at the bottom, last at the top.</p><ol class="olist" id="gOrd">${rows
+    .map(
+      (g, i) =>
+        `<li class="orow" data-oid="${esc(g.id)}"><span class="ohand" aria-hidden="true">⠿</span><span class="onum">${rows.length - i}</span>${line(g)}<span class="oarr"><button type="button" data-omv="1" aria-label="Move game ${rows.length - i} up"${i ? "" : " disabled"}>↑</button><button type="button" data-omv="-1" aria-label="Move game ${rows.length - i} down"${i < rows.length - 1 ? "" : " disabled"}>↓</button></span></li>`
+    )
+    .join(
+      ""
+    )}</ol><div class="row"><button type="button" class="primary" data-osave="1">Save order</button><button type="button" data-ocancel="1">Cancel</button></div></div>`;
+}
+/* read the rows back off the page (after a drag), then renumber them in place */
+function readOrder() {
+  const li = [...document.querySelectorAll("#gOrd .orow")];
+  GO.ids = li.map(x => x.dataset.oid).reverse();
+  li.forEach((x, i) => {
+    const n = li.length - i,
+      [up, dn] = x.querySelectorAll("[data-omv]");
+    x.querySelector(".onum").textContent = n;
+    up.disabled = !i;
+    dn.disabled = i === li.length - 1;
+    up.setAttribute("aria-label", `Move game ${n} up`);
+    dn.setAttribute("aria-label", `Move game ${n} down`);
+  });
+}
+$("logView").addEventListener("pointerdown", e => {
+  const h = e.target.closest(".ohand");
+  if (!h || e.button) return;
+  e.preventDefault();
+  const row = h.closest(".orow"),
+    list = row.parentElement;
+  let y0 = e.clientY;
+  row.classList.add("drag");
+  const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      row.style.transform = `translateY(${ev.clientY - y0}px)`;
+      /* swap with a neighbour once the finger passes its middle, and keep the row under the finger */
+      for (;;) {
+        const pv = row.previousElementSibling,
+          nx = row.nextElementSibling,
+          top = row.offsetTop;
+        if (pv && ev.clientY < pv.getBoundingClientRect().top + pv.offsetHeight / 2) pv.before(row);
+        else if (nx && ev.clientY > nx.getBoundingClientRect().top + nx.offsetHeight / 2) nx.after(row);
+        else break;
+        y0 += row.offsetTop - top;
+        row.style.transform = `translateY(${ev.clientY - y0}px)`;
+      }
+    },
+    end = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", end);
+      document.removeEventListener("pointercancel", end);
+      row.classList.remove("drag");
+      row.style.transform = "";
+      if (GO && list.isConnected) readOrder();
+    };
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+});
 async function drawLog() {
   const v = $("logView");
   if (!G.loaded) {
@@ -637,7 +768,7 @@ async function drawLog() {
       "<p class=\"meta\">The game log isn't set up yet. Run games.sql in the Supabase SQL Editor (it's in the repo), then reopen this.</p>";
     return;
   }
-  const all_ = allGames().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)),
+  const all_ = allGames().sort((a, b) => byPlayed(b, a)),
     st = gameStats(all_),
     pct = st.n ? Math.round((st.w / st.n) * 100) : 0;
   const chips =
@@ -743,17 +874,16 @@ async function drawLog() {
   }
   const nightHtml = [...nights]
     .map(([d, gs]) => {
-      const asc = gs.slice().sort((a, b) => a.id.localeCompare(b.id)),
-        ns = gameStats(gs),
+      const ns = gameStats(gs),
         opp = [...new Set(gs.flatMap(g => g.players.filter(p => pkey(p) !== meKey()).map(pName)))];
-      return `<section class="gnight"><div class="nhead"><div><span class="nday">${esc(longDate(d))}</span> <span class="meta">· ${plural(gs.length, "game")}${opp.length ? " with " + esc(opp.slice(0, 3).join(", ")) + (opp.length > 3 ? " and others" : "") : ""}</span></div>${ns.n > 1 ? `<span class="nrec">Night: ${ns.w}–${ns.l}${ns.n - ns.w - ns.l ? "–" + (ns.n - ns.w - ns.l) : ""}</span>` : ""}</div>
+      return `<section class="gnight"><div class="nhead"><div><span class="nday">${esc(longDate(d))}</span> <span class="meta">· ${plural(gs.length, "game")}${opp.length ? " with " + esc(opp.slice(0, 3).join(", ")) + (opp.length > 3 ? " and others" : "") : ""}</span></div><span class="row nact">${ns.n > 1 ? `<span class="nrec">Night: ${ns.w}–${ns.l}${ns.n - ns.w - ns.l ? "–" + (ns.n - ns.w - ns.l) : ""}</span>` : ""}${gs.length > 1 && !(GO && GO.date === d) ? `<button type="button" class="nre" data-gore="${esc(d)}" aria-label="Reorder the games on ${esc(longDate(d))}">⇅ Reorder</button>` : ""}</span></div>
       ${(() => {
         const mv = nightMvp(gs);
         return mv
           ? `<div class="nmvp">🏅 Night MVP: <b>${mv.who.map(x => esc(x.name)).join(" &amp; ")}</b> · ${plural(mv.w, "win")}</div>`
           : "";
       })()}
-      <div class="nline">${gs.map(g => gameCard(g, asc.indexOf(g) + 1)).join("")}</div></section>`;
+      ${GO && GO.date === d ? orderList(gs) : `<div class="nline">${gs.map(g => gameCard(g, g.seq)).join("")}</div>`}</section>`;
     })
     .join("");
   v.innerHTML = `<datalist id="gNames">${nameList()
@@ -888,6 +1018,49 @@ $("logView").addEventListener("click", async e => {
     drawLog();
     return;
   }
+  if (b.dataset.gore != null) {
+    const y = $("logView").scrollTop,
+      gs = allGames()
+        .filter(g => g.date === b.dataset.gore)
+        .sort(byPlayed);
+    GO = { date: b.dataset.gore, ids: gs.map(g => g.id) };
+    await drawLog();
+    $("logView").scrollTop = y;
+    $("gOrd")?.closest(".gnight").scrollIntoView({ block: "nearest" });
+    return;
+  }
+  if (b.dataset.omv) {
+    const row = b.closest(".orow"),
+      up = b.dataset.omv === "1";
+    if (up) row.previousElementSibling?.before(row);
+    else row.nextElementSibling?.after(row);
+    readOrder();
+    /* keep focus on the row, on the other arrow if this one has just run out */
+    (b.disabled ? row.querySelector("[data-omv]:not(:disabled)") : b)?.focus();
+    return;
+  }
+  if (b.dataset.osave || b.dataset.ocancel) {
+    const y = $("logView").scrollTop;
+    if (b.dataset.osave) {
+      b.disabled = true;
+      try {
+        const by = new Map(allGames().map(g => [g.id, g]));
+        await saveOrder(
+          GO.date,
+          GO.ids.map(id => [id, ...(by.get(id)?.alts || [])])
+        );
+        toast("Order saved");
+      } catch (x) {
+        b.disabled = false;
+        toast(x.message || "Couldn't save the order.");
+        return;
+      }
+    }
+    GO = null;
+    await drawLog();
+    $("logView").scrollTop = y;
+    return;
+  }
   if (b.dataset.ge) {
     const g = G.mine.find(x => x.id === b.dataset.ge);
     if (g) {
@@ -932,6 +1105,7 @@ $("playTabs").onclick = e => {
   if (b) setPT(b.dataset.pt);
 };
 $("playBtn").onclick = () => {
+  GO = null;
   G.loaded = false;
   if (!D.loaded) loadDecks().catch(() => {});
   if (L.p[0] && /^you$/i.test(L.p[0].name) && user) {
@@ -1180,9 +1354,7 @@ function openWrapped(allG) {
     me = meKey(),
     games = allG.filter(g => g.date.startsWith(yr)),
     st = gameStats(games),
-    mine = games
-      .filter(g => g.players.some(p => pkey(p) === me))
-      .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    mine = games.filter(g => g.players.some(p => pkey(p) === me)).sort(byPlayed);
   let run = 0,
     best = 0;
   for (const g of mine) {

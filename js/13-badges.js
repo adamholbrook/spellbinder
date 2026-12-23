@@ -278,9 +278,7 @@ function badgeCtx() {
   }
   const games = allGames(),
     me = meKey(),
-    mine = games
-      .filter(g => g.players.some(p => pkey(p) === me))
-      .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    mine = games.filter(g => g.players.some(p => pkey(p) === me)).sort(byPlayed);
   let wins = 0,
     run = 0,
     bestRun = 0,
