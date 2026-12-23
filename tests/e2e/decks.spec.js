@@ -409,3 +409,34 @@ test("adding card after card: the search box is ready for the next name after ev
   await page.keyboard.press("Enter"); // nothing matches, nothing happens
   expect(Object.keys(await deck())).toHaveLength(4);
 });
+
+test("deck list shows what each card is worth, at your own copies' prices, with a total and a sort by value", async ({ page }) => {
+  const W = (name, o) => sfCard({ name, colors: ["W"], type: "Creature — Angel", cmc: 3, ...o });
+  const serra = W("Serra Angel", { eur: 2 }), land = sfCard({ name: "Fancy Land", type: "Land", colors: [], cmc: 0, eur: 5 });
+  await world(page, { scryfall: new FakeScryfall({ cards: [] }) });
+  await openApp(page, { items: [item(W("Cheap Angel", { eur: 1 }), { qty: 2 }), item(serra, { qty: 2 }), item(serra, { finish: "foil" }), item(land), item(sfCard({ name: "Unpriced", colors: ["W"], type: "Instant", prices: { eur: null, eur_foil: null } }))] });
+  await page.click("#deckBtn");
+  await page.click('[data-pc="W"]');
+  await page.click("#dkBlank");
+  await page.evaluate(() => {
+    const add = (name, n) => DK.cards.push({ name, cid: S.items.find(i => i.card.name === name).card.id, n, why: "" });
+    add("Cheap Angel", 2); add("Serra Angel", 3); add("Fancy Land", 1); add("Unpriced", 1);
+    drawDeck();
+  });
+  const row = n => page.locator(".hasval", { hasText: n }).locator(".dval"), names = () => page.locator(".hasval .t b").allTextContents();
+  const v = await page.evaluate(() => { const f = (n, fin) => { const i = S.items.find(x => x.card.name === n && x.finish === fin); return calc(i).value / i.qty; }; return { serra: f("Serra Angel", "nonfoil"), foil: f("Serra Angel", "foil"), cheap: f("Cheap Angel", "nonfoil"), land: f("Fancy Land", "nonfoil") }; });
+  const gbp = x => "£" + x.toFixed(2);
+  expect(v.foil).toBeGreaterThan(v.serra);
+  await expect(row("Serra Angel")).toHaveText(`${gbp(v.foil)}all 3: ${gbp(v.foil + 2 * v.serra)}`); // one foil and two regulars, not three foils
+  await expect(row("Cheap Angel")).toHaveText(`${gbp(v.cheap)}all 2: ${gbp(2 * v.cheap)}`);
+  await expect(row("Unpriced")).not.toContainText("£");
+  await expect(page.locator(".dworthbar p")).toContainText(`Deck value ${gbp(v.foil + 2 * v.serra + 2 * v.cheap + v.land)}`);
+  expect((await names())[0]).toBe("Cheap Angel"); // grouped by type to begin with
+
+  await page.click('[data-dsort="value"]');
+  await expect(page.locator('[data-dsort="value"]')).toBeFocused();
+  const each = { "Serra Angel": v.foil, "Fancy Land": v.land, "Cheap Angel": v.cheap };
+  const want = Object.keys(each).sort((a, b) => each[b] - each[a]);
+  expect(await names()).toEqual([...want, "Unpriced"]); // dearest card first, lands included, no price last
+  await expect(page.locator(".dworthbar p")).toContainText(`most valuable: ${want[0]}`);
+});

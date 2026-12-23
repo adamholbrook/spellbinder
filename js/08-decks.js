@@ -19,6 +19,8 @@ const DKEY = "spellbinder.decks";
    fetched from Scryfall into DCARD when the deck opens, and "owned / need" is worked out live from your collection. */
 const DCARD = new Map();
 let DKV = lsGet("spellbinder.deckView") === "curve" ? "curve" : "list",
+  DKSORT =
+    lsGet("spellbinder.deckSort") === "value" ? "value" : "type" /* list view: grouped by type, or dearest first */,
   DKSEL = "",
   dkFetching = false;
 const maxCopies = (d, c) => (c && isBasic(c) ? 99 : d.size === 100 ? 1 : 4);
@@ -484,9 +486,27 @@ const shortBy = (name, n, owned) => {
   if (!owned && w === k) return `⭐ On your wishlist · need ${k}`;
   return `${owned ? `You own ${owned} · need ${k} more` : `You don't own this yet · need ${k}`}${w ? ` · ⭐ ${w === k ? "" : w + " "}on your wishlist` : ""}`;
 };
+/* What a card in a deck is worth. `best` is its most valuable copy, `sum` all n of them: the copies you own at their own
+   prices (finish and condition included), then today's regular price for any you'd still need. */
+function deckWorth(name, n, c) {
+  const vals = own()
+    .filter(i => fname(i.card.name) === fname(name))
+    .flatMap(i => Array(Math.min(n, +i.qty || 1)).fill(eachOf(i, calc(i))))
+    .sort((a, b) => (b ?? -1) - (a ?? -1))
+    .slice(0, n);
+  const mkt = c ? (unit(c, c.finishes?.includes("nonfoil") ? "nonfoil" : c.finishes?.[0])?.v ?? null) : null;
+  while (vals.length < n) vals.push(mkt);
+  const known = vals.filter(v => v != null);
+  return {
+    n,
+    best: known.length ? Math.max(...known) : null,
+    sum: known.length ? known.reduce((a, v) => a + v, 0) : null,
+  };
+}
+const valTxt = w => `<b>${gbp(w.best)}</b>${w.n > 1 && w.sum != null ? `<span>all ${w.n}: ${gbp(w.sum)}</span>` : ""}`;
 const dRow = (r, ctl, k) => {
   const c = r.c;
-  return `<div class="drow${!r.x || r.n > r.x.owned ? " warn need" : ""}">${c && c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<button type="button" class="t" data-dz="${k}"><b>${esc(r.name)}</b><span class="why">${!r.x && !r.n ? "Not in your collection" : r.n > (r.x?.owned || 0) ? shortBy(r.name, r.n, r.x?.owned || 0) : esc(r.why || "")}${c ? `${!r.x || r.n > r.x.owned || r.why ? " · " : ""}${+c.cmc || 0} mana` : ""}</span></button>${ctl}</div>`;
+  return `<div class="drow${!r.x || r.n > r.x.owned ? " warn need" : ""}${r.val ? " hasval" : ""}">${c && c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<button type="button" class="t" data-dz="${k}"><b>${esc(r.name)}</b><span class="why">${!r.x && !r.n ? "Not in your collection" : r.n > (r.x?.owned || 0) ? shortBy(r.name, r.n, r.x?.owned || 0) : esc(r.why || "")}${c ? `${!r.x || r.n > r.x.owned || r.why ? " · " : ""}${+c.cmc || 0} mana` : ""}</span></button>${r.val ? `<span class="dval">${valTxt(r.val)}</span>` : ""}${ctl}</div>`;
 };
 function drawDeck() {
   const v = $("deckView"),
@@ -636,9 +656,21 @@ function drawDeck() {
         ],
     P = pool(),
     NE = deckNeeds(d);
-  const sec = (title, rows) =>
-    rows.length
-      ? `<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a, r) => a + r.n, 0)})</span></h3>${rows.map(r => dRow(r, `<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n < maxCopies(d, r.c) ? "" : " disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one copy to the sideboard (it stays in the deck list)" aria-label="Move one ${esc(r.name)} to the sideboard">Sideboard</button></span>`, "d:" + d.cards.findIndex(c => c.name === r.name))).join("")}</div>`
+  const lrow = r =>
+      dRow(
+        r,
+        `<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n < maxCopies(d, r.c) ? "" : " disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one copy to the sideboard (it stays in the deck list)" aria-label="Move one ${esc(r.name)} to the sideboard">Sideboard</button></span>`,
+        "d:" + d.cards.findIndex(c => c.name === r.name)
+      ),
+    sec = (title, rows) =>
+      rows.length
+        ? `<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a, r) => a + r.n, 0)})</span></h3>${rows.map(lrow).join("")}</div>`
+        : "";
+  I.rows.forEach(r => (r.val = deckWorth(r.name, r.n, r.c)));
+  const byVal = I.rows.slice().sort((a, b) => (b.val.best ?? -1) - (a.val.best ?? -1) || a.name.localeCompare(b.name)),
+    dear = byVal.filter(r => r.val.best != null),
+    worthBar = I.rows.length
+      ? `<div class="dworthbar"><p>Deck value <b>${gbp(dear.reduce((a, r) => a + r.val.sum, 0))}</b>${dear.length ? ` · most valuable: <b>${esc(dear[0].name.split(" // ")[0])}</b>` : ""} <span class="meta">(basic lands not counted)</span></p><div class="seg" role="group" aria-label="Sort the list"><button type="button" data-dsort="type" aria-pressed="${DKSORT === "type"}">By type</button><button type="button" data-dsort="value" aria-pressed="${DKSORT === "value"}">By value</button></div></div>`
       : "";
   const cre = I.rows.filter(r => r.c && /\bCreature\b/.test(r.c.type) && !isLand(r.c)),
     sp = I.rows.filter(r => !(r.c && (/\bCreature\b/.test(r.c.type) || isLand(r.c))));
@@ -686,8 +718,8 @@ function drawDeck() {
     ${
       DKV === "curve"
         ? curveView(d, I, P)
-        : `${sec("Creatures", cre)}${sec("Spells", sp)}
-    <div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${I.lrows.map(r => dRow(r, `<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n < maxCopies(d, r.c) ? "" : " disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one copy to the sideboard (it stays in the deck list)" aria-label="Move one ${esc(r.name)} to the sideboard">Sideboard</button></span>`, "d:" + d.cards.findIndex(c => c.name === r.name))).join("")}${"WUBRG"
+        : `${worthBar}${DKSORT === "value" ? sec("Cards by value", byVal) : `${sec("Creatures", cre)}${sec("Spells", sp)}`}
+    <div class="dsec"><h3>${DKSORT === "value" ? "Basic lands" : "Lands"} <span class="meta">(${DKSORT === "value" ? Object.values(d.lands).reduce((a, b) => a + b, 0) : I.lands})</span></h3>${DKSORT === "value" ? "" : I.lrows.map(lrow).join("")}${"WUBRG"
       .split("")
       .filter(c => d.cols.includes(c) || d.lands[c])
       .map(
@@ -909,10 +941,17 @@ function sideHtml(d, P) {
         c = cardOf(o, P),
         own_ = x ? x.owned : 0;
       return dRow(
-        { name: o.name, x, c, n: o.n, why: own_ ? `You own ${own_}` : "You don't own this yet" },
+        {
+          name: o.name,
+          x,
+          c,
+          n: o.n,
+          why: own_ ? `You own ${own_}` : "You don't own this yet",
+          val: deckWorth(o.name, o.n, c),
+        },
         `<span class="qc"><button type="button" data-dsrm="${esc(o.name)}" aria-label="One fewer">−</button><span>${o.n}</span><button type="button" data-dmain="${esc(o.name)}">Swap in</button></span>`,
         "s:" + k
-      ).replace('class="drow warn need"', own_ ? 'class="drow"' : 'class="drow need"');
+      ).replace('class="drow warn need', own_ ? 'class="drow' : 'class="drow need');
     })
     .join("")}</div>`;
 }
@@ -1293,6 +1332,13 @@ $("deckView").addEventListener("click", async e => {
     if (ds.cover) d.cover = ds.cover;
     else delete d.cover; // back to the automatic pick
     drawKeep(); // part of the deck: Save changes keeps it, Reset undoes it
+    return;
+  }
+  if (ds.dsort) {
+    DKSORT = ds.dsort;
+    lsSet("spellbinder.deckSort", DKSORT);
+    drawKeep();
+    $("deckView").querySelector(`[data-dsort="${DKSORT}"]`)?.focus({ preventScroll: true });
     return;
   }
   if (ds.dview) {

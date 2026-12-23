@@ -4456,3 +4456,51 @@ dialog.scrolled > .dh {
     display: none;
   }
 }
+/* what each card in a deck is worth */
+.drow.hasval {
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+}
+.dval {
+  display: grid;
+  justify-items: end;
+  min-width: 64px;
+  margin-right: 8px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.dval b {
+  font-size: 15px;
+  color: var(--fg);
+}
+.dworthbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+}
+.dworthbar p {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  /* no room beside the buttons: the value sits above them */
+  .drow.hasval {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+  .drow.hasval > .ph,
+  .drow.hasval > img,
+  .drow.hasval > .t {
+    grid-row: span 2;
+  }
+  .drow.hasval > .qc {
+    grid-column: 3;
+  }
+  .dval {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    justify-content: flex-end;
+    margin: 0;
+  }
+}
