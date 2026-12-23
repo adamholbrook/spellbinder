@@ -12,7 +12,7 @@ test("main screens fit a phone without sideways scrolling", async ({ page }) => 
   expect(await noSideScroll(page)).toBe(true);
   for (const v of ["binder", "sets", "grid"]) { await page.selectOption("#view", v); expect(await noSideScroll(page)).toBe(true); }
 
-  for (const [btn, dlg] of [["#deckBtn", "#deckDlg"], ["#playBtn", "#playDlg"], ["#badgeBtn", "#badgeDlg"]]) {
+  for (const [btn, dlg] of [["#deckBtn", "#deckDlg"], ["#playBtn", "#playDlg"], ["#logBtn", "#playDlg"], ["#badgeBtn", "#badgeDlg"]]) {
     await page.click(btn);
     await expect(page.locator(dlg)).toBeVisible();
     expect(await page.locator(dlg).evaluate(d => d.scrollWidth <= d.clientWidth + 1)).toBe(true);

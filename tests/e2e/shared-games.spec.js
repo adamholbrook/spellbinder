@@ -24,8 +24,7 @@ async function setup(page, { games = [], shares = [{ owner: ME, viewer: CHRIS },
   await world(page, { supabase: page.sb, scryfall: new FakeScryfall({ cards }) });
   await openApp(page);
   await signIn(page);
-  await page.click("#playBtn");
-  await page.click('[data-pt="log"]');
+  await page.click("#logBtn");
 }
 
 test("last night's games link to Chris in one tap, and nothing else about them changes", async ({ page }) => {
@@ -98,6 +97,12 @@ test("a 2–2 game night with a friend unlocks Game night and Dead heat", async 
   expect(got).not.toContain("marathon");
 });
 
+test("opening the log while games are still loading never shows a friend's games twice", async ({ page }) => {
+  await setup(page, { games: lastNight.map(x => row(CHRIS, { ...x, id: "c" + x.id })) });
+  await page.evaluate(() => Promise.all([loadGames(), loadGames(), loadGames()]));
+  expect(await page.evaluate(() => [G.friends.length, allGames().length])).toEqual([4, 4]);
+});
+
 test.describe("re-ordering a night's games", () => {
   const night = [
     g("a1", "2026-12-22", [P("Adam", { uid: ME, won: true }), P("Chris", { uid: CHRIS })], "one"),
@@ -137,7 +142,7 @@ test.describe("re-ordering a night's games", () => {
     // survives a reload from the account, and streaks follow the new order: two wins to finish the night
     await page.reload();
     await page.waitForFunction(() => user);
-    await page.click("#playBtn");
+    await page.click("#logBtn");
     await expect(page.locator(".vnote")).toHaveCount(4);
     expect(await notes(page)).toEqual(["one", "three", "his draw", "two"]);
     expect(await page.evaluate(() => gameStats(allGames()).streak)).toBe("2 wins");

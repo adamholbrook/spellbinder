@@ -52,8 +52,8 @@ test("decks: your decks tiles", async ({ page }) => {
 test("goldfish", async ({ page }) => {
   await open(page); await page.click("#deckBtn"); await page.click('[data-pc="W"]'); await page.click('[data-pc="R"]'); await page.click("#dkGo"); await page.click("#dkFish"); await shot(page, "goldfish");
 });
-test("game log", async ({ page }) => { await open(page); await page.click("#playBtn"); await page.click('[data-pt="log"]'); await shot(page, "game-log"); });
-test("wrapped", async ({ page }) => { await open(page); await page.click("#playBtn"); await page.click('[data-pt="log"]'); await page.click("#gWrap"); await shot(page, "wrapped"); });
+test("game log", async ({ page }) => { await open(page); await page.click("#logBtn"); await shot(page, "game-log"); });
+test("wrapped", async ({ page }) => { await open(page); await page.click("#logBtn"); await page.click("#gWrap"); await shot(page, "wrapped"); });
 test("combat helper", async ({ page }) => {
   await open(page); await page.click("#playBtn"); await page.click('[data-pt="combat"]');
   await page.locator('[data-cbs="att"] .cbn').fill("Serra Angel"); await page.locator('[data-cbs="att"] .cbn').press("Tab"); await expect(page.locator('[data-cbs="att"] img')).toBeVisible();

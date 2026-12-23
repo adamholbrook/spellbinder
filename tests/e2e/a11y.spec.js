@@ -18,7 +18,7 @@ const screens = {
   "deck curve view": async p => { await deck(p); await p.click('[data-dview="curve"]'); },
   "goldfish mulligan": async p => { await deck(p); await p.click("#dkFish"); await p.click("#fMull"); },
   "life counter + pod": async p => { await p.click("#playBtn"); await p.click('[data-pt="life"]'); await p.click("#lPodB"); },
-  "game log form": async p => { await p.click("#playBtn"); await p.click('[data-pt="log"]'); await p.click("#gNew"); },
+  "game log form": async p => { await p.click("#logBtn"); await p.click("#gNew"); },
   "combat helper": async p => { await p.click("#playBtn"); await p.click('[data-pt="combat"]'); },
   "badges": async p => { await p.click("#badgeBtn"); },
   "friends": async p => { await p.click("#friendsBtn"); await expect(p.locator("#fBody")).toBeVisible(); },

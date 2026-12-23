@@ -68,7 +68,8 @@ test("matchups, the monthly table, night MVP and Wrapped all come from the log",
     g("a3", day(0), [A({ deck: "Mono white" }), C({ deck: "Mono black", won: true })]),
     g("a4", day(0), [A({ deck: "Blue / Black" }), C({ deck: "Green", won: true })]),
   ]);
-  await page.click('[data-pt="log"]');
+  await page.click("#playDlg [data-close]");
+  await page.click("#logBtn");
   const mu = page.locator(".gcard table.mu");
   await expect(mu.locator("tr").first()).toContainText("Mono white");
   await expect(mu.locator("tr").first()).toContainText("vs Chris's");
@@ -90,7 +91,8 @@ test("new badges: night MVP, champion of a finished month, and a 3–0 matchup",
   const lm = lastMonth(), games = [];
   for (let i = 0; i < 5; i++) games.push(g("m" + i, lm, [A({ deck: "Mono white", won: true }), C({ deck: "Mono black" })]));
   await setup(page, games);
-  await page.click('[data-pt="log"]');
+  await page.click("#playDlg [data-close]");
+  await page.click("#logBtn");
   await page.waitForFunction(() => badgesReady && BG);
   await page.evaluate(() => checkBadges());
   const got = await page.evaluate(() => Object.keys(BG));

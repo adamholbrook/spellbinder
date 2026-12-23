@@ -1,4 +1,4 @@
-/* Play: life counter with pod mode, the game log (shared with friends), combat helper and Wrapped.
+/* Play: life counter with pod mode, the game log (shared with friends), combat simulator and Wrapped.
    Plain scripts loaded in order by index.html (no build step); they share one global scope. */
 /* Play: life counter and game log */
 const LCOL = ["#8f7bff", "#4fd69c", "#ffb86b", "#5ab0ff", "#ff7a85", "#e6d36b"];
@@ -192,14 +192,14 @@ $("lifeView").onclick = async e => {
         });
         L.first = null;
         saveL();
-        setPT("log");
+        setPT("log", true);
         return;
       } catch (x) {
         toast("Couldn't log it automatically, so check the details and save.");
       }
     }
     GF = { date: today(), format: fmt, players, note: "" };
-    setPT("log");
+    setPT("log", true);
     return;
   }
   if (b.dataset.rn != null) {
@@ -375,7 +375,10 @@ async function loadGames() {
     if (!FR.names[user.id]) await loadFriends().catch(() => {});
     const rows0 = await all("games", "id,data", user.id, "id");
     G.mine = rows0.map(r => cleanGame(r.data)).filter(Boolean);
-    G.orders = rows0.map(r => cleanOrder(r.data)).filter(Boolean);
+    /* gathered here and swapped in together at the end: two loads can overlap (signing in, then opening the log), and
+       adding to a shared list as they go would show a friend's games twice */
+    const orders = rows0.map(r => cleanOrder(r.data)).filter(Boolean),
+      friends = [];
     if (!D.loaded) {
       D.list = rows0
         .filter(r => r.id.startsWith("deck:"))
@@ -383,22 +386,23 @@ async function loadGames() {
         .filter(Boolean);
       D.loaded = true;
     }
-    G.friends = [];
     for (const f of new Set([...FR.in])) {
       try {
         const rows = await all("games", "id,data", f, "id");
         keepFriendDecks(f, rows);
         for (const r of rows) {
           const o = cleanOrder(r.data);
-          if (o) G.orders.push({ ...o, by: f });
+          if (o) orders.push({ ...o, by: f });
           const g = cleanGame(r.data);
           if (g && g.players.some(p => p.uid === user.id)) {
             g.by = f;
-            G.friends.push(g);
+            friends.push(g);
           }
         }
       } catch (e) {}
     }
+    G.orders = orders;
+    G.friends = friends;
   } catch (e) {
     G.err = /games|schema cache|42P01|PGRST20/.test((e.message || "") + (e.code || "")) ? "setup" : "load";
   }
@@ -902,7 +906,7 @@ async function drawLog() {
     .join(
       ""
     )}</datalist><datalist id="gFmts"><option value="Casual"><option value="Commander"><option value="Draft"><option value="Sealed"></datalist>
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0;font-family:var(--disp)">Game log</h2>${GF ? "" : `<span class="row">${all_.some(g => g.date.startsWith(today().slice(0, 4))) ? `<button type="button" id="gWrap">✨ Wrapped ${today().slice(0, 4)}</button>` : ""}<button type="button" class="primary" id="gNew">Log a game</button></span>`}</div>
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap">${GF ? "" : `<span class="row">${all_.some(g => g.date.startsWith(today().slice(0, 4))) ? `<button type="button" id="gWrap">✨ Wrapped ${today().slice(0, 4)}</button>` : ""}<button type="button" class="primary" id="gNew">Log a game</button></span>`}</div>
     ${!user || !db ? '<p class="meta">Not signed in, so games are saved in this browser only.</p>' : ""}${G.err === "load" ? '<p class="meta">Couldn\'t load games from your account. Check your connection.</p>' : ""}${links}${form}${board}
     <div class="glist">${nightHtml}</div>`;
   const f = $("gForm");
@@ -1100,20 +1104,26 @@ $("logView").addEventListener("click", async e => {
     }
   }
 });
-function setPT(t) {
+function setPT(t, fromLife) {
   if (!["life", "log", "combat"].includes(t)) t = "life";
   document.querySelectorAll("#playTabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.pt === t));
   $("lifeView").hidden = t !== "life";
   $("logView").hidden = t !== "log";
   $("combatView").hidden = t !== "combat";
-  lsSet("spellbinder.playTab", t);
+  /* the log is its own screen, opened from the main page; it only has a way back if a game just sent you here */
+  $("playTabs").hidden = t === "log";
+  $("logHead").hidden = t !== "log";
+  $("logBack").hidden = t !== "log" || !fromLife;
+  $("playDlg").setAttribute("aria-label", t === "log" ? "Game log" : "Play");
+  if (t !== "log") lsSet("spellbinder.playTab", t);
   t === "life" ? drawLife() : t === "log" ? drawLog() : drawCombat();
 }
 $("playTabs").onclick = e => {
   const b = e.target.closest("[data-pt]");
   if (b) setPT(b.dataset.pt);
 };
-$("playBtn").onclick = () => {
+$("logBack").onclick = () => setPT("life");
+function openPlay(t) {
   GO = null;
   G.loaded = false;
   if (!D.loaded) loadDecks().catch(() => {});
@@ -1123,10 +1133,12 @@ $("playBtn").onclick = () => {
     saveL();
   }
   $("playDlg").showModal();
-  setPT(lsGet("spellbinder.playTab") || "life");
-};
+  setPT(t);
+}
+$("playBtn").onclick = () => openPlay(lsGet("spellbinder.playTab") === "combat" ? "combat" : "life");
+$("logBtn").onclick = () => openPlay("log");
 
-/* Combat helper: an exact, rules-based answer to "what happens if I block with this?" for the common combat keywords.
+/* Combat simulator: an exact, rules-based answer to "what happens if I block with this?" for the common combat keywords.
    Cards are looked up on Scryfall for power, toughness and keywords; everything can be tweaked for pumps and counters. */
 const CKW = [
   "Flying",
