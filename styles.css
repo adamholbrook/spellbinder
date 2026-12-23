@@ -4357,3 +4357,28 @@ dialog.scrolled > .dh {
   width: fit-content;
   margin-bottom: 10px;
 }
+/* where a deck's cards may come from: any mix */
+.srcs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.srcb[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--raised));
+}
+.srcb span {
+  display: inline-block;
+  width: 1em;
+  color: var(--accent);
+  font-weight: 800;
+}
+/* text for screen readers only */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

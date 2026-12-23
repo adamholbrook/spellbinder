@@ -1,5 +1,7 @@
 // Friends: read-only sharing, comparing collections, and treating a friend's data as untrusted.
 const { test, expect } = require("@playwright/test");
+const { AxeBuilder } = require("@axe-core/playwright");
+const axe = async page => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze()).violations.map(v => [v.id, v.nodes[0].html])).toEqual([]);
 const { FakeScryfall, FakeSupabase, world, openApp, signIn } = require("../helpers/world");
 const { sfCard, item } = require("../helpers/cards");
 
@@ -114,6 +116,8 @@ test("cards a friend added since your last visit: the line opens them, stars wis
   await expect(page.locator(".nwsum")).toContainText("5 cards since you were last here · £42.00");
   await expect(page.locator(".nwnew")).toHaveCount(2);
   await expect(page.locator("#nwBody .tw", { hasText: "Serra Angel" })).toContainText("you own it");
+
+  await axe(page);
 
   // tap to enlarge and wishlist from there
   await page.locator("#nwBody .card").first().click();

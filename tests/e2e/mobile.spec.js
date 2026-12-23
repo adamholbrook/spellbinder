@@ -82,7 +82,7 @@ test("deck curve on a phone: one row per mana value, and tapping a card opens a 
   await world(page, { scryfall: new FakeScryfall({ cards: [peg] }) });
   await openApp(page, { items: [item(sfCard({ name: "Angel 0", colors: ["W"], type: "Creature — Angel", cmc: 2 }), { qty: 2 })] });
   await page.click("#deckBtn"); await page.click('[data-pc="W"]'); await page.click("#dkGo");
-  await page.click('[data-fill="any"]');
+  await page.click('.dfill [data-src="any"]'); await page.click("[data-fill]");
   await page.click('[data-dview="curve"]');
   expect(await page.locator(".cvwrap").evaluate(w => getComputedStyle(w).flexDirection)).toBe("column"); // rows, not 7 columns
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

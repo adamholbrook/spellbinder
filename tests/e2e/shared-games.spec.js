@@ -1,6 +1,8 @@
 // Shared game history between friends: picking friends as players, seeing games they logged,
 // never double-counting a game you both logged, and linking games typed before you were friends.
 const { test, expect } = require("@playwright/test");
+const { AxeBuilder } = require("@axe-core/playwright");
+const axe = async page => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze()).violations.map(v => [v.id, v.nodes[0].html])).toEqual([]);
 const { FakeSupabase, world, openApp, signIn } = require("../helpers/world");
 
 const ME = "u-me", CHRIS = "u-chris", EVE = "u-eve";
@@ -113,6 +115,7 @@ test.describe("re-ordering a night's games", () => {
 
     await page.click("[data-gore]");
     await expect(page.locator(".orow")).toHaveCount(4);
+    await axe(page);
     await expect(page.locator(".orow").first().locator('[data-omv="1"]')).toBeDisabled();
     await page.locator('.orow[data-oid="a1"] [data-omv="1"]').click();
     await page.click("[data-ocancel]");

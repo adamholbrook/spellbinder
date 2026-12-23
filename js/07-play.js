@@ -843,7 +843,7 @@ async function drawLog() {
       ${
         season.months.length
           ? `<div class="gcard"><div class="lbl" style="display:flex;justify-content:space-between;align-items:center;gap:8px">Table<select id="gSeason" aria-label="Season">${season.months.map(k => `<option value="${k}"${k === season.key ? " selected" : ""}>${monthName(k)}</option>`).join("")}<option value="all"${season.key === "all" ? " selected" : ""}>All time</option></select></div>
-        <table class="ltab"><tr><th></th><th>Player</th><th>W</th><th>P</th><th>🏅</th></tr>${season.rows
+        <table class="ltab"><tr><th><span class="sr">Place</span></th><th>Player</th><th>W</th><th>P</th><th>🏅</th></tr>${season.rows
           .slice(0, 8)
           .map(
             (r, i) =>

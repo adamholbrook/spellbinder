@@ -83,14 +83,15 @@ test.describe("cards you don't own", () => {
     // Take some cards out so it's short, then fill from the collection
     await page.evaluate(() => { DK.cards = DK.cards.slice(0, 3); drawDeck(); });
     await expect(page.locator(".dfill")).toBeVisible();
-    await page.click('[data-fill="own"]');
+    await page.click("[data-fill]");
     const afterOwn = await page.evaluate(() => ({ total: deckInfo(DK).total, missing: deckNeeds(DK).n }));
     expect(afterOwn.missing).toBe(0); // only your own cards, never more copies than you own
     expect(afterOwn.total).toBeGreaterThan(27 + 24 - 1);
 
     // A tiny collection can't fill a deck on its own; filling with cards you don't own does
     await page.evaluate(() => { DK.cards = []; drawDeck(); });
-    await page.click('[data-fill="any"]');
+    await page.click('.dfill [data-src="own"]'); // off
+    await page.click('.dfill [data-src="any"]'); await page.click("[data-fill]");
     await expect(page.locator(".dneed")).toContainText("4 cards missing", { timeout: 10000 }); // Scryfall calls are rate-limited
     const any = await page.evaluate(() => DK.cards.map(c => [c.name, c.n]));
     expect(any).toEqual([["Cheap Cleric", 2], ["Budget Pegasus", 2]]); // cheapest first, 2 copies each
@@ -134,7 +135,7 @@ test("a saved deck keeps cards you don't own, and fetches their details again af
   await world(page, { scryfall: sf });
   await openApp(page, { items: [item(sfCard({ name: "Angel 0", colors: ["W"], type: "Creature — Angel", cmc: 2 }), { qty: 2 })] });
   await page.click("#deckBtn"); await page.click('[data-pc="W"]'); await page.click("#dkGo");
-  await page.click('[data-fill="any"]');
+  await page.click('.dfill [data-src="any"]'); await page.click("[data-fill]");
   await expect(page.locator(".dneed")).toContainText("2 cards missing");
   await page.click("#dkSave");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("spellbinder.decks"))[0].cards.find(c => c.name === "Budget Pegasus"))).toMatchObject({ cid: peg.id, n: 2 });
@@ -310,4 +311,72 @@ test("blank deck: a card stays in Add cards after adding it (with its printings)
   await page.locator(".cv.sel .cvpm button", { hasText: "+" }).click();
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => $("deckView").scrollTop)).toBe(y0);
+});
+
+test.describe("mixing sources: collection, wishlist and cards you don't own", () => {
+  const W = o => sfCard({ colors: ["W"], type: "Creature — Angel", cmc: 2, eur: 1, ...o });
+  const items = () => [
+    item(W({ name: "Owned Angel" }), { qty: 2 }),
+    item(W({ name: "Both Angel", num: 7 }), { qty: 1 }), item(W({ name: "Both Angel", num: 8 }), { wish: true, qty: 2 }),
+    item(W({ name: "Wanted Angel", eur: 3 }), { wish: true, qty: 3 }),
+    item(W({ name: "Wanted Goblin", colors: ["R"] }), { wish: true }),
+  ];
+  const cheap = [W({ name: "Cheap Cleric", type: "Creature — Cleric", eur: 0.1 })];
+  const deck = page => page.evaluate(() => Object.fromEntries(DK.cards.map(c => [c.name, c.n])));
+  const only = async (page, ...on) => {
+    for (const k of ["own", "wish", "any"]) {
+      const b = page.locator(`#deckView [data-src="${k}"]`);
+      if (((await b.getAttribute("aria-pressed")) === "true") !== on.includes(k)) await b.click();
+    }
+  };
+  test.beforeEach(async ({ page }) => {
+    await world(page, { scryfall: new FakeScryfall({ cards: cheap }) });
+    await openApp(page, { items: items() });
+    await page.click("#deckBtn");
+    await page.click('[data-pc="W"]');
+  });
+
+  for (const [on, want] of [
+    [["own"], { "Owned Angel": 2, "Both Angel": 1 }],
+    [["wish"], { "Both Angel": 2, "Wanted Angel": 3 }],
+    [["own", "wish"], { "Owned Angel": 2, "Both Angel": 3, "Wanted Angel": 3 }], // 1 owned + 2 wanted = 3 to play with
+    [["wish", "any"], { "Both Angel": 2, "Wanted Angel": 3, "Cheap Cleric": 2 }],
+    [["own", "wish", "any"], { "Owned Angel": 2, "Both Angel": 3, "Wanted Angel": 3, "Cheap Cleric": 2 }],
+    [["any"], { "Cheap Cleric": 2 }],
+  ])
+    test(`build from ${on.join(" + ")}`, async ({ page }) => {
+      await only(page, ...on);
+      await page.click("#dkGo");
+      await expect(page.locator("#dkName")).toBeVisible();
+      expect(await deck(page)).toEqual(want); // never more copies than owned or wanted
+    });
+
+  test("nothing picked can't build; the choice is remembered; wishlist cards are marked and priced, not offered to the wishlist again", async ({ page }) => {
+    await only(page);
+    await expect(page.locator("#dkGo")).toBeDisabled();
+    await only(page, "own", "wish");
+    await page.reload();
+    await page.click("#deckBtn");
+    await expect(page.locator('[data-src="wish"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('[data-src="wish"]')).toContainText("Wishlist (6)");
+    await page.click('[data-pc="W"]');
+    await page.click("#dkGo");
+    await expect(page.locator(".dneed")).toContainText("5 cards missing · about £11.00 to finish · ⭐ all on your wishlist");
+    await expect(page.locator("[data-wishall]")).toHaveCount(0);
+    await expect(page.locator(".drow.need", { hasText: "Wanted Angel" })).toContainText("⭐ On your wishlist · need 3");
+    await expect(page.locator(".drow.need", { hasText: "Both Angel" })).toContainText("You own 1 · need 2 more · ⭐ on your wishlist");
+    // wanting one more than you've wishlisted offers just the difference
+    await page.locator('[data-dq="Wanted Angel"][data-d="1"]').click();
+    await expect(page.locator(".dneed")).toContainText("6 cards missing");
+    await page.click("[data-wishall]");
+    expect(await page.evaluate(() => wishes().find(i => i.card.name === "Wanted Angel").qty)).toBe(4);
+  });
+
+  test("Add cards lists your wishlist too, and a card added from there is a wishlist card in the deck", async ({ page }) => {
+    await page.click("#dkGo"); // from the collection only
+    await expect(page.locator("#dkPick")).toContainText("⭐ On your wishlist");
+    await expect(page.locator("#dkPick")).not.toContainText("Wanted Goblin"); // not this deck's colours
+    await page.getByRole("button", { name: "Add Wanted Angel from your wishlist" }).click();
+    await expect(page.locator(".drow.need", { hasText: "Wanted Angel" }).first()).toContainText("⭐ On your wishlist · need 1");
+  });
 });
