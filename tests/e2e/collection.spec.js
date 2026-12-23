@@ -156,7 +156,13 @@ test("you can see what you own before adding: on names, on each printing, and in
   await expect(page.locator("#status")).toContainText("You own 4 across 2 printings.");
 
   await page.locator("#prints .card", { hasText: "#754" }).click();
-  await expect(page.locator("#eOwn")).toHaveText("✓ You own 1 of this printing, plus 3 in other printings");
+  await expect(page.locator("#eOwn")).toHaveText("✓ You own 1 of this printing in nonfoil, plus 3 in another printing");
+  // it follows the finish: the nonfoil in your binder isn't a foil
+  await page.selectOption("#finish", "foil");
+  await expect(page.locator("#eOwn")).toHaveText("You don't own this in foil, but you have 1 in nonfoil and 3 in another printing");
+  await expect(page.locator("#eOwn")).not.toHaveClass(/has/);
+  await page.selectOption("#finish", "nonfoil");
+  await expect(page.locator("#eOwn")).toHaveClass(/has/);
   await expect(page.locator("#qTxt")).toHaveText("How many to add");
   await page.click("#editDlg [data-close]");
   await page.fill("#q", "massacre girl");

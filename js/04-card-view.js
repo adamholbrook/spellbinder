@@ -54,18 +54,30 @@ const ownTile = c => {
   const o = ownedOfCard(c);
   return o.here ? `✓ You own ${o.here}${foilTxt(o)}` : "";
 };
-const ownPopup = c => {
+/* in the popup it follows the chosen finish: owning the nonfoil isn't owning the foil */
+function drawOwn(c, fin) {
   const o = ownedOfCard(c),
+    qty = f =>
+      own()
+        .filter(i => i.card.id === c.id && i.finish === f)
+        .reduce((a, i) => a + (+i.qty || 1), 0),
+    mine = qty(fin),
+    rest = Object.keys(SUF)
+      .filter(f => f !== fin && qty(f))
+      .map(f => `${qty(f)} in ${f}`),
     w = wishes()
       .filter(i => fname(i.card.name) === fname(c.name))
-      .reduce((a, i) => a + (+i.qty || 1), 0),
-    t = o.here
-      ? `✓ You own ${o.here}${foilTxt(o)} of this printing${o.other ? `, plus ${o.other} in other printings` : ""}`
-      : o.other
-        ? `You don't own this printing, but you have ${o.other} in ${o.prints > 1 ? "other printings" : "another printing"}`
+      .reduce((a, i) => a + (+i.qty || 1), 0);
+  if (o.other) rest.push(`${o.other} in ${o.prints - (o.here ? 1 : 0) > 1 ? "other printings" : "another printing"}`);
+  const also = rest.join(" and "),
+    t = mine
+      ? `✓ You own ${mine} of this printing${c.finishes.length > 1 ? ` in ${fin}` : ""}${also ? `, plus ${also}` : ""}`
+      : also
+        ? `You don't own this ${o.here ? `in ${fin}` : "printing"}, but you have ${also}`
         : "You don't own this card yet";
-  return t + (w ? ` · ★ ${w} on your wishlist` : "");
-};
+  $("eOwn").textContent = t + (w ? ` · ★ ${w} on your wishlist` : "");
+  $("eOwn").classList.toggle("has", mine > 0);
+}
 function syncOwned() {
   document.querySelectorAll("#prints [data-own]").forEach(x => (x.textContent = ownTile(results[x.dataset.own])));
   if (hintNow === "prints" && !$("qMode").hidden) hint("prints");
@@ -538,8 +550,7 @@ function openEdit(it) {
   $("target").value = it.target > 0 ? it.target : "";
   const w = !!it.wish;
   $("qTxt").textContent = w ? "How many you want" : isNew ? "How many to add" : "How many you own";
-  $("eOwn").textContent = ownPopup(c);
-  $("eOwn").classList.toggle("has", ownedOfCard(c).here > 0);
+  drawOwn(c, $("finish").value);
   $("tLab").hidden = !(w || isNew);
   $("wishBtn").hidden = !isNew;
   $("moveBtn").hidden = !w || isNew;
@@ -562,6 +573,7 @@ function showPrice() {
 }
 $("finish").onchange = () => {
   showPrice();
+  drawOwn(cur.card, $("finish").value);
   for (const id of ["eArt"]) $(id).classList.toggle("isfoil", $("finish").value !== "nonfoil");
 };
 $("cond").onchange = showPrice;
