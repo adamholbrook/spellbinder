@@ -56,7 +56,7 @@
     <div class="panel2 says" id="says"></div>
   </section>
   <div class="bar">
-    <input id="filter" type="search" placeholder="Filter by name, set or type" aria-label="Filter collection">
+    <input id="filter" type="search" placeholder="Name, set or type" aria-label="Filter collection">
     <button type="button" id="fltBtn" aria-expanded="false" aria-controls="fsel"><span id="fltTxt">Filter</span></button>
     <div class="fsel" id="fsel">
     <select id="mode" aria-label="Collection or wishlist"><option value="own">Collection</option><option value="wish">Wishlist</option></select>
@@ -90,7 +90,7 @@
 </div>
 
 <dialog id="addDlg"><div class="dh"><h2>Add a card</h2><span class="row dhmore"><button type="button" id="preBtn">🎁 Pre-made deck</button><button type="button" id="packBtn">📦 Log a pack</button></span><button data-close>Close</button></div>
-  <input id="q" type="search" placeholder="Name or number, like Swamp 269" aria-label="Card name or collector number" autocomplete="off">
+  <input id="q" type="search" placeholder="Name, or e.g. Swamp 269" aria-label="Card name or collector number" autocomplete="off">
   <div class="row" style="margin-top:10px"><button type="button" id="bulkBtn" aria-expanded="false">🎙 Add lots of cards at once</button></div>
   <div id="bulk" hidden></div>
   <button type="button" id="backSugg" hidden style="margin-top:12px">&#8249; Back to name results</button>
@@ -110,7 +110,7 @@
     <label>Finish<select id="finish"></select></label>
     <label>Condition<select id="cond"><option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option><option>Heavily Played</option><option>Damaged</option></select></label>
     <div class="fld" id="qLab"><label for="n" id="qTxt">Quantity</label><span class="qstep"><button type="button" data-qs="-1" aria-label="One fewer">−</button><input id="n" type="number" min="1" step="1" inputmode="numeric" required><button type="button" data-qs="1" aria-label="One more">+</button></span></div>
-    <label id="tLab" hidden>Wishlist target price, each (£)<input id="target" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Alert me at or below"></label>
+    <label id="tLab" hidden>Target price, each (£)<input id="target" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Alert me at…"></label>
     <label class="wide">Tags<input id="tags" type="text" maxlength="200" placeholder="e.g. trade binder, angels deck"></label>
     <div class="wide meta" id="ePrice"></div>
     <div class="wide row"><button class="primary" id="save">Add to portfolio</button><button type="button" id="wishBtn">Add to wishlist</button><button type="button" id="moveBtn" hidden>Move to collection</button><button type="button" id="remove">Remove</button></div>

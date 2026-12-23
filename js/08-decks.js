@@ -457,7 +457,7 @@ function deckWorth(name, n, c) {
 const valTxt = w => `<b>${gbp(w.best)}</b>${w.n > 1 && w.sum != null ? `<span>all ${w.n}: ${gbp(w.sum)}</span>` : ""}`;
 const dRow = (r, ctl, k) => {
   const c = r.c;
-  return `<div class="drow${!r.x || r.n > r.x.owned ? " warn need" : ""}${r.val ? " hasval" : ""}">${c && c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<button type="button" class="t" data-dz="${k}"><b>${esc(r.name)}</b><span class="why">${!r.x && !r.n ? "Not in your collection" : r.n > (r.x?.owned || 0) ? shortBy(r.name, r.n, r.x?.owned || 0) : esc(r.why || "")}${c ? `${!r.x || r.n > r.x.owned || r.why ? " · " : ""}${+c.cmc || 0} mana` : ""}</span></button>${r.val ? `<span class="dval">${valTxt(r.val)}</span>` : ""}${ctl}</div>`;
+  return `<div class="drow${!r.x || r.n > r.x.owned ? " warn need" : ""}${r.val ? " hasval" : ""}">${c && c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<button type="button" class="t" data-dz="${k}"><b>${esc(r.name)}</b><span class="why">${dots(`${!r.x && !r.n ? "Not in your collection" : r.n > (r.x?.owned || 0) ? shortBy(r.name, r.n, r.x?.owned || 0) : esc(r.why || "")}${c ? `${!r.x || r.n > r.x.owned || r.why ? " · " : ""}${+c.cmc || 0} mana` : ""}`)}</span></button>${r.val ? `<span class="dval">${valTxt(r.val)}</span>` : ""}${ctl}</div>`;
 };
 function drawDeck() {
   const v = $("deckView"),
@@ -477,7 +477,7 @@ function drawDeck() {
             `<button type="button" class="pip ${c}" data-pc="${c}" aria-pressed="${dkForm.cols.includes(c)}" title="${CNAME[c]}">${c}</button>`
         )
         .join("")}</div></div>
-      <label>Theme (optional)<input id="dkTheme" maxlength="30" value="${esc(dkForm.theme)}" placeholder="angels, elves, flying, lifelink, zombies…"></label>
+      <label>Theme (optional)<input id="dkTheme" maxlength="30" value="${esc(dkForm.theme)}" placeholder="angels, elves, flying, lifelink…"></label>
       <div class="row"><select id="dkSize" style="width:auto" aria-label="Deck size"><option value="60"${dkForm.size === 60 ? " selected" : ""}>60 cards (normal)</option><option value="40"${dkForm.size === 40 ? " selected" : ""}>40 cards (quick games)</option></select></div>
       <div><div class="meta" style="margin-bottom:6px">Use cards from (any mix)</div>${srcToggles()}</div>
       <div class="row"><button type="button" class="primary" id="dkGo"${srcOk() ? "" : " disabled"}>Build deck</button></div>
@@ -485,7 +485,7 @@ function drawDeck() {
       <div class="dbuild dblank"><div><h3 style="margin:0;font-family:var(--disp)">Start from scratch</h3><p class="meta" style="margin:4px 0 0">An empty deck you fill yourself, from your collection or any card. Colours picked above narrow the suggestions; leave them off and it follows whatever you add.</p></div><button type="button" id="dkBlank">Start a blank deck</button></div>
       <details class="dimport"${dkImpOpen ? " open" : ""}><summary>Type in a deck you've built, or import one</summary>
         <p class="meta">Type one card per line, like <b>4 Lightning Bolt</b> (add a set and number for an exact printing: <b>1 Swamp (dmu) 269</b>). Or paste an export: Archidekt and Moxfield (Export → Text) or Arena (Export). A "Sideboard" line, or an Archidekt sideboard or maybeboard, becomes the deck's sideboard.</p>
-        <label>Deck name (optional)<input id="dkImpName" maxlength="40" placeholder="Uses the commander's name if you leave it blank"></label>
+        <label>Deck name (optional)<input id="dkImpName" maxlength="40" placeholder="Blank = commander's name"></label>
         <textarea id="dkImpText" rows="8" aria-label="Deck list" placeholder="4 Lightning Bolt&#10;2 Serra Angel&#10;1 Sol Ring (cmm) 400&#10;10 Mountain&#10;…"></textarea>
         <label style="display:flex;gap:8px;align-items:baseline;margin:8px 0"><input type="checkbox" id="dkImpMine" style="width:auto"><span>These are my cards: add them to my collection too <span class="meta">(only copies you don't already have; basic lands are left out)</span></span></label>
         <div class="row"><button type="button" class="primary" id="dkImpGo">Import deck</button><span class="meta" id="dkImpMsg"></span></div></details>
@@ -646,7 +646,7 @@ function drawDeck() {
     DKHIST = false;
     HV = null;
   }
-  const addSec = `<div class="dsec dadd"><h3>Add cards <span class="meta enterhint">Enter adds the top one</span></h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Search your cards, or any card (3+ letters)" : "Search your cards, or any card: name or type, like angel or instant"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
+  const addSec = `<div class="dsec dadd"><h3>Add cards <span class="meta enterhint">Enter adds the top one</span></h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Your cards, or any card (3+ letters)" : "Any card: name or type, like angel"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
   v.dataset.deck = d.id;
   dkSig = ownSig();
   v.innerHTML = `<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name">${saved ? `<button type="button" id="dkReset" title="Undo every change since the last save"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button><button type="button" id="dkDel">Delete</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
@@ -673,7 +673,7 @@ function drawDeck() {
       .filter(c => d.cols.includes(c) || d.lands[c])
       .map(
         c =>
-          `<div class="drow"><span class="lsym ${c}">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">Basic land for ${CNAME[c].toLowerCase()} mana</span></span><span class="qc"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c]}</span><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span></div>`
+          `<div class="drow"><span class="lsym ${c}">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">${dots(`Basic land for ${CNAME[c].toLowerCase()} mana`)}</span></span><span class="qc"><button type="button" data-dl="${c}" data-d="-1" aria-label="One fewer">−</button><span>${d.lands[c]}</span><button type="button" data-dl="${c}" data-d="1" aria-label="One more">+</button></span></div>`
       )
       .join("")}</div>`
     }
@@ -750,7 +750,7 @@ function drawDeck() {
           wl
             .map(({ it: { card: c }, owned }) => {
               const why = isLand(c) ? landWhy(c) : whyOf(c, d.theme);
-              return `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${esc(why)} · you want ${owned} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}</span></span><button type="button" data-sadd="${esc(c.id)}" aria-label="Add ${esc(c.name)} from your wishlist">Add</button></div>`;
+              return `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${esc(why)} · you want ${owned} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}`)}</span></span><button type="button" data-sadd="${esc(c.id)}" aria-label="Add ${esc(c.name)} from your wishlist">Add</button></div>`;
             })
             .join("")
       );
@@ -779,7 +779,7 @@ function drawDeck() {
           l
             .map(
               c =>
-                `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${esc(c.type)} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}</span></span><button type="button" data-sadd="${esc(c.id)}">Add</button></div>`
+                `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${esc(c.type)} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}`)}</span></span><button type="button" data-sadd="${esc(c.id)}">Add</button></div>`
             )
             .join("")
         : "";
@@ -1155,8 +1155,8 @@ async function loadUpgrades(d) {
           (
             s,
             k
-          ) => `<div class="upr"><button type="button" class="upo" data-upv="${k}:o" aria-label="Read ${esc(s.out.o.name)} (out)">${s.out.c.img ? `<img src="${esc(s.out.c.img)}" alt="">` : ""}<span><span class="meta">Out</span><b>${esc(s.out.o.name)}</b><span class="meta">${esc(weakWhy(s.out.c, d))}</span></span></button><span class="uparrow" aria-hidden="true">→</span>
-      <button type="button" class="upi" data-upv="${k}:i" aria-label="Read ${esc(s.inC.name)} (in)">${s.inC.img ? `<img src="${esc(s.inC.img)}" alt="">` : ""}<span><span class="meta">In · ${s.own ? "you own it" : gbp(s.p)}</span><b>${esc(s.inC.name)}</b><span class="meta">${esc(whyOf(s.inC, d.theme))}${s.inC.cmc != null ? ` · ${s.inC.cmc} mana` : ""}</span></span></button>
+          ) => `<div class="upr"><button type="button" class="upo" data-upv="${k}:o" aria-label="Read ${esc(s.out.o.name)} (out)">${s.out.c.img ? `<img src="${esc(s.out.c.img)}" alt="">` : ""}<span><span class="meta">Out</span><b>${esc(s.out.o.name)}</b><span class="meta">${dots(esc(weakWhy(s.out.c, d)))}</span></span></button><span class="uparrow" aria-hidden="true">→</span>
+      <button type="button" class="upi" data-upv="${k}:i" aria-label="Read ${esc(s.inC.name)} (in)">${s.inC.img ? `<img src="${esc(s.inC.img)}" alt="">` : ""}<span><span class="meta">In · ${s.own ? "you own it" : gbp(s.p)}</span><b>${esc(s.inC.name)}</b><span class="meta">${dots(`${esc(whyOf(s.inC, d.theme))}${s.inC.cmc != null ? ` · ${s.inC.cmc} mana` : ""}`)}</span></span></button>
       <button type="button" class="primary" data-upgo="${k}">Swap</button></div>`
         )
         .join(
@@ -1528,7 +1528,7 @@ function drawKeep(noSave) {
   if (!noSave) autosave();
 }
 const worthRow = (c, key, wished, why) =>
-  `<div class="drow">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<button type="button" class="t" data-wv="${esc(c.id)}" data-wvk="${esc(key)}"><b>${esc(c.name)}</b><span class="why">${esc(why)} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)} · tap to read</span></button><span class="row" style="flex-wrap:nowrap"><button type="button" data-wadd="${esc(c.id)}" data-waddk="${esc(key)}"${DK && DK.cards.some(o => fname(o.name) === fname(c.name)) ? " disabled" : ""}>${DK && DK.cards.some(o => fname(o.name) === fname(c.name)) ? "In deck" : "Add to deck"}</button><button type="button" data-wish="${esc(c.id)}" data-wishk="${esc(key)}"${wished.has(c.id) ? " disabled" : ""}>${wished.has(c.id) ? "On wishlist" : "Wishlist"}</button></span></div>`;
+  `<div class="drow">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<button type="button" class="t" data-wv="${esc(c.id)}" data-wvk="${esc(key)}"><b>${esc(c.name)}</b><span class="why">${dots(`${esc(why)} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}`)}</span></button><span class="row" style="flex-wrap:nowrap"><button type="button" data-wadd="${esc(c.id)}" data-waddk="${esc(key)}"${DK && DK.cards.some(o => fname(o.name) === fname(c.name)) ? " disabled" : ""}>${DK && DK.cards.some(o => fname(o.name) === fname(c.name)) ? "In deck" : "Add to deck"}</button><button type="button" data-wish="${esc(c.id)}" data-wishk="${esc(key)}"${wished.has(c.id) ? " disabled" : ""}>${wished.has(c.id) ? "On wishlist" : "Wishlist"}</button></span></div>`;
 /* identical searches share one request: the deck view redraws often, and Scryfall is rate-limited */
 const WORTHP = new Map();
 async function sfList(qs) {

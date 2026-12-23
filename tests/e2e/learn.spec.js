@@ -119,6 +119,9 @@ test("what a card does: removal means dealing with a creature on the battlefield
       ["Murder", "Instant", "Destroy target creature."],
       ["Wrath of God", "Sorcery", "Destroy all creatures. They can't be regenerated."],
       ["Swathcutter Giant", "Creature — Giant Soldier", "Vigilance\nWhenever this creature attacks, it deals 1 damage to each creature defending player controls.", ["Vigilance"], "5", "5"],
+      ["Claustrophobia", "Enchantment — Aura", "Enchant creature\nWhen this Aura enters, tap enchanted creature.\nEnchanted creature doesn't untap during its controller's untap step."],
+      ["Imprisoned in the Moon", "Enchantment — Aura", "Enchant creature, land, or planeswalker\nEnchanted permanent is a colorless land with \"{T}: Add {C}\" and loses all other card types and abilities."],
+      ["Utopia Sprawl", "Enchantment — Aura", "Enchant Forest\nWhenever enchanted Forest is tapped for mana, its controller adds an additional one mana of the chosen color. {T}: Add {G}."],
       ["Small Sweep", "Sorcery", "Small Sweep deals 1 damage to each creature."],
       ["Big Sweep", "Sorcery", "Big Sweep deals 3 damage to each creature."],
       ["Ground Sweep", "Sorcery", "Ground Sweep deals X damage to each creature without flying and each player."],
@@ -136,6 +139,9 @@ test("what a card does: removal means dealing with a creature on the battlefield
   expect(got["Demonic Pact"]).toEqual({ roles: ["removal", "draw"], job: "Removal: 4 damage to any target" });
   expect(got["Murder"]).toEqual({ roles: ["removal"], job: "Removal: takes out a creature" });
   expect(got["Wrath of God"]).toEqual({ roles: ["removal"], job: "Board wipe: clears the creatures" });
+  // Auras that switch a creature off are removal, whatever else their text mentions
+  for (const n of ["Claustrophobia", "Imprisoned in the Moon"]) expect(got[n], n).toEqual({ roles: ["removal"], job: "Removal: shuts down one of theirs while it's attached" });
+  expect(got["Utopia Sprawl"].roles).toEqual(["ramp"]);
   // 1 damage to everything isn't a board wipe, or removal; bigger sweeps say how much, and to whom
   expect(got["Swathcutter Giant"]).toEqual({ roles: [], job: "5/5 with vigilance, pings each of their creatures for 1" });
   expect(got["Small Sweep"]).toEqual({ roles: [], job: "Pings each creature for 1" });
@@ -152,6 +158,6 @@ test("cards saved before the classifier changed get their details fetched again 
   it.card.rv = 1; // an old save
   it.card.roles = [];
   await openApp(page, { items: [it] });
-  await expect.poll(() => page.evaluate(() => S.items[0].card.rv)).toBe(4);
+  await expect.poll(() => page.evaluate(() => S.items[0].card.rv)).toBe(5);
   expect(await page.evaluate(() => S.items[0].card)).toMatchObject({ roles: ["removal"], job: "Removal: takes out a creature" });
 });

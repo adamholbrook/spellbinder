@@ -174,6 +174,14 @@ const KWX = [
   "Indestructible",
   "Ward",
 ];
+/* "Removal · £0.23 · 2 mana" as pieces that wrap whole: a dot only ever shows between two pieces on the same line, never
+   at the start or end of one (see .bits). Takes and returns HTML. */
+const dots = html => {
+  const l = html.split(" · ");
+  return l.length < 2
+    ? html
+    : `<span class="bits">${l.map((x, i) => `<span>${i ? "<i> · </i>" : ""}${x}</span>`).join("")}</span>`;
+};
 function cardJob(c) {
   const txt = [c.oracle_text, ...(c.card_faces || []).map(f => f.oracle_text)].filter(Boolean).join("\n"),
     type = c.type_line || c.type || "",
@@ -185,6 +193,10 @@ function cardJob(c) {
       .map(s => s.trim())
       .filter(Boolean),
     any = re => cl.some(s => re.test(s)),
+    // Auras that switch one of theirs off: Pacifism, Claustrophobia, Imprisoned in the Moon
+    freeze = /enchanted (creature|permanent) doesn't untap|enchanted (creature|permanent)\b[^.]*\bloses all\b/i.test(
+      txt
+    ),
     dmgAt = { n: 0, any: false };
   for (const s of cl) {
     const m = s.match(
@@ -238,6 +250,7 @@ function cardJob(c) {
     any(
       /target creature (an opponent controls )?gets -\d+\/-\d+|gets -X\/-X|\bfights?\b|(each opponent|target opponent|target player) sacrifices (a|an|two) (creature|attacking creature)|enchanted creature has "[^"]*sacrifice a creature|enchanted creature can't attack or block/i
     ) ||
+    freeze ||
     dmg >= 2;
   const ans = cl.find(
       s => /\b(destroy|exile)s? (target|up to \w+ target)\b[^.]*\b(artifact|enchantment)\b/i.test(s) && onBoard(s)
@@ -258,6 +271,7 @@ function cardJob(c) {
   if (wipe || swept || kill) r.push("removal");
   if (
     !land &&
+    !freeze &&
     any(
       /\badd \{[WUBRGC]|\badd (one|two|three) mana|search your library for (a|up to \w+) (basic )?(land|forest|plains|island|swamp|mountain)/i
     )
@@ -291,6 +305,7 @@ function cardJob(c) {
   else if (kill && dmg >= 2 && !any(/\b(destroy|exile)s? (target|up to)/i))
     job = `Removal: ${dmgAt.x ? "X" : dmg} damage to ${dmgAt.any ? "any target" : "a creature"}`;
   else if (kill && edict) job = "Removal: makes them sacrifice a creature";
+  else if (freeze) job = "Removal: shuts down one of theirs while it's attached";
   else if (kill && pacify) job = "Removal: stops a creature attacking or blocking";
   else if (kill)
     job = /\bCreature\b/.test(type)
@@ -330,7 +345,7 @@ function cardJob(c) {
 }
 const roleOf = c => cardJob(c).roles;
 /* bump when cardJob changes: saved cards older than this get their details fetched again (see freshen) */
-const ROLE_V = 4;
+const ROLE_V = 5;
 const slim = c => ({
   id: c.id,
   name: c.name,

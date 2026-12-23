@@ -819,7 +819,7 @@ function drawFriendDeck() {
         mine = P.get(fname(r.name))?.owned || 0,
         why = [c ? (isLand(c) ? landWhy(c) : c.job || c.type) : "", c && !isLand(c) ? `${+c.cmc || 0} mana` : ""];
       if (c && isLand(c) && !(c.pm || []).some(x => x !== "C")) why[0] = "Land";
-      return `<div class="drow hasval">${c && c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<button type="button" class="t" data-fz="${r.k}"><b>${esc(r.name)}</b><span class="why">${esc(why.filter(Boolean).join(" · "))}${mine ? ` <span class="up">✓ you own ${mine}</span>` : ""}</span></button><span class="dval">${valTxt(r.val)}</span><span class="fdn">×${r.n}</span></div>`;
+      return `<div class="drow hasval">${c && c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<button type="button" class="t" data-fz="${r.k}"><b>${esc(r.name)}</b><span class="why">${dots(`${esc(why.filter(Boolean).join(" · "))}${mine ? ` <span class="up">✓ you own ${mine}</span>` : ""}`)}</span></button><span class="dval">${valTxt(r.val)}</span><span class="fdn">×${r.n}</span></div>`;
     },
     sec = (t, l) =>
       l.length
@@ -837,7 +837,7 @@ function drawFriendDeck() {
     basicRows = basics
       .map(
         c =>
-          `<div class="drow"><span class="lsym">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">Basic land for ${CNAME[c].toLowerCase()} mana</span></span><span class="fdn">×${d.lands[c]}</span></div>`
+          `<div class="drow"><span class="lsym">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">${dots(`Basic land for ${CNAME[c].toLowerCase()} mana`)}</span></span><span class="fdn">×${d.lands[c]}</span></div>`
       )
       .join("");
   v.innerHTML = `<p class="meta" style="margin:0"><b class="fdwho">${esc(who)}'s deck</b> · read only · ${I.total} cards: ${I.spells} spells + ${I.lands} lands</p>

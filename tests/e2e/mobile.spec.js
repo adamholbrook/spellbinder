@@ -310,3 +310,77 @@ test("hover effects are for mice only, so a touchscreen never mistakes a tap for
   expect(depth).toBe(0);
   expect(loose).toEqual([]);
 });
+
+test("card rows on a phone: names in full, nothing on top of anything else, and no stray dots at the ends of lines", async ({ page }) => {
+  const long = i => `Zahid, Djinn of the Extremely Long Lamp ${i}`;
+  const mine = Array.from({ length: 9 }, (_, i) => sfCard({ name: long(i), colors: ["U"], cmc: 5 + (i % 3), type: "Creature — Djinn", oracle: "Flying", power: "1", toughness: "1" }));
+  const better = Array.from({ length: 6 }, (_, i) => sfCard({ name: `Imprisoned in the Moon and Stars ${i}`, colors: ["U"], cmc: 1 + (i % 2), type: "Instant", oracle: "Destroy target creature.", eur: 0.2 + i / 10 }));
+  const spare = Array.from({ length: 4 }, (_, i) => sfCard({ name: `The Watcher in the Very Deep Water ${i}`, colors: ["U"], cmc: 1, type: "Instant", oracle: "Destroy target creature." }));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await world(page, { scryfall: new FakeScryfall({ cards: [...mine, ...better, ...spare] }) });
+  await openApp(page, { items: [...mine.map(c => item(c, { qty: 4 })), ...spare.map(c => { const i = item(c, { qty: 2 }); i.card.roles = ["removal"]; i.card.job = "Removal: takes out a creature"; return i; })],
+    extra: { "spellbinder.deckView": "list", "spellbinder.decks": [{ id: "deck:1", kind: "deck", name: "Djinns", cols: ["U"], size: 60, lands: { U: 24 }, cards: mine.map(c => ({ name: c.name, cid: c.id, n: 4, why: "Big finisher: 1/1" })), side: [], updated: 1 }] } });
+  const check = async what => {
+    const bad = await page.evaluate(() => {
+      const out = [], vis = e => e.checkVisibility() && e.getBoundingClientRect().width;
+      for (const b of document.querySelectorAll(".drow b, .upo b, .upi b, #grid .nm")) if (vis(b) && b.scrollWidth > b.clientWidth + 1) out.push("cut short: " + b.textContent);
+      for (const r of document.querySelectorAll(".drow, .upr")) {
+        const k = [...r.children].filter(vis).map(e => [e, e.getBoundingClientRect()]);
+        k.forEach(([a, p], i) => k.slice(i + 1).forEach(([b, q]) => { if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 5) out.push("overlap: " + a.className + " / " + (b.className || b.textContent)); }));
+      }
+      for (const i of document.querySelectorAll(".bits i")) if (vis(i)) {
+        const box = i.closest(".bits").getBoundingClientRect(), d = i.getBoundingClientRect(), prev = i.parentElement.previousElementSibling.getBoundingClientRect(), hidden = d.right <= box.left + 14.5;
+        if (!hidden && Math.abs(prev.bottom - i.parentElement.getBoundingClientRect().bottom) > 30) out.push("stray dot: " + i.closest(".bits").textContent);
+      }
+      return [...new Set(out)];
+    });
+    expect(bad, what).toEqual([]);
+  };
+  await check("collection");
+  await page.click("#deckBtn"); await page.click('[data-open="deck:1"]');
+  await expect(page.locator(".upr").first()).toBeVisible();
+  await expect(page.locator("#dkWorth .drow").first()).toBeVisible();
+  await check("deck");
+  await page.fill("#dkFind", "watcher");
+  await expect(page.locator(".drow", { hasText: "Watcher" }).first()).toBeVisible();
+  await check("search");
+  await page.locator(".upr [data-upgo]").first().click(); // and Swap can actually be pressed
+  await expect(page.locator("#dkState")).toContainText("unsaved changes");
+});
+
+test("hint text inside boxes isn't cut off on a phone", async ({ page }) => {
+  const c = sfCard({ name: "Liliana of the Veil" });
+  await world(page, { scryfall: new FakeScryfall({ cards: [c] }) });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await openApp(page, { items: [item(c, { wish: true })] });
+  const cut = () => page.evaluate(() => [...document.querySelectorAll("input[placeholder]")].filter(e => e.checkVisibility() && e.clientWidth && !e.value).flatMap(e => {
+    const s = getComputedStyle(e), h = getComputedStyle(e, "::placeholder"), g = document.createElement("canvas").getContext("2d");
+    g.font = `${h.fontWeight} ${h.fontSize} ${h.fontFamily}`;
+    const need = g.measureText(e.placeholder).width, room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    return need > room + 1 ? [`${e.id || e.className}: "${e.placeholder}" needs ${Math.round(need)}, has ${Math.round(room)}`] : [];
+  }));
+  const bad = [];
+  const see = async where => bad.push(...(await cut()).map(x => `${where}: ${x}`));
+  await see("collection");
+  await page.evaluate(() => openEdit(S.items[0]));
+  await expect(page.locator("#target")).toBeVisible();
+  await see("card");
+  expect(await page.locator("#n").inputValue()).toBe("1");
+  expect(await page.locator("#n").evaluate(e => e.clientWidth - parseFloat(getComputedStyle(e).paddingLeft) - parseFloat(getComputedStyle(e).paddingRight)), "room for the number").toBeGreaterThan(24);
+  await page.keyboard.press("Escape");
+  await page.click("#addBtn");
+  await see("add");
+  await page.keyboard.press("Escape");
+  await page.click("#deckBtn");
+  await page.locator("details.dimport summary").click();
+  await see("decks");
+  await page.click("#dkBlank");
+  await expect(page.locator("#dkFind")).toBeVisible();
+  await see("new deck");
+  await page.evaluate(() => {
+    DK.cards.push({ name: "Liliana of the Veil", n: 1 });
+    drawDeck();
+  });
+  await see("deck");
+  expect(bad).toEqual([]);
+});

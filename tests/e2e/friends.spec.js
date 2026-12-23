@@ -135,7 +135,7 @@ test("cards a friend added since your last visit: the line opens them, stars wis
   await expect(page.locator("#zWish .zstar")).toHaveText("★ On your wishlist");
   await page.waitForFunction(() => wishes().some(i => i.card.name === "Serra Angel"));
   const w = await page.evaluate(() => wishes().find(i => i.card.name === "Serra Angel"));
-  expect(w).toMatchObject({ wish: true, qty: 1, card: { rv: 4 } }); // the full card, not a friend's cut-down copy
+  expect(w).toMatchObject({ wish: true, qty: 1, card: { rv: 5 } }); // the full card, not a friend's cut-down copy
   await page.click("#zClose");
   await expect(page.locator("#nwBody .tw", { hasText: "Serra Angel" }).locator(".star")).toHaveAttribute("aria-pressed", "true");
 
