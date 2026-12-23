@@ -152,6 +152,6 @@ test("cards saved before the classifier changed get their details fetched again 
   it.card.rv = 1; // an old save
   it.card.roles = [];
   await openApp(page, { items: [it] });
-  await expect.poll(() => page.evaluate(() => S.items[0].card.rv)).toBe(3);
+  await expect.poll(() => page.evaluate(() => S.items[0].card.rv)).toBe(4);
   expect(await page.evaluate(() => S.items[0].card)).toMatchObject({ roles: ["removal"], job: "Removal: takes out a creature" });
 });

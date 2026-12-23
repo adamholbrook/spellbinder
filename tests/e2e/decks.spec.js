@@ -48,7 +48,7 @@ test("two-colour decks use dual lands you own, and suggestions open the card", a
 });
 
 test.describe("deck tips", () => {
-  const tips = (page, deck) => page.evaluate(d => deckTips(cleanDeck(d), deckInfo(cleanDeck(d))), deck);
+  const tips = (page, deck) => page.evaluate(d => deckTips(cleanDeck(d), deckInfo(cleanDeck(d))).map(x => x.t), deck);
   const owned = Array.from({ length: 12 }, (_, i) => item(sfCard({ name: `Red ${i}`, colors: ["R"], type: i < 8 ? "Creature — Goblin" : "Instant", cmc: 1 + (i % 4) }), { qty: 4 }));
   for (const o of owned.slice(8)) o.card.roles = ["removal"];
   const cards = owned.map((o, i) => ({ name: o.card.name, cid: o.card.id, n: i === 11 ? 2 : 3, why: "From the box" })); // 35 spells

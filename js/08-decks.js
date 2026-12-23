@@ -167,16 +167,20 @@ async function loadDecks() {
 }
 async function saveDeck(d) {
   setTimeout(queueBadges, 50);
+  const prev = D.list.find(x => x.id === d.id);
   d.updated = Date.now();
   if (!db || !user) {
     D.list = D.list.filter(x => x.id !== d.id).concat(d);
     lsSet(DKEY, JSON.stringify(D.list));
+    keepVersion(prev, d);
     return;
   }
   ok(await db.from("games").upsert({ user_id: user.id, id: d.id, data: d }));
   D.list = D.list.filter(x => x.id !== d.id).concat(d);
+  keepVersion(prev, d);
 }
 async function delDeck(id) {
+  dropVersions(id);
   if (!db || !user) {
     D.list = D.list.filter(x => x.id !== id);
     lsSet(DKEY, JSON.stringify(D.list));
@@ -427,57 +431,6 @@ function deckInfo(d, P = pool()) {
     avg: spells ? cmcSum / spells : 0,
   };
 }
-function deckTips(d, I) {
-  const t = [],
-    sz = d.size,
-    box = !!d.box || d.cards.some(c => c.why === "From the box"),
-    n = x => `${x} card${x === 1 ? "" : "s"}`;
-  const lands = { 40: [16, 18], 60: [23, 26], 100: [35, 39] }[sz] || [23, 26],
-    rem = { 40: [3, 5], 60: [5, 8], 100: [8, 12] }[sz] || [5, 8],
-    cre = { 40: [13, 17], 60: [16, 24], 100: [25, 35] }[sz] || [16, 24],
-    early = sz === 40 ? 6 : sz === 100 ? 12 : 10;
-  if (box)
-    t.push(
-      `This is the deck exactly as it comes in the box. Decks from the same box are designed to be evenly matched, so treat these numbers as things to know about it rather than problems to fix.`
-    );
-  if (I.total < sz)
-    t.push(
-      `It's ${n(sz - I.total)} short of ${sz} (${I.total} so far). Use "Fill the gaps" above, add cards from "Add cards" ${d.blank ? "above" : "below"}, or add a few more lands.${d.theme ? ` Leaving out the "${d.theme}" theme or adding a colour gives the builder more to choose from.` : ""}`
-    );
-  else if (I.total > sz && !box)
-    t.push(
-      `It's ${n(I.total - sz)} over ${sz}. A bigger deck makes your best cards turn up less often, so cut the weakest.`
-    );
-  if (I.lands < lands[0])
-    t.push(
-      `${I.lands} lands is on the low side. Most ${sz}-card decks play ${lands[0]}–${lands[1]}, otherwise you'll often be stuck waiting for mana.`
-    );
-  else if (I.lands > lands[1] + 1)
-    t.push(
-      `${I.lands} lands is a lot. Most ${sz}-card decks play ${lands[0]}–${lands[1]}, so you may draw lands when you want spells.`
-    );
-  if (I.rem < rem[0])
-    t.push(
-      `${I.rem} removal spell${I.rem === 1 ? "" : "s"} (cards that destroy, exile or damage a creature). ${rem[0]}–${rem[1]} lets you deal with your opponent's best threat.`
-    );
-  if (I.types.Creatures < cre[0])
-    t.push(
-      `${I.types.Creatures} creatures is fairly few. Around ${cre[0]}–${cre[1]} keeps you attacking${box ? "; this one likely wins with its spells instead" : ""}.`
-    );
-  if (I.curve[1] + I.curve[2] < early)
-    t.push(`Only ${I.curve[1] + I.curve[2]} cards cost 1 or 2 mana, so the first couple of turns may be quiet.`);
-  if (I.avg > 3.5)
-    t.push(
-      `Its spells average ${I.avg.toFixed(1)} mana, which is high, so it starts slowly.${box ? "" : " Swapping a few expensive cards for cheaper ones, or adding ramp, speeds it up."}`
-    );
-  if (t.length === (box ? 1 : 0))
-    t.push(
-      box
-        ? "The numbers look healthy: a normal land count, plenty of creatures, some removal and early plays."
-        : "Nicely balanced: a normal land count, plenty of creatures, some removal and things to do early. Go play it!"
-    );
-  return t;
-}
 /* what's short, in words: "On your wishlist · need 2" or "You own 1 · need 2 more, 1 on your wishlist" */
 const shortBy = (name, n, owned) => {
   const k = n - owned,
@@ -649,11 +602,6 @@ function drawDeck() {
     mx = Math.max(1, ...I.curve),
     saved = D.list.some(x => x.id === d.id),
     ch = saved && unsaved(d),
-    tips = I.total
-      ? deckTips(d, I)
-      : [
-          "Empty so far. Search above for cards to add, from your collection or any card. Tips on balance start once there's something to look at.",
-        ],
     P = pool(),
     NE = deckNeeds(d);
   const lrow = r =>
@@ -696,14 +644,16 @@ function drawDeck() {
   if (v.dataset.deck !== d.id) {
     DKQ = ""; // a different deck starts with an empty search
     DKART = false;
+    DKHIST = false;
+    HV = null;
   }
   const addSec = `<div class="dsec dadd"><h3>Add cards <span class="meta enterhint">Enter adds the top one</span></h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Search your cards, or any card (3+ letters)" : "Search your cards, or any card: name or type, like angel or instant"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
   v.dataset.deck = d.id;
   dkSig = ownSig();
   v.innerHTML = `<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name">${saved ? `<button type="button" id="dkReset" title="Undo every change since the last save"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button><button type="button" id="dkDel">Delete</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
     <div class="dbar"><p class="meta" style="margin:0">${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total !== d.size ? ` (aim for ${d.size})` : ""}${NE.n ? ` · ${I.total - NE.n} owned${NE.w ? ` · ⭐ ${NE.w} on your wishlist` : ""}` : ""}<span id="dkState">${saved ? (ch ? " · unsaved changes" : " · saved") : " · not saved yet"}</span></p>
-      <span class="row"><button type="button" data-artpick="1" aria-expanded="${DKART}">🖼 Deck art</button><button type="button" id="dkFish" title="Shuffle and draw a sample opening hand">🐟 Goldfish</button><div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV === "list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV === "curve"}">Curve</button></div></span></div>
-    ${DKART ? artPicker(d, I) : ""}
+      <span class="row"><button type="button" data-artpick="1" aria-expanded="${DKART}">🖼 Deck art</button>${saved ? `<button type="button" data-hist="1" aria-expanded="${DKHIST}">🕘 History</button>` : ""}<button type="button" id="dkFish" title="Shuffle and draw a sample opening hand">🐟 Goldfish</button><div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV === "list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV === "curve"}">Curve</button></div></span></div>
+    ${DKART ? artPicker(d, I) : ""}${DKHIST ? `<div class="dartpick" id="dkHist">${histHtml(d)}</div>` : ""}
     ${NE.n ? `<div class="dneed"><span>${NE.n} card${NE.n === 1 ? "" : "s"} missing${NE.gbp ? ` · about ${gbp(NE.gbp)} to finish` : ""}${NE.w ? ` · ⭐ ${NE.w === NE.n ? "all" : NE.w} on your wishlist` : ""}</span>${NE.w < NE.n ? `<button type="button" class="primary" data-wishall="1">Add ${NE.w ? "the rest" : "missing"} to wishlist</button>` : ""}</div>` : ""}
     ${I.total < d.size ? `<div class="dfill"><span>${d.size - I.total} short of ${d.size}. Fill the gaps from:</span>${srcToggles()}<button type="button" class="primary" data-fill="1"${srcOk() ? "" : " disabled"}>Fill the gaps</button></div>` : ""}
     ${d.blank ? addSec : ""}
@@ -714,12 +664,12 @@ function drawDeck() {
         .join(
           ""
         )}<tr><td>Removal</td><td style="text-align:right">${I.rem}</td></tr><tr><td>Card draw</td><td style="text-align:right">${I.draw}</td></tr><tr><td>Ramp</td><td style="text-align:right">${I.ramp}</td></tr><tr><td>Average mana value</td><td style="text-align:right">${I.avg.toFixed(1)}</td></tr></table></div>
-      <div class="dtips"><div class="meta">Tips</div>${tips.map(x => `<p>${esc(x)}</p>`).join("")}</div></div>
+      <div class="dtips"><div class="meta">Tips</div><div id="dkTips">${tipsHtml(d, I)}</div></div></div>
     ${
       DKV === "curve"
         ? curveView(d, I, P)
         : `${worthBar}${DKSORT === "value" ? sec("Cards by value", byVal) : `${sec("Creatures", cre)}${sec("Spells", sp)}`}
-    <div class="dsec"><h3>${DKSORT === "value" ? "Basic lands" : "Lands"} <span class="meta">(${DKSORT === "value" ? Object.values(d.lands).reduce((a, b) => a + b, 0) : I.lands})</span></h3>${DKSORT === "value" ? "" : I.lrows.map(lrow).join("")}${"WUBRG"
+    <div class="dsec dlands"><h3>${DKSORT === "value" ? "Basic lands" : "Lands"} <span class="meta">(${DKSORT === "value" ? Object.values(d.lands).reduce((a, b) => a + b, 0) : I.lands})</span></h3>${DKSORT === "value" ? "" : I.lrows.map(lrow).join("")}${"WUBRG"
       .split("")
       .filter(c => d.cols.includes(c) || d.lands[c])
       .map(
@@ -895,6 +845,7 @@ function drawDeck() {
         toast("Deck saved");
         pop("Saved");
         drawDeck();
+        if (DKHIST) loadHist(DK);
       } catch (x) {
         toast(x.message || "Couldn't save the deck.");
       }
@@ -928,6 +879,7 @@ function drawDeck() {
     loadUpgrades(d);
   };
   fetchDeckCards(d);
+  coach(d);
   loadWorth(d).finally(() => loadUpgrades(d));
 }
 /* Sideboard: substitutions kept with the deck but not counted in it */

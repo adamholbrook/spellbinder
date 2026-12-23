@@ -3,6 +3,29 @@
 /* Goldfish: shuffle a deck, deal an opening seven (with a proper flip), mulligan the London way, and get a plain-English
    verdict on whether to keep, plus a 1,000-hand test of how often the deck gives you a good start. */
 let FS = null;
+/* "Test me": the verdict stays hidden until you've chosen, and your calls are scored (1 right, 0 wrong, newest last) */
+let fishTest = lsGet("spellbinder.fishTest") === "1",
+  fishCalls = [];
+try {
+  fishCalls = (JSON.parse(lsGet("spellbinder.fishCalls") || "[]") || []).map(x => (x ? 1 : 0)).slice(-200);
+} catch (e) {}
+function callHand(f, J, did) {
+  const either = J.v === "risky",
+    right = either || (did === "keep") === (J.v === "keep");
+  fishCalls = [...fishCalls, right ? 1 : 0].slice(-200);
+  lsSet("spellbinder.fishCalls", JSON.stringify(fishCalls));
+  f.last = { did, right, either, v: J.v, why: J.why };
+}
+function scoreTxt() {
+  const n = fishCalls.length,
+    sum = l => l.reduce((a, x) => a + x, 0);
+  if (!n) return "No calls yet";
+  const ten = fishCalls.slice(-10),
+    was = fishCalls.slice(0, -10);
+  return n < 20
+    ? `${sum(fishCalls)} of ${n} right`
+    : `Last 10: ${sum(ten)} right. Before that: about ${Math.round((sum(was) / was.length) * 10)} in 10`;
+}
 function fishLib(d) {
   const P = pool(),
     lib = [],
@@ -98,14 +121,30 @@ function openFish(d) {
     toast("This deck needs at least 7 cards to draw a hand.");
     return;
   }
-  FS = { d, all: lib, cz, lib: [], hand: [], mull: 0, bottom: new Set(), kept: false, turn: 0, deal: 0, sim: null };
+  FS = {
+    d,
+    all: lib,
+    cz,
+    lib: [],
+    hand: [],
+    mull: 0,
+    bottom: new Set(),
+    kept: false,
+    turn: 0,
+    deal: 0,
+    sim: null,
+    last: null,
+  };
   flag("fish");
   newHand(true);
   $("fishTitle").textContent = `Goldfish · ${d.name}`;
   $("fishDlg").showModal();
 }
 function newHand(fresh) {
-  if (fresh) FS.mull = 0;
+  if (fresh) {
+    FS.mull = 0;
+    FS.last = null;
+  }
   FS.lib = shuffle(FS.all.slice());
   FS.hand = FS.lib.splice(0, 7);
   FS.bottom = new Set();
@@ -140,7 +179,10 @@ function drawFish() {
     <div class="fbar"><div><b>${f.kept ? `Turn ${f.turn || 1}` : f.mull ? `Mulligan ${f.mull}: keep ${keepN}` : "Opening hand"}</b><span class="meta"> · library ${f.lib.length}${f.cz.length ? ` · ${esc(f.cz.map(x => x.name).join(" & "))} in the command zone` : ""}</span></div>
       <div class="row">${f.kept ? `<button type="button" class="primary" id="fDraw"${f.lib.length ? "" : " disabled"}>Draw for turn ${f.turn + 1}</button>` : `<button type="button" class="primary" id="fKeep"${choosing && f.bottom.size !== toBottom ? " disabled" : ""}>Keep${choosing ? ` (${f.bottom.size}/${toBottom} chosen)` : ""}</button><button type="button" id="fMull"${f.mull >= 6 ? " disabled" : ""}>Mulligan</button>`}<button type="button" id="fNew">New hand</button></div></div>
     ${choosing ? `<p class="meta fhint">London mulligan: you drew 7 again. Tap ${toBottom === 1 ? "one card" : `${toBottom} cards`} to put on the bottom of your library, then keep.</p>` : ""}
-    ${!f.kept ? `<div class="fverdict ${J.v}"><span class="fv">${verdict[1]} ${verdict[0]}</span><span>${J.why.map(esc).join(" ")}</span></div>` : ""}
+    <div class="ftest"><button type="button" id="fTest" aria-pressed="${fishTest}">${fishTest ? "✓ " : ""}Test me</button><span class="meta">${fishTest ? scoreTxt() : "Hide the advice until you've chosen, and keep score."}</span></div>
+    ${f.last ? `<div class="fverdict ${f.last.right ? "keep" : "mull"}" role="status"><span class="fv">${f.last.right ? "✓" : "✗"} ${f.last.did === "keep" ? "You kept" : "Last hand: you mulliganed"}</span><span>${f.last.either ? "Either call is fair here." : f.last.right ? "Good call." : f.last.v === "mull" ? "Most players would mulligan it." : "Most players would keep it."} ${f.last.why.map(esc).join(" ")}</span></div>` : ""}
+    ${!f.kept && fishTest ? `<div class="fverdict"><span class="fv">Would you keep ${f.last ? "this one" : "this"}?</span><span>Count your lands, then look for something to do in the first few turns.</span></div>` : ""}
+    ${!f.kept && !fishTest ? `<div class="fverdict ${J.v}"><span class="fv">${verdict[1]} ${verdict[0]}</span><span>${J.why.map(esc).join(" ")}</span></div>` : ""}
     <div class="fhand" data-deal="${f.deal}">${f.hand.map((x, i) => fishCard(x, i, f.bottom.has(x.k) ? " bottom" : "")).join("")}</div>
     <div class="fsim">${f.sim ? simHtml(f.sim) : `<button type="button" id="fSim">Test 1,000 opening hands</button><span class="meta">How often does this deck give you a hand worth keeping?</span>`}</div></div>`;
   /* animate a new deal once, and a newly drawn card; any other re-render (picking cards for the bottom) stays still */
@@ -154,14 +196,23 @@ function drawFish() {
     } else if (!firstShow) el.classList.add("still");
   });
   $("fNew").onclick = () => newHand(true);
+  $("fTest").onclick = () => {
+    fishTest = !fishTest;
+    lsSet("spellbinder.fishTest", fishTest ? "1" : "");
+    f.last = null;
+    drawFish();
+    $("fTest").focus();
+  };
   if ($("fMull"))
     $("fMull").onclick = () => {
+      if (fishTest) callHand(f, J, "mull");
       f.mull++;
       if (f.mull === 2) flag("mull5");
       newHand(false);
     };
   if ($("fKeep"))
     $("fKeep").onclick = () => {
+      if (fishTest) callHand(f, J, "keep");
       if (choosing) {
         const b = f.hand.filter(x => f.bottom.has(x.k));
         f.hand = f.hand.filter(x => !f.bottom.has(x.k));
@@ -177,6 +228,7 @@ function drawFish() {
       const c = f.lib.shift();
       if (!c) return;
       f.turn++;
+      f.last = null;
       c.fresh = true;
       f.hand.push(c);
       drawFish();

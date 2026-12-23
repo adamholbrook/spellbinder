@@ -329,12 +329,13 @@ function cardJob(c) {
 }
 const roleOf = c => cardJob(c).roles;
 /* bump when cardJob changes: saved cards older than this get their details fetched again (see freshen) */
-const ROLE_V = 3;
+const ROLE_V = 4;
 const slim = c => ({
   id: c.id,
   name: c.name,
   kind: kindOf(c),
   cmc: c.cmc ?? 0,
+  mc: c.mana_cost || c.card_faces?.[0]?.mana_cost || "",
   kw: (c.keywords || []).slice(0, 12),
   ...(({ roles, job }) => ({ roles, job }))(cardJob(c)),
   pt:

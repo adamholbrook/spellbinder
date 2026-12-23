@@ -47,6 +47,7 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 | `shared-games.spec.js` | Picking friends as players, friends' games shown read-only, a game you both logged counted once, strangers' games never shown, and linking old games without changing anything else |
 | `collection-says.spec.js` | The collection summary adapts to size: "can I build a deck yet?" for new players, best decks, tribes and Commander options for big collections |
 | `decks.spec.js` | The builder only uses cards you own unless asked, dual lands, suggestions, filling gaps with cards you don't own, the Curve view, and unowned cards surviving a reload |
+| `coach.spec.js` | Deck tips in order of importance, their odds checked against a published figure and a simulation, deck history (merging, going back, results per version), and Goldfish's Test me |
 | `play.spec.js` | Life counter → game log → stats |
 | `packs.spec.js` | Logging a pack, profit maths |
 | `precons.spec.js` | Adding a pre-made deck, removing it without ever going below zero, and very large boxes that need several database rows |

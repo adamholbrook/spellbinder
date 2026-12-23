@@ -10,7 +10,7 @@ function sfCard(o = {}) {
   return {
     id: o.id || uuid(n), name: o.name || `Test Card ${n}`, set: o.set || "tst", set_name: o.set_name || "Test Set",
     collector_number: String(o.num ?? n), rarity: o.rarity || "common", type_line: o.type || "Creature — Human",
-    colors: o.colors || ["W"], cmc: o.cmc ?? 2, keywords: o.keywords || [], oracle_text: o.oracle || "",
+    colors: o.colors || ["W"], cmc: o.cmc ?? 2, keywords: o.keywords || [], oracle_text: o.oracle || "", mana_cost: o.cost || "",
     finishes: o.finishes || ["nonfoil", "foil"], released_at: o.released || "2024-01-01",
     produced_mana: o.produced || undefined, promo_types: o.promo_types, frame_effects: o.frame_effects,
     prices: o.prices || { eur: String(o.eur ?? 1), eur_foil: String((o.eur ?? 1) * 3) },
@@ -22,7 +22,7 @@ function sfCard(o = {}) {
 function slim(c) {
   return { id: c.id, name: c.name, set: c.set_name, code: c.set, num: c.collector_number, rarity: c.rarity, type: c.type_line,
     colors: c.colors, img: c.image_uris.normal, back: "", finishes: c.finishes, released: c.released_at, prices: c.prices,
-    cmc: c.cmc, kw: c.keywords, roles: [], pm: c.produced_mana || [], kind: "Regular", at: Date.now(), rv: 3 /* ROLE_V: current, so loading doesn't refetch */ };
+    cmc: c.cmc, mc: c.mana_cost || "", kw: c.keywords, roles: [], pm: c.produced_mana || [], kind: "Regular", at: Date.now(), rv: 4 /* ROLE_V: current, so loading doesn't refetch */ };
 }
 
 /** A collection entry. `base` is the price when it was added (defaults to today's price, i.e. no gain). */
