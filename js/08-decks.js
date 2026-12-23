@@ -665,7 +665,7 @@ function drawDeck() {
     DKQ = ""; // a different deck starts with an empty search
     DKART = false;
   }
-  const addSec = `<div class="dsec dadd"><h3>Add cards</h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Search your cards, or any card (3+ letters)" : "Search your cards, or any card: name or type, like angel or instant"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
+  const addSec = `<div class="dsec dadd"><h3>Add cards <span class="meta enterhint">Enter adds the top one</span></h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Search your cards, or any card (3+ letters)" : "Search your cards, or any card: name or type, like angel or instant"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
   v.dataset.deck = d.id;
   dkSig = ownSig();
   v.innerHTML = `<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name">${saved ? `<button type="button" id="dkReset" title="Undo every change since the last save"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button><button type="button" id="dkDel">Delete</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
@@ -1253,6 +1253,15 @@ $("deckView").addEventListener("keydown", e => {
     cv.click();
   }
 });
+/* Adding card after card: once one is in, go back to the search box with the text selected, so the next name types straight
+   over it and "Add another" is still there. On a touch screen only if the keyboard was already up, so it never pops open. */
+let findHadFocus = false;
+$("deckView").addEventListener("click", () => (findHadFocus = document.activeElement?.id === "dkFind"), true);
+$("deckView").addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.target.id !== "dkFind" || e.isComposing || !e.target.value.trim()) return;
+  e.preventDefault();
+  $("deckView").querySelector("#dkPick [data-da], #dkPick [data-dq], #dkPick [data-sadd], #dkAny [data-sadd]")?.click();
+});
 $("deckView").addEventListener("click", async e => {
   const b = e.target.closest("button");
   if (!b) {
@@ -1600,3 +1609,12 @@ $("deckBtn").onclick = async () => {
   await loadDecks();
   if ($("deckDlg").open && !DK) drawDeck();
 };
+/* runs after the handler above has added the card and redrawn the deck */
+$("deckView").addEventListener("click", e => {
+  const b = e.target.closest("button"),
+    box = $("dkFind");
+  if (!box || !b?.closest("#dkPick, #dkAny") || !(b.dataset.da || b.dataset.sadd || b.dataset.dq)) return;
+  if (!findHadFocus && !matchMedia("(hover: hover)").matches) return;
+  box.focus({ preventScroll: true });
+  box.select();
+});

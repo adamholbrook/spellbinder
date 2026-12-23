@@ -380,3 +380,32 @@ test.describe("mixing sources: collection, wishlist and cards you don't own", ()
     await expect(page.locator(".drow.need", { hasText: "Wanted Angel" }).first()).toContainText("⭐ On your wishlist · need 1");
   });
 });
+
+test("adding card after card: the search box is ready for the next name after every Add, and Enter adds the top match", async ({ page }) => {
+  const W = (name, o) => sfCard({ name, colors: ["W"], type: "Creature — Angel", cmc: 3, ...o });
+  await world(page, { scryfall: new FakeScryfall({ cards: [W("Far Angel")] }) });
+  await openApp(page, { items: [item(W("Inevitable End"), { qty: 2 }), item(W("Serra Angel"), { qty: 1 }), item(W("Wanted Knight"), { wish: true })] });
+  await page.click("#deckBtn");
+  await page.click("#dkBlank");
+  const box = page.locator("#dkFind"), deck = () => page.evaluate(() => Object.fromEntries(DK.cards.map(c => [c.name, c.n])));
+
+  await page.fill("#dkFind", "inev");
+  await page.locator('#dkPick [data-da="Inevitable End"]').click();
+  await expect(box).toBeFocused();
+  await page.getByRole("button", { name: "Add another" }).click(); // still there for a second copy
+  await expect(box).toBeFocused();
+  await page.keyboard.type("serra"); // straight over the old text, no clearing
+  await expect(box).toHaveValue("serra");
+  await page.keyboard.press("Enter");
+  expect(await deck()).toEqual({ "Inevitable End": 2, "Serra Angel": 1 });
+  await expect(box).toBeFocused();
+  await page.keyboard.type("wanted");
+  await page.keyboard.press("Enter"); // a wishlist card
+  await page.keyboard.type("far");
+  await expect(page.locator("#dkAny [data-sadd]")).toHaveCount(1);
+  await page.keyboard.press("Enter"); // and one you don't own
+  expect(await deck()).toEqual({ "Inevitable End": 2, "Serra Angel": 1, "Wanted Knight": 1, "Far Angel": 1 });
+  await page.keyboard.type("zzz");
+  await page.keyboard.press("Enter"); // nothing matches, nothing happens
+  expect(Object.keys(await deck())).toHaveLength(4);
+});

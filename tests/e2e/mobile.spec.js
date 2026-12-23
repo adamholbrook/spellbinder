@@ -93,3 +93,16 @@ test("deck curve on a phone: one row per mana value, and tapping a card opens a 
   await sheet.locator('[data-d="1"]').click();
   await expect(page.locator(".cvsheet")).toContainText("3 in deck");
 });
+
+test("adding to a deck on a phone doesn't pop the keyboard open, but keeps it if you were typing", async ({ page }) => {
+  await world(page);
+  await openApp(page, { items: [item(sfCard({ name: "Angel 0", type: "Creature — Angel" }), { qty: 4 })] });
+  await page.click("#deckBtn");
+  await page.click("#dkBlank");
+  await page.fill("#dkFind", "angel");
+  await page.evaluate(() => { document.activeElement.blur(); document.querySelector("#dkPick [data-da]").click(); });
+  await expect(page.locator("#dkFind")).not.toBeFocused();
+  await page.evaluate(() => { document.querySelector("#dkFind").focus(); document.querySelector("#dkPick [data-dq]").click(); });
+  await expect(page.locator("#dkFind")).toBeFocused();
+  await expect(page.locator(".enterhint")).toBeHidden();
+});

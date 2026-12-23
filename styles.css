@@ -4450,3 +4450,9 @@ dialog.scrolled > .dh {
   font-weight: 400;
   color: var(--dim);
 }
+/* keyboard tip beside "Add cards": no use without a keyboard */
+@media not all and (hover: hover) {
+  .enterhint {
+    display: none;
+  }
+}
