@@ -22,6 +22,8 @@ const svg = scale => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 5
 const { chromium } = require(path.join(__dirname, "../tests/node_modules/@playwright/test"));
 (async () => {
   fs.writeFileSync(path.join(out, "icon.svg"), svg(1.16));
+  // just the card, for beside the name on the page
+  fs.writeFileSync(path.join(out, "mark.svg"), svg(1).replace('viewBox="0 0 512 512"', 'viewBox="104 70 304 372"').replace(/<rect width="512".*\n/, "").replace(/<rect x="-108".*\n/, "").replace(/<radialGradient.*\n/, ""));
   const b = await chromium.launch(), p = await b.newPage();
   for (const [name, size, scale] of [["icon-180", 180, 1.16], ["icon-192", 192, 1.16], ["icon-512", 512, 1.16], ["maskable-512", 512, 0.98]]) {
     await p.setViewportSize({ width: size, height: size });

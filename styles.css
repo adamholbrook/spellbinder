@@ -44,6 +44,9 @@ header {
 .logo {
   font: 800 24px var(--disp);
   margin: 0 auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
 }
 @media (max-width: 480px) {
   header {
@@ -4725,7 +4728,9 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
   header .logo {
     flex: 1 1 auto;
     margin: 0;
-    font-size: 26px;
+    gap: 7px;
+    font-size: clamp(19px, 6.1vw, 25px);
+    white-space: nowrap;
   }
   header button {
     flex: none;
@@ -5070,5 +5075,13 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
       0 0 0 2px #11121d,
       0 0 0 3.5px #c9a0ff,
       0 0 14px #8f7bff88;
+  }
+}
+@media (max-width: 340px) {
+  header {
+    gap: 6px;
+  }
+  #badgeBtn {
+    padding: 0 9px;
   }
 }
