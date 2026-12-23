@@ -27,6 +27,7 @@ async function open(page, { w = 1280, h = 900, extra = {} } = {}) {
   await openApp(page, { items, history, extra: { "spellbinder.games": games, ...extra } });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.waitForSelector("#grid .card");
+  await expect(page.locator("#badgeN")).toHaveText(/^\d+$/); // the count fills in a moment later
 }
 const shot = (page, name, opts = {}) => expect(page).toHaveScreenshot(name + ".png", { animations: "disabled", caret: "hide", mask: [page.locator("#toast")], ...opts });
 
