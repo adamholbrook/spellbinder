@@ -291,6 +291,7 @@ function changed() {
   snapshot();
   persist();
   render();
+  syncOwned();
   sync();
   queueBadges();
 }

@@ -35,6 +35,41 @@ const adder = c => {
     nm = esc(`${c.name}, ${c.set} #${c.num}`);
   return `${n ? `<button type="button" data-qa="-1" aria-label="Take one back: ${nm}">−</button><b>${n}</b>` : ""}<button type="button" data-qa="1" aria-label="Add one to your collection: ${nm}">+</button>`;
 };
+/* What you already own, so you can tell before adding: this exact printing (with its finishes), and the card overall */
+function ownedOfCard(c) {
+  const all_ = own().filter(i => fname(i.card.name) === fname(c.name)),
+    here = all_.filter(i => i.card.id === c.id),
+    sum = l => l.reduce((a, i) => a + (+i.qty || 1), 0),
+    sp = here.filter(i => i.finish !== "nonfoil");
+  return {
+    here: sum(here),
+    foil: sum(sp),
+    other: sum(all_) - sum(here),
+    prints: new Set(all_.map(i => i.card.id)).size,
+  };
+}
+const foilTxt = o =>
+  !o.foil ? "" : o.foil === o.here ? (o.here > 1 ? " (all foil)" : " (foil)") : ` (${o.foil} foil)`;
+const ownTile = c => {
+  const o = ownedOfCard(c);
+  return o.here ? `✓ You own ${o.here}${foilTxt(o)}` : "";
+};
+const ownPopup = c => {
+  const o = ownedOfCard(c),
+    w = wishes()
+      .filter(i => fname(i.card.name) === fname(c.name))
+      .reduce((a, i) => a + (+i.qty || 1), 0),
+    t = o.here
+      ? `✓ You own ${o.here}${foilTxt(o)} of this printing${o.other ? `, plus ${o.other} in other printings` : ""}`
+      : o.other
+        ? `You don't own this printing, but you have ${o.other} in ${o.prints > 1 ? "other printings" : "another printing"}`
+        : "You don't own this card yet";
+  return t + (w ? ` · ★ ${w} on your wishlist` : "");
+};
+function syncOwned() {
+  document.querySelectorAll("#prints [data-own]").forEach(x => (x.textContent = ownTile(results[x.dataset.own])));
+  if (hintNow === "prints" && !$("qMode").hidden) hint("prints");
+}
 const HINT = {
   names: {
     wish: "Pick a name to see its printings, or tap ☆ to wishlist the cheapest one.",
@@ -48,7 +83,16 @@ const HINT = {
 let hintNow = "";
 function hint(k) {
   hintNow = k;
-  $("status").textContent = HINT[k][qMode];
+  /* one name's printings: say how many you have in all, as each tile only speaks for itself */
+  const one = k === "prints" && results.length && new Set(results.map(c => fname(c.name))).size === 1,
+    o = one && ownedOfCard(results[0]),
+    n = o ? o.here + o.other : 0;
+  $("status").textContent =
+    (one
+      ? n
+        ? `You own ${n}${o.prints > 1 ? ` across ${o.prints} printings` : ""}. `
+        : "You don't own this card yet. "
+      : "") + HINT[k][qMode];
   $("qMode").hidden = false;
 }
 function setQuick(m) {
@@ -123,7 +167,8 @@ $("q").oninput = () => {
       $("sugg").innerHTML = j.data
         .slice(0, 10)
         .map(
-          n => `<span class="sg"><button data-name="${esc(n)}">${esc(n)}</button>${starBtn({ name: n }, "name")}</span>`
+          n =>
+            `<span class="sg"><button data-name="${esc(n)}">${esc(n)}${(o => (o ? ` <span class="meta">own ${o}</span>` : ""))(ownedOfCard({ name: n }).other)}</button>${starBtn({ name: n }, "name")}</span>`
         )
         .join("");
       if (j.data.length) hint("names");
@@ -145,7 +190,7 @@ async function loadPrints(path, empty) {
     $("prints").innerHTML = results
       .map((c, i) => {
         const u = unit(c, c.finishes[0]);
-        return `<div class="tw"><button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released || "").slice(0, 4))}</div><span class="seeset" role="link" tabindex="0" data-sc="${esc(c.code)}" data-sn="${esc(c.set)}">See whole set ›</span><div class="kind">${esc(c.kind || "")}</div><div class="price">${gbp(u?.v)}</div></button>${starBtn(c)}<span class="qadd" data-qi="${i}">${adder(c)}</span></div>`;
+        return `<div class="tw"><button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released || "").slice(0, 4))}</div><span class="seeset" role="link" tabindex="0" data-sc="${esc(c.code)}" data-sn="${esc(c.set)}">See whole set ›</span><div class="kind">${esc(c.kind || "")}</div><div class="price">${gbp(u?.v)}</div><div class="owned" data-own="${i}">${ownTile(c)}</div></button>${starBtn(c)}<span class="qadd" data-qi="${i}">${adder(c)}</span></div>`;
       })
       .join("");
     if (results.length) hint("prints");
@@ -169,7 +214,7 @@ $("backSugg").onclick = () => {
   $("sugg").querySelector("button")?.focus();
 };
 $("sugg").onclick = e => {
-  const n = e.target.dataset.name;
+  const n = e.target.closest("[data-name]")?.dataset.name;
   if (!n) return;
   lastSugg = $("sugg").innerHTML;
   $("backSugg").hidden = false;
@@ -492,7 +537,9 @@ function openEdit(it) {
   $("tags").value = (it.tags || []).join(", ");
   $("target").value = it.target > 0 ? it.target : "";
   const w = !!it.wish;
-  $("qTxt").textContent = w ? "How many you want" : "Quantity";
+  $("qTxt").textContent = w ? "How many you want" : isNew ? "How many to add" : "How many you own";
+  $("eOwn").textContent = ownPopup(c);
+  $("eOwn").classList.toggle("has", ownedOfCard(c).here > 0);
   $("tLab").hidden = !(w || isNew);
   $("wishBtn").hidden = !isNew;
   $("moveBtn").hidden = !w || isNew;

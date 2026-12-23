@@ -4430,3 +4430,16 @@ dialog.scrolled > .dh {
   border-radius: 12px;
   border-right: 1px solid var(--line);
 }
+/* "✓ You own 2": on search results and in the card popup */
+.owned {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--up);
+}
+.owned:empty {
+  display: none;
+}
+#eOwn:not(.has) {
+  font-weight: 400;
+  color: var(--dim);
+}

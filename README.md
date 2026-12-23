@@ -38,7 +38,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 - **Pre-made decks:** add a whole boxed precon (e.g. a Warhammer 40K Commander deck) in one go, and remove it cleanly again. Removal takes off exactly what the deck added and never goes below zero. A weekly GitHub Action keeps a library of **3,100+ official decklists** (including boxed sets like the Foundations Starter Collection) from MTGJSON up to date.
 - **CSV import** from a downloadable template, or straight from Manabox, Moxfield, Archidekt or Deckbox exports. Decklists pasted from Moxfield, Archidekt, Arena or MTGO work too (Archidekt's category tags are understood, so the commander is spotted). Decks can also be **imported straight into Decks** with their sideboard. **Built a deck yourself?** Type it in once ("4 Lightning Bolt", one card per line) and tick "these are my cards": it becomes a saved deck *and* goes into your collection, adding only the copies you don't already have.
 - **Pack log:** record what you paid and pulled from a booster, add the pulls in one go, and track whether your packs pay for themselves.
-- **Quick add:** switch search results to **+ Collection** and tap once per copy, with − to take one back.
+- **Quick add:** switch search results to **+ Collection** and tap once per copy, with − to take one back. Names, printings and the card popup all show how many you already own.
 - **Fast wishlist:** tap the ☆ on any search result or a friend's card, or paste or speak a whole list. Set how many you want, with **target-price alerts**, free-form **tags**, and **duplicate detection** that merges repeat adds instead of creating copies.
 
 ### 🃏 Learning and playing

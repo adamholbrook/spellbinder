@@ -135,3 +135,36 @@ test("quick add: switch to + Collection and tap once per copy, take one back, fo
   await page.click("#addBtn");
   await expect(page.locator('[data-qm="wish"]')).toHaveAttribute("aria-pressed", "true");
 });
+
+test("you can see what you own before adding: on names, on each printing, and in the card popup", async ({ page }) => {
+  const a = sfCard({ name: "Massacre Wurm", set: "m21", num: 114, eur: 3 }), b = sfCard({ name: "Massacre Wurm", set: "fdn", num: 754, eur: 2 }), z = sfCard({ name: "Massacre Girl", eur: 1 });
+  await world(page, { scryfall: new FakeScryfall({ cards: [a, b, z] }) });
+  await openApp(page, { items: [item(a, { qty: 2 }), item(a, { finish: "foil" }), item(z, { wish: true, qty: 2 })] });
+  await page.click("#addBtn");
+  await page.fill("#q", "massacre");
+  await expect(page.locator('#sugg [data-name="Massacre Wurm"]')).toContainText("own 3");
+  await expect(page.locator('#sugg [data-name="Massacre Girl"]')).not.toContainText("own"); // wishlisted isn't owned
+  await page.locator('#sugg [data-name="Massacre Wurm"] .meta').click(); // the count is part of the button
+  await expect(page.locator("#status")).toContainText("You own 3. ");
+  const tiles = page.locator("#prints .owned");
+  expect((await tiles.allTextContents()).filter(Boolean)).toEqual(["✓ You own 3 (1 foil)"]);
+
+  // adding updates both straight away
+  await page.click('[data-qm="own"]');
+  await page.locator("#prints .tw", { hasText: "#754" }).locator('[data-qa="1"]').click();
+  expect((await tiles.allTextContents()).sort()).toEqual(["✓ You own 1", "✓ You own 3 (1 foil)"]);
+  await expect(page.locator("#status")).toContainText("You own 4 across 2 printings.");
+
+  await page.locator("#prints .card", { hasText: "#754" }).click();
+  await expect(page.locator("#eOwn")).toHaveText("✓ You own 1 of this printing, plus 3 in other printings");
+  await expect(page.locator("#qTxt")).toHaveText("How many to add");
+  await page.click("#editDlg [data-close]");
+  await page.fill("#q", "massacre girl");
+  await page.locator('#sugg [data-name="Massacre Girl"]').click();
+  await page.locator("#prints .card").click();
+  await expect(page.locator("#eOwn")).toHaveText("You don't own this card yet · ★ 2 on your wishlist");
+  await page.click("#editDlg [data-close]");
+  await page.click("#addDlg [data-close]");
+  await page.locator("#grid .card").first().click(); // a card in your collection: here the number is what you own
+  await expect(page.locator("#qTxt")).toHaveText("How many you own");
+});
