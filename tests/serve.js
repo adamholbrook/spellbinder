@@ -1,7 +1,7 @@
 // Serves the repo root on http://localhost:4173 so tests load the real index.html, exactly as GitHub Pages would.
 const http = require("http"), fs = require("fs"), path = require("path");
 const root = path.resolve(__dirname, ".."), port = +process.env.PORT || 4173;
-const types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 http.createServer((req, res) => {
   const p = path.normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^([/\\])+/, "");
   const file = path.join(root, p || "index.html");

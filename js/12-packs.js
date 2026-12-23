@@ -188,7 +188,7 @@ function drawPackForm_() {
         .catch(() => {
           if (PN === p) {
             p.loading = false;
-            toast("Couldn't load that set from Scryfall.");
+            toast(offline() ? needNet("Loading a set") : "Couldn't load that set from Scryfall.");
             drawPackForm();
           }
         });

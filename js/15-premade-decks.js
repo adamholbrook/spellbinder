@@ -25,6 +25,10 @@ function cleanBatch(b) {
   };
 }
 async function loadPre() {
+  if (PRE.idxErr === "off" && !offline()) {
+    PRE.idx = null; // signal's back: try again
+    PRE.idxErr = "";
+  }
   if (PRE.idx === null && !PRE.idxErr) {
     try {
       const r = await fetch("precons/index.json", { cache: "no-cache" });
@@ -33,7 +37,7 @@ async function loadPre() {
       PRE.idx = Array.isArray(j) ? j.filter(x => x && typeof x.id === "string" && /^[a-z0-9-]{1,90}$/.test(x.id)) : [];
     } catch (e) {
       PRE.idx = [];
-      PRE.idxErr = "none";
+      PRE.idxErr = offline() ? "off" : "none";
     }
   }
   if (!PRE.loaded) {
@@ -158,7 +162,7 @@ async function drawPre() {
                 : '<p class="meta">No decks match that. Try fewer words, or paste the list below.</p>'
               : '<p class="meta">Type part of the deck or product name.</p>'
           }</div>`
-        : '<p class="meta">The official deck list isn\'t available on this site yet. You can still paste a decklist below.</p>'
+        : `<p class="meta">${PRE.idxErr === "off" ? needNet("Browsing official decks") : "The official deck list isn't available on this site yet. You can still paste a decklist below."}</p>`
     }
     <h3 style="font:700 16px var(--disp);margin:22px 0 6px">Or paste a decklist</h3><p class="meta" style="margin-top:0">One card per line, like "1 Abaddon the Despoiler (40K) 2" or "4 Lightning Bolt". Lists copied from Moxfield, Archidekt, Arena or the Wizards site work.</p>
     <label>Deck name<input id="prName" maxlength="60" placeholder="e.g. The Ruinous Powers"></label><textarea id="prPaste" spellcheck="false" placeholder="1 Abaddon the Despoiler (40K) 2&#10;1 Sol Ring&#10;10 Mountain"></textarea><div class="row" style="margin-top:8px"><button type="button" class="primary" id="prGoPaste">Preview</button></div>`;
@@ -263,7 +267,9 @@ async function previewOfficial(id) {
   PV = { name: "", src: id, rows: [], status: "Loading the decklist…", side: false };
   drawPre();
   try {
-    const r = await fetch("precons/" + id + ".json");
+    const r = await fetch("precons/" + id + ".json").catch(() => {
+      throw new Error(offline() ? needNet("Loading a deck you haven't opened before") : "Couldn't load that deck.");
+    });
     if (!r.ok) throw new Error("Couldn't load that deck.");
     const d = await r.json();
     PV.name = String(d.name || "Pre-made deck").slice(0, 60);

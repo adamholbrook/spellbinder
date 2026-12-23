@@ -576,7 +576,7 @@ function drawDeck() {
         try {
           await fillAny(nd);
         } catch (x) {
-          toast("Couldn't reach Scryfall, so cards you don't own were left out.");
+          toast(`${offline() ? "You're offline" : "Couldn't reach Scryfall"}, so cards you don't own were left out.`);
         }
         if (DK || !$("deckDlg").open || !b.isConnected) return; // moved on while it was looking
       }
@@ -795,7 +795,8 @@ function drawDeck() {
         if ($("dkFind")?.value.trim() !== q) return;
         show(ANYC.get(path));
       } catch (e) {
-        if ($("dkAny")) box.innerHTML = '<p class="meta">No other cards match.</p>';
+        if ($("dkAny"))
+          box.innerHTML = `<p class="meta">${offline() ? needNet("Searching for cards you don't own") : "No other cards match."}</p>`;
       }
     }, 400);
   };
@@ -1158,7 +1159,7 @@ async function loadUpgrades(d) {
         .join(
           ""
         )}</div><p class="meta">${swaps.length} swap${swaps.length === 1 ? "" : "s"} for ${spent ? gbp(spent) : "nothing (all from your collection)"}.</p>`
-    : `<p class="meta">No clear upgrades within £${dkBudget}. ${dkBudget < 20 ? "Try a bigger budget, or " : ""}it may already be in good shape.</p>`;
+    : `<p class="meta">${offline() ? needNet("Finding cards to swap in") + "</p>" : `No clear upgrades within £${dkBudget}. ${dkBudget < 20 ? "Try a bigger budget, or " : ""}it may already be in good shape.</p>`}`;
 }
 /* Fill a short deck: from your collection and/or wishlist (the builder's scoring), or from cheap cards you don't own (popular first, cheapest wins) */
 function fillFrom(d, src) {
@@ -1402,7 +1403,7 @@ $("deckView").addEventListener("click", async e => {
       drawKeep();
     } catch (x) {
       b.disabled = false;
-      toast("Couldn't reach Scryfall right now.");
+      toast(noScryfall());
     }
   } else if (ds.wishall) {
     const P = pool();
@@ -1566,9 +1567,9 @@ async function loadWorth(d) {
       .sort((a, b) => (unit(a, "nonfoil")?.v || 99) - (unit(b, "nonfoil")?.v || 99));
     box.innerHTML = l.length
       ? l.map(c => worthRow(c, key, wished, whyOf(c, d.theme))).join("")
-      : '<p class="meta">Nothing obvious to add. You already own the popular picks.</p>';
+      : `<p class="meta">${offline() ? needNet("Finding cards to suggest") : "Nothing obvious to add. You already own the popular picks."}</p>`;
   } catch (e) {
-    if (DK === d) box.innerHTML = '<p class="meta">Couldn\'t reach Scryfall right now.</p>';
+    if (DK === d) box.innerHTML = `<p class="meta">${noScryfall()}</p>`;
   }
   if (d.cols.length > 1) {
     const lb = $("dkLands");
@@ -1581,9 +1582,9 @@ async function loadWorth(d) {
         .sort((a, b) => (unit(a, "nonfoil")?.v || 99) - (unit(b, "nonfoil")?.v || 99));
       lb.innerHTML = l.length
         ? l.map(c => worthRow(c, key, wished, landWhy(c))).join("")
-        : '<p class="meta">Nothing obvious to add.</p>';
+        : `<p class="meta">${offline() ? needNet("Finding lands to suggest") : "Nothing obvious to add."}</p>`;
     } catch (e) {
-      if (DK === d) lb.innerHTML = '<p class="meta">Couldn\'t reach Scryfall right now.</p>';
+      if (DK === d) lb.innerHTML = `<p class="meta">${noScryfall()}</p>`;
     }
   }
 }

@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - name: Code formatting (Prettier; run npm run format to fix)
         run: npm run format:check
+      - name: App files match the offline copy's list (run npm run stamp to fix)
+        run: npm run stamp:check
       - name: Database security tests
         run: npm run test:db
       - run: npx playwright install --with-deps chromium

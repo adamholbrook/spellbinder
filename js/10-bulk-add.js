@@ -77,13 +77,16 @@ async function bMatch(q) {
       q.alts = (j.data || []).slice(0, 4);
       q.status = q.alts.length ? "pick" : "none";
     } catch (_) {
-      q.status = "none";
+      q.status = offline() ? "off" : "none";
       q.alts = [];
     }
   }
   if (q.card && !q.card.finishes.includes(q.fin)) q.fin = q.card.finishes[0];
   drawBulk();
 }
+window.addEventListener("online", () => {
+  for (const q of BQ) if (q.status === "off") bMatch(q);
+});
 /* Add copies of one printing to the collection, merging into a matching entry (same printing, finish, Near Mint) */
 function addCopies(card, fin, n, k = 0) {
   const ex = S.items.find(
@@ -146,7 +149,7 @@ function drawBulk() {
       BQ.length
         ? `<div class="blist">${BQ.map(
             q => `<div class="bq ${q.status}" data-bq="${q.id}">${q.card && q.card.img ? `<img src="${esc(q.card.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
-      <div class="t">${q.card ? `<b>${esc(q.card.name)}</b><span class="meta">${esc(q.card.set)} · ${gbp(unit(q.card, q.fin)?.v)}${q.said && fname(q.said).indexOf(fname(q.card.name)) < 0 ? ` · heard “${esc(q.said)}”` : ""}</span>` : q.status === "looking" ? `<b>${esc(q.name)}</b><span class="meta">Looking…</span>` : q.status === "pick" ? `<b>“${esc(q.said || q.name)}”</b><span class="meta">Did you mean:</span><span class="balts">${q.alts.map(a => `<button type="button" data-bpick="${esc(a)}">${esc(a)}</button>`).join("")}</span>` : `<b>“${esc(q.said || q.name)}”</b><span class="meta">No card found. Try again or type it.</span>`}</div>
+      <div class="t">${q.card ? `<b>${esc(q.card.name)}</b><span class="meta">${esc(q.card.set)} · ${gbp(unit(q.card, q.fin)?.v)}${q.said && fname(q.said).indexOf(fname(q.card.name)) < 0 ? ` · heard “${esc(q.said)}”` : ""}</span>` : q.status === "looking" ? `<b>${esc(q.name)}</b><span class="meta">Looking…</span>` : q.status === "pick" ? `<b>“${esc(q.said || q.name)}”</b><span class="meta">Did you mean:</span><span class="balts">${q.alts.map(a => `<button type="button" data-bpick="${esc(a)}">${esc(a)}</button>`).join("")}</span>` : `<b>“${esc(q.said || q.name)}”</b><span class="meta">${q.status === "off" ? "You're offline. It'll be looked up as soon as you have signal." : "No card found. Try again or type it."}</span>`}</div>
       ${q.card ? `<span class="qc"><button type="button" data-bn="-1" aria-label="One fewer">−</button><span>${q.n}</span><button type="button" data-bn="1" aria-label="One more">+</button></span><button type="button" class="bfoil${q.fin !== "nonfoil" ? " on" : ""}" data-bfoil="1"${q.card.finishes.length < 2 ? " disabled" : ""}>${q.fin === "etched" ? "Etched" : "Foil"}</button>` : ""}<button type="button" data-brm="1" aria-label="Remove">✕</button></div>`
           ).join("")}</div>
     <div class="row"><button type="button" class="primary" id="bGo"${cards ? "" : " disabled"}>Add ${plural(cards, "card")} to your ${bDest === "wish" ? "wishlist" : "collection"}</button><button type="button" id="bClear">Clear list</button><span class="meta">Picks Scryfall's default printing; ${bDest === "wish" ? "set target prices on the cards afterwards." : "change it on the card afterwards if yours differs."}</span></div>`
@@ -290,7 +293,7 @@ $("bulk").addEventListener("click", async e => {
       q.status = "ok";
       if (!q.card.finishes.includes(q.fin)) q.fin = q.card.finishes[0];
     } catch (_) {
-      q.status = "none";
+      q.status = offline() ? "off" : "none";
     }
     drawBulk();
   }

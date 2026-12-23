@@ -135,12 +135,16 @@ async function drawRules() {
         const j = await api("/cards/" + c.id + "/rulings");
         d.rulings = (j.data || []).map(r => ({ d: r.published_at, t: r.comment }));
       } catch (e) {
+        if (offline()) return void ($("rulL").textContent = needNet("Rulings you haven't opened before"));
         d.rulings = [];
       }
       if (tok === rulesTok) showRul(d);
     };
   } catch (e) {
-    if (tok === rulesTok) box.innerHTML = '<p class="meta">Couldn\'t load the rules text right now.</p>';
+    if (tok === rulesTok)
+      box.innerHTML = offline()
+        ? `<h4>What it does</h4>${c.job ? `<p class="ot">${esc(c.job)}</p>` : ""}<p class="meta">You're offline, so that's the short version. The full rules text needs a connection for cards you haven't opened before.</p>`
+        : '<p class="meta">Couldn\'t load the rules text right now.</p>';
   }
 }
 function showRul(d) {

@@ -2,7 +2,15 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11121d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spellbinder">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Spellbinder: a Magic: The Gathering collection tracker, deck builder and games-night companion. Live prices, decks from your own cards, a life counter, game log, and achievements.">
 <title>Spellbinder</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;700&display=swap">
@@ -10,6 +18,7 @@
 </head>
 <body>
 <div class="wrap">
+<p id="netMsg" role="status" hidden></p>
 <header>
   <h1 class="logo">Spellbinder</h1>
   <button id="badgeBtn" aria-label="Badges">🏆 <span id="badgeN">Badges</span></button>
@@ -22,6 +31,7 @@
 </header>
 
 <main id="portfolio">
+  <div class="banner" id="instCard" hidden><img src="icons/icon.svg" alt="" width="44" height="44"><span><b>Put Spellbinder on your home screen</b><br><span class="meta">Opens full screen like an app, and works without signal.</span></span><span class="row"><button type="button" class="primary" id="instGo">Show me how</button><button type="button" id="instNo">Not now</button></span></div>
   <section class="since" id="since" hidden></section>
   <div class="banner" id="banner" hidden><span id="bannerText"></span><button id="copyBtn">Copy into my account</button></div>
   <section class="hero">
@@ -65,7 +75,7 @@
 
 
 <footer>
-  <div class="row"><button id="export">Download backup</button><button id="csv">Download CSV</button><button id="impCsv" title="From Manabox, Moxfield, Archidekt, Deckbox, or the CSV template">Import CSV</button><button id="tmpl">CSV template</button><button id="importBtn">Restore backup</button><input type="file" id="csvFile" accept=".csv,text/csv" hidden><input type="file" id="file" accept=".json" hidden></div>
+  <div class="row"><button id="export">Download backup</button><button id="csv">Download CSV</button><button id="impCsv" title="From Manabox, Moxfield, Archidekt, Deckbox, or the CSV template">Import CSV</button><button id="tmpl">CSV template</button><button id="importBtn">Restore backup</button><button id="instBtn" hidden>Install as an app</button><input type="file" id="csvFile" accept=".csv,text/csv" hidden><input type="file" id="file" accept=".json" hidden></div>
   <span id="where">Your collection is saved in this browser only, so download a backup now and then.</span> Card data and images from Scryfall; exchange rates from Frankfurter. Prices are market estimates. Condition lowers a card's value by a set amount: Lightly Played 15%, Moderately Played 30%, Heavily Played 45%, Damaged 60%. Unofficial fan content, not approved or endorsed by Wizards of the Coast.
   <div style="margin-top:12px">Made by Adam Holbrook and Claude, an AI model from Anthropic. <a href="case-study.html">How it was built and tested</a></div>
 </footer>
@@ -111,6 +121,10 @@
   </div>
 </dialog>
 <dialog id="unfDlg" aria-labelledby="unfTitle"><h2 id="unfTitle" style="margin:0"></h2><p id="unfText"></p><div class="row" style="justify-content:flex-end"><button type="button" id="unfNo">Keep as friend</button><button type="button" class="danger" id="unfYes">Unfriend</button></div></dialog>
+<dialog id="instDlg" aria-labelledby="instT"><div class="dh"><h2 id="instT">Add to your home screen</h2><button data-close>Close</button></div>
+  <ol class="steps"><li>Tap <b>Share</b> <svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14V2M5 5.5 9 1.5l4 4M5.5 9H2.5v11.5h13V9h-3"/></svg> at the bottom or top of your browser. In newer versions of Safari it's behind the <b>•••</b> button.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>, then open Spellbinder from its new icon.</li></ol>
+  <p class="meta">The app keeps its own sign-in, so you'll need to sign in once more there. Your collection comes straight back.</p></dialog>
+<div id="updBar" role="status" hidden><span>A new version of Spellbinder is ready.</span><span class="row"><button type="button" class="primary" id="updGo">Update now</button><button type="button" id="updNo">Later</button></span></div>
 <dialog id="playDlg" aria-label="Play"><div class="ptop"><div class="seg" id="playTabs"><button type="button" data-pt="life">Life counter</button><button type="button" data-pt="combat">Combat simulator</button></div><div class="ptl" id="logHead" hidden><button type="button" class="hback" id="logBack" hidden>‹ Life counter</button><h2 style="margin:0;font-family:var(--disp)">Game log</h2></div><button type="button" data-close>Close</button></div>
   <div id="lifeView"></div><div id="logView" hidden></div><div id="combatView" hidden></div>
 </dialog>
@@ -144,6 +158,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="js/00-offline.js"></script>
 <script src="js/01-core.js"></script>
 <script src="js/02-card-info.js"></script>
 <script src="js/03-collection.js"></script>
@@ -161,6 +176,7 @@
 <script src="js/15-premade-decks.js"></script>
 <script src="js/16-sync.js"></script>
 <script src="js/17-deck-coach.js"></script>
-<script src="js/18-startup.js"></script>
+<script src="js/18-app.js"></script>
+<script src="js/19-startup.js"></script>
 </body>
 </html>

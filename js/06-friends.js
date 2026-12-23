@@ -2,7 +2,10 @@
    Plain scripts loaded in order by index.html (no build step); they share one global scope. */
 /* Accounts and sync */
 const CFG = window.SPELLBINDER_CONFIG || {};
-const db = CFG.url && CFG.key && window.supabase ? window.supabase.createClient(CFG.url, CFG.key) : null;
+const db =
+  CFG.url && CFG.key && window.supabase
+    ? window.supabase.createClient(CFG.url, CFG.key, { global: { fetch: supaFetch } })
+    : null;
 let syncing = Promise.resolve(),
   syncState = "";
 function status(m) {

@@ -47,6 +47,7 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 | `shared-games.spec.js` | Picking friends as players, friends' games shown read-only, a game you both logged counted once, strangers' games never shown, and linking old games without changing anything else |
 | `collection-says.spec.js` | The collection summary adapts to size: "can I build a deck yet?" for new players, best decks, tribes and Commander options for big collections |
 | `decks.spec.js` | The builder only uses cards you own unless asked, dual lands, suggestions, filling gaps with cards you don't own, the Curve view, and unowned cards surviving a reload |
+| `app.spec.js` | The installed app: opening offline (signed in with an expired sign-in too), saving changes offline and sending them later, plain offline messages, the service worker's install and updates, phones with a notch, and the install prompts |
 | `coach.spec.js` | Deck tips in order of importance, their odds checked against a published figure and a simulation, deck history (merging, going back, results per version), and Goldfish's Test me |
 | `play.spec.js` | Life counter → game log → stats |
 | `packs.spec.js` | Logging a pack, profit maths |
@@ -58,6 +59,8 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 ---
 
 ### 3. Quality gates beyond "does it work"
+
+**The offline copy's file list** (`npm run stamp:check`). `sw.js` lists every app file with a fingerprint of its contents, and phones only update when that list changes. Run `npm run stamp` after changing the app; the check fails the build if it was forgotten.
 
 **Formatting** (first step of the test job). Prettier checks `styles.css` and every file in `js/`. Run `npm run format` to fix it. Keeping layout consistent means diffs show real changes, not whitespace.
 

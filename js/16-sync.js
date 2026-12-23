@@ -7,6 +7,10 @@ function sync() {
     if (!user) return;
     const id = user.id,
       mine = S;
+    if (navigator.onLine === false) {
+      drawNet();
+      return status("You're offline. Changes are kept here and will sync when you're back.");
+    }
     status("Syncing…");
     try {
       const sent = Object.entries(mine.pending);
@@ -55,7 +59,7 @@ function sync() {
     } catch (e) {
       status("Not synced: " + (e.message || "connection problem") + ". Changes are kept here and will retry.");
       persist();
-      if (!$("authDlg").open) toast("Couldn't sync. Open your account for details.");
+      if (!$("authDlg").open && !offline()) toast("Couldn't sync. Open your account for details.");
     }
   }));
 }
@@ -84,6 +88,7 @@ async function freshen() {
   if (m) toast(`Merged ${m} duplicate entr${m > 1 ? "ies" : "y"}`);
   render();
   if (
+    !offline() &&
     S.items.length &&
     (Date.now() - S.updated > 864e5 || S.items.some(i => !i.card.roles || !i.card.pm || i.card.rv !== ROLE_V))
   )
@@ -126,6 +131,8 @@ function switchUser(u) {
   $("source").value = S.source;
   account();
   render();
+  drawNet();
+  drawInstall();
   freshen();
 }
 $("accBtn").hidden = !db;
@@ -151,7 +158,9 @@ async function auth(create) {
       switchUser(d.session.user);
     } else $("authMsg").textContent = "Check your email for a confirmation link, then sign in.";
   } catch (e) {
-    $("authMsg").textContent = e.message || "Couldn't reach the account service.";
+    $("authMsg").textContent = offline()
+      ? "You're offline. Signing in needs a connection."
+      : e.message || "Couldn't reach the account service.";
   } finally {
     $("signIn").disabled = $("signUp").disabled = false;
   }
@@ -165,13 +174,15 @@ $("syncNow").onclick = () => sync();
 let leaving = false;
 $("signOut").onclick = async () => {
   await sync();
-  if (Object.keys(S.pending).length && !leaving) {
+  const waiting = Object.keys(S.pending).length + (user ? outbox(user.id).length : 0);
+  if (waiting && !leaving) {
     leaving = true;
     status("Some changes haven't synced. They'll stay on this device. Press Sign out again to continue.");
     return;
   }
   const key = storeKey(),
-    clean = !Object.keys(S.pending).length;
+    clean = !waiting,
+    uid0 = user.id;
   const { error } = await db.auth.signOut({ scope: "local" });
   if (error) {
     status("Couldn't sign out: " + error.message);
@@ -180,6 +191,7 @@ $("signOut").onclick = async () => {
   leaving = false;
   $("authDlg").close();
   switchUser(null);
+  if (clean) dropOffline(uid0);
   if (clean)
     try {
       localStorage.removeItem(key);

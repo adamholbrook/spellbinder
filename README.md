@@ -62,6 +62,11 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 - **Friends' decks:** look through any deck a friend has saved: its cards, curve, value and which cards you own too. Open them from Friends or the Decks page, or tap a deck's name on a logged game, so a deck you borrowed for the night is one tap away. Names with no saved deck behind them say so.
 - **Compare:** each side's totals, then *"on his wishlist and you have it"* (instant trade ideas), what each of you has that the other doesn't, his biggest movers, and set completion side by side. You can jump from any of his cards into the full set browser with both of your counts shown.
 
+### 📱 An app on your home screen
+- **Install it from the browser:** *Add to Home Screen* on iPhone, or the install prompt on Android. It opens full screen with its own icon. No app store, and it's the same site, so there's nothing separate to keep up to date.
+- **Works with no signal:** the whole app, your collection, decks, game log and life counter open offline, along with card pictures you've already seen. Changes you make are kept on the device and sent to your account when you're back online. Anything that does need a connection, like looking up a new card, says so plainly.
+- **Updates itself:** a new version downloads in the background and is only used once every file has arrived and been checked against its fingerprint. If you're in the middle of something, it asks first.
+
 ### 🏆 Achievements
 - **141 badges** across eleven categories in **bronze, silver, gold and legendary** tiers, including secret badges that stay hidden until you find them.
 - A full-screen **unlock animation**: a spinning medal, a shine sweep and confetti.
@@ -91,7 +96,7 @@ I built it with [Claude](https://claude.ai), Anthropic's AI model, as a pair pro
 I work in quality engineering, so testing was part of every change rather than an afterthought. The suite lives in [`tests/`](tests/README.md) and runs in GitHub Actions on every push:
 
 - **8 database security tests** run the real SQL in an in-memory Postgres (PGlite). They prove a friend can read but never edit or delete, a friend request only opens up both ways once it's accepted, a share can't be forged, and signed-out visitors see nothing. The rules are tested where they live, in about a second (shift-left).
-- **165 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
+- **175 browser tests** use Playwright to drive the real app against fake Scryfall, exchange-rate and Supabase services. They cover adding cards, imports, wishlist, sets, friends and Compare, the deck builder, the life counter and game log, packs, pre-made decks, badges and the phone layout. They're fast, repeatable and never hit a real API.
 - **Accessibility, Lighthouse and visual checks** on every push: axe-core scans every screen against WCAG 2.2 AA, Lighthouse holds accessibility, best-practice and SEO budgets, and a visual regression suite (run in Playwright's Docker image for stable screenshots) compares ten key screens with approved baselines.
 - **Every bug found in real use became a regression test:** the foil effect showing on the wrong card, duplicate entries, scroll flicker, and the "don't go below zero" edge case.
 - **The tests are themselves tested.** Old bugs were put back on purpose to confirm the right test goes red. That's how a weak test was found and fixed.

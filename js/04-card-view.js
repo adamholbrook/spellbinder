@@ -384,6 +384,7 @@ $("eOpen").onclick = async () => {
   const c = cur.card,
     name =
       (c.name + " " + c.code + " " + c.num + (eBack ? " back" : "")).replace(/[^\p{L}\p{N} ._-]/gu, "").trim() + ".png";
+  if (offline()) return toast(needNet("Downloading a picture"));
   let msg = "Downloaded";
   try {
     const r = await fetch(url);

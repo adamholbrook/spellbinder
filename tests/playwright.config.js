@@ -7,7 +7,8 @@ module.exports = defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : [["list"], ["html", { open: "never" }]],
-  use: { baseURL: "http://localhost:4173", trace: "retain-on-failure", screenshot: "only-on-failure" },
+  // The service worker would answer requests before the fakes could, so only app.spec.js (which tests it) turns it on
+  use: { baseURL: "http://localhost:4173", serviceWorkers: "block", trace: "retain-on-failure", screenshot: "only-on-failure" },
   // Visual baselines live next to the visual tests, one set (made in Playwright's Docker image, see visual.yml)
   snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
   // Strict on purpose: rendering is identical inside the Docker image, so tiny colour or layout shifts are real.

@@ -10,6 +10,8 @@
     "test:a11y": "playwright test e2e/a11y.spec.js",
     "lighthouse": "lhci autorun",
     "test:visual": "playwright test --project=visual",
+    "stamp": "node ../scripts/stamp.mjs",
+    "stamp:check": "node ../scripts/stamp.mjs --check",
     "format": "prettier --write ../styles.css ../js",
     "format:check": "prettier --check ../styles.css ../js"
   },

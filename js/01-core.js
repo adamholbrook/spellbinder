@@ -98,6 +98,7 @@ function api(path, opts) {
       try {
         r = await fetch(API + path, opts);
       } catch (e) {
+        if (offline()) throw new Error(needNet("Looking up cards"));
         throw new Error(
           "The browser couldn't connect to Scryfall. If you're viewing this in a file preview, download it and open it in Chrome, Edge, Safari or Firefox. Otherwise check your connection or ad blocker. (" +
             e.message +
@@ -128,7 +129,7 @@ async function loadFx() {
     S.fx = { eur: j.rates.EUR, usd: j.rates.USD, at: Date.now() };
     persist();
   } catch (e) {
-    if (!S.fx) toast("Couldn't get exchange rates, so values can't be shown in £ yet.");
+    if (!S.fx && !offline()) toast("Couldn't get exchange rates, so values can't be shown in £ yet.");
   }
 }
 const kindOf = c => {

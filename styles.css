@@ -33,7 +33,7 @@ body {
   max-width: 1180px;
   margin: 0 auto;
   padding-inline: max(16px, env(safe-area-inset-left));
-  padding-block: 20px 60px;
+  padding-block: calc(20px + env(safe-area-inset-top)) calc(60px + env(safe-area-inset-bottom));
 }
 header {
   display: flex;
@@ -605,7 +605,7 @@ dialog {
   padding: 20px;
 }
 #editDlg {
-  margin-top: max(12px, 4vh);
+  margin-top: max(12px, 4vh, 8px + env(safe-area-inset-top));
   margin-bottom: auto;
 }
 dialog::backdrop {
@@ -704,7 +704,8 @@ dialog h2 {
   border: 0;
   border-radius: 0;
   background: #05050b;
-  padding: 16px max(16px, env(safe-area-inset-left)) calc(16px + env(safe-area-inset-bottom));
+  padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-left))
+    calc(16px + env(safe-area-inset-bottom));
 }
 #zoomDlg[open] {
   display: flex;
@@ -4636,4 +4637,63 @@ dialog.scrolled > .dh {
 .ftest [aria-pressed="true"] {
   border-color: var(--accent);
   color: #c9beff;
+}
+
+/* the installed app */
+#netMsg {
+  margin: 0 0 14px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #ffe29a 14%, transparent);
+  color: #ffe29a;
+  font-size: 13px;
+}
+#instCard > span:nth-child(2) {
+  flex: 1 1 200px;
+}
+#instCard img {
+  border-radius: 10px;
+}
+#instDlg {
+  width: min(460px, calc(100vw - 32px));
+}
+.steps {
+  padding-left: 22px;
+  line-height: 1.6;
+}
+.steps li {
+  margin-bottom: 10px;
+}
+.steps svg {
+  vertical-align: -4px;
+}
+#updBar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 5;
+  width: min(520px, calc(100vw - 32px));
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  background: var(--raised);
+  box-shadow: 0 12px 40px -8px #000;
+}
+#updBar[hidden] {
+  display: none;
+}
+/* a popup in the middle of the screen is already clear of the notch */
+#newDlg .ptop {
+  padding-top: 0;
+}
+/* tall popups stop short of the notch and the home bar */
+dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zoomDlg) {
+  max-height: min(90vh, 100dvh - 24px - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
 }
