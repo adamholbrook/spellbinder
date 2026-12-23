@@ -160,3 +160,87 @@ test("tabs move straight between screens, say where you are, and an unsaved deck
   await page.locator("#grid .card").first().click(); // and the page behind is usable again
   await expect(page.locator("#editDlg")).toBeVisible();
 });
+
+/* A 100-card deck and plenty of others, on a phone with a notch and a home bar */
+async function bigDecks(page) {
+  const cs = Array.from({ length: 40 }, (_, i) => sfCard({ name: `Kraken of the Very Long Name ${i}`, colors: ["U"], cmc: 1 + (i % 6) }));
+  const d = (id, cards) => ({ id: "deck:" + id, kind: "deck", name: "Deck " + id, cols: ["U"], size: 60, lands: { U: 24 }, cards: cards.map(c => ({ name: c.name, cid: c.id, n: 1 })), side: [], updated: id });
+  await world(page, { scryfall: new FakeScryfall({ cards: cs }) });
+  await openApp(page, { items: cs.map(c => item(c)), extra: { "spellbinder.deckView": "curve", "spellbinder.decks": Array.from({ length: 9 }, (_, i) => d(i + 1, cs)),
+    "spellbinder.games": Array.from({ length: 6 }, (_, i) => ({ id: "g" + i, date: "2026-12-1" + i, format: "Casual", note: "", players: [{ name: "You", uid: "", deck: "", won: true }, { name: "Chris", uid: "", deck: "", won: false }] })) } });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 59, topMax: 59, bottom: 34, bottomMax: 34, left: 0, right: 0 } });
+}
+
+test("every tab's last row can be scrolled clear of the tab bar", async ({ page }) => {
+  await bigDecks(page);
+  const bar = async () => (await page.locator("#tabs").boundingBox()).y;
+  for (const [btn, view, last] of [["#deckBtn", "#deckView", ".dcard >> nth=-1"], ["#logBtn", "#logView", ".vgame >> nth=-1"]]) {
+    await page.click(btn);
+    await page.locator(view).evaluate(v => (v.scrollTop = v.scrollHeight));
+    const b = await page.locator(`${view} ${last}`).boundingBox(), dlg = await page.locator("dialog.tabbed[open]").boundingBox();
+    expect(b.y + b.height, view).toBeLessThanOrEqual((await bar()) - 12);
+    expect(dlg.y + dlg.height, view + " stops at the bar").toBeLessThanOrEqual((await bar()) + 1);
+  }
+});
+
+test("tapping a card in the curve view: its row stays put, the panel is readable, and it doesn't cover the card", async ({ page }) => {
+  await bigDecks(page);
+  await page.click("#deckBtn"); await page.locator("[data-open]").first().click();
+  const row = page.locator(".cvstack").nth(3), card = row.locator(".cv").last();
+  await card.scrollIntoViewIfNeeded();
+  expect(await page.locator("#deckView").evaluate(v => v.scrollWidth - v.clientWidth), "the page itself never slides sideways").toBeLessThanOrEqual(1);
+  const before = await row.evaluate(r => r.scrollLeft);
+  expect(before).toBeGreaterThan(50);
+  const name = await card.getAttribute("data-cv");
+  await card.click();
+  await expect(page.locator(".cv.sel")).toHaveAttribute("data-cv", name);
+  expect(await page.locator(".cvstack").nth(3).evaluate(r => r.scrollLeft)).toBe(before);
+  const sheet = await page.locator(".cvsheet").boundingBox(), sel = await page.locator(".cv.sel").boundingBox(), bar = await page.locator("#tabs").boundingBox();
+  expect(sel.y + sel.height).toBeLessThanOrEqual(sheet.y);
+  expect(Math.abs(sheet.y + sheet.height - bar.y), "sits right on the tab bar").toBeLessThanOrEqual(2);
+  expect(sheet.height).toBeLessThan(150);
+  expect((await page.locator(".cvsheet .t").boundingBox()).width).toBeGreaterThan(200);
+  for (const b of await page.locator(".cvsheet button").all()) { const r = await b.boundingBox(); expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(page.viewportSize().width); }
+  await page.click(".cvx");
+  await expect(page.locator(".cvsheet")).toHaveCount(0);
+});
+
+test("popups keep Close by itself in the top right corner", async ({ page }) => {
+  await world(page); await openApp(page, { items: [item(sfCard())] });
+  for (const [btn, dlg] of [["#addBtn", "#addDlg"], ["#badgeBtn", "#badgeDlg"], ["#grid .card", "#editDlg"]]) {
+    await page.locator(btn).first().click();
+    const d = await page.locator(dlg).boundingBox(), c = await page.locator(`${dlg} [data-close]`).boundingBox();
+    expect(d.x + d.width - (c.x + c.width), dlg + " from the right").toBeLessThanOrEqual(24);
+    expect(c.y - d.y, dlg + " from the top").toBeLessThanOrEqual(40);
+    const level = await page.locator(`${dlg} .dh button:not([data-close])`).evaluateAll((l, y) => l.filter(b => b.checkVisibility() && b.getBoundingClientRect().top < y).length, c.y + c.height);
+    expect(level, dlg + " nothing beside it").toBe(0);
+    await page.click(`${dlg} [data-close]`);
+  }
+});
+
+test("prices line up across a row whatever tags the cards have, and long tags stay in one piece", async ({ page }) => {
+  await world(page);
+  await openApp(page, { items: [item(sfCard({ name: "A", eur: 9 }), { tags: ["The Ruinous Powers of Chaos"], base: { eur: "8" } }), item(sfCard({ name: "B", eur: 8 }), { base: { eur: "9" } }), item(sfCard({ name: "C", eur: 7 }), { finish: "foil", tags: ["Draconic Dissent", "Swaps"] })] });
+  const y = await page.locator("#grid .price").evaluateAll(l => l.map(e => Math.round(e.lastElementChild.getBoundingClientRect().bottom)));
+  expect(new Set(y).size, String(y)).toBe(1);
+  expect(await page.locator("#grid .chip").evaluateAll(l => l.every(e => e.getClientRects().length === 1 && e.scrollWidth <= e.clientWidth + 1))).toBe(true);
+});
+
+test("logging a game: no boxes overlap, and each remove button sits beside its player", async ({ page }) => {
+  await world(page); await openApp(page);
+  for (const width of [412, 375, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.click("#logBtn");
+    if (!(await page.locator("#gForm").isVisible())) await page.click("#gNew");
+    const hits = await page.locator("#gForm").evaluate(f => {
+      const l = [...f.querySelectorAll("input:not([type=radio]), button")].map(e => [e.id || e.className || e.textContent, e.getBoundingClientRect()]), out = [];
+      l.forEach(([a, r], i) => l.slice(i + 1).forEach(([b, q]) => { if (r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) out.push(a + " / " + b); }));
+      return out;
+    });
+    expect(hits, String(width)).toEqual([]);
+    const name = await page.locator("#gForm .pn").first().boundingBox(), x = await page.locator("[data-rmp]").first().boundingBox();
+    expect(Math.abs(name.y + name.height / 2 - (x.y + x.height / 2))).toBeLessThan(6);
+  }
+  expect(await page.locator("#gDate").evaluate(e => getComputedStyle(e).appearance)).toBe("none"); // what lets an iPhone size it like any other box
+});

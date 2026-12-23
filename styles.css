@@ -1310,7 +1310,31 @@ footer .row {
   gap: 8px;
 }
 .gform .top > * {
-  flex: 1 1 150px;
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.gform .pl input[type="radio"] {
+  width: auto;
+  flex: none;
+  margin: 0 4px 0 0;
+}
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+/* iPhones give date boxes their own width and height, and let them spill over whatever's next to them */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+}
+input[type="date"]::-webkit-date-and-time-value {
+  margin: 0;
+  min-height: 1.5em;
+  line-height: 1.5;
+  text-align: left;
 }
 @media (max-width: 560px) {
   .gform .pl {
@@ -1318,6 +1342,11 @@ footer .row {
   }
   .gform .pl .deck {
     grid-column: 2/4;
+    grid-row: 2;
+  }
+  .gform .pl > button {
+    grid-column: 3;
+    grid-row: 1; /* beside the player it removes, not on a line of its own */
   }
 }
 #deckDlg,
@@ -3333,7 +3362,11 @@ dialog.scrolled > .dh {
   .cvwrap {
     display: flex;
     flex-direction: column;
+    align-items: stretch; /* rows as wide as the screen, so each scrolls by itself and the page doesn't */
     gap: 12px;
+  }
+  .cvcol {
+    min-width: 0;
   }
   .cvh {
     text-align: left;
@@ -3373,34 +3406,57 @@ dialog.scrolled > .dh {
   .cvcol:has(.cvempty) {
     display: none;
   }
+  /* name and details on top, the buttons in a row of their own underneath */
   .cvsheet {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     position: sticky;
     bottom: 0;
     z-index: 5;
     margin: 12px -12px 0;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-    background: var(--panel);
-    border-top: 1px solid var(--line);
-    border-radius: 18px 18px 0 0;
-    box-shadow: 0 -10px 24px -12px #000;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+    background: var(--raised);
+    border-top: 1px solid var(--accent);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 28px -10px #000;
   }
-  .cvsheet img {
+  .tabbed .cvsheet {
+    bottom: -24px; /* right down onto the tab bar, over the screen's own bottom padding */
+    padding-bottom: 12px;
+  }
+  .cvsheet img,
+  .cvsheet .lsym {
+    flex: none;
     width: 44px;
     border-radius: 4px;
   }
   .cvsheet .t {
-    flex: 1;
+    flex: 1 1 calc(100% - 120px);
     min-width: 0;
     display: flex;
     flex-direction: column;
   }
-  .cvsheet b {
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .cvsheet .cvx {
+    order: 1;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .cvsheet .qc,
+  .cvsheet > [data-dz],
+  .cvsheet > [data-dside] {
+    order: 2;
+    flex: 1 1 0;
+    justify-content: center;
     white-space: nowrap;
+  }
+  .cvsheet .qc button {
+    width: 40px;
+    height: 40px;
   }
 }
 /* Pod mode */
@@ -4716,7 +4772,9 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
 }
 @media (max-width: 640px) {
   :root {
-    --tabh: calc(60px + env(safe-area-inset-bottom));
+    /* labels can sit a little into the home bar's space, as they do in other apps */
+    --tabpad: max(0px, env(safe-area-inset-bottom) - 12px);
+    --tabh: calc(58px + var(--tabpad));
   }
   .wrap {
     padding-block: calc(12px + env(safe-area-inset-top)) calc(var(--tabh) + 96px);
@@ -4742,7 +4800,7 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
     display: flex;
     height: var(--tabh);
     box-sizing: border-box;
-    padding: 0 max(4px, env(safe-area-inset-left)) env(safe-area-inset-bottom);
+    padding: 0 max(4px, env(safe-area-inset-left)) var(--tabpad);
     background: #171927;
     border-top: 1px solid var(--line);
   }
@@ -4840,13 +4898,17 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
     inset: 0 0 var(--tabh);
     width: 100vw;
     max-width: none;
-    height: auto;
+    height: auto !important; /* the screens' own rules say full height, which would run on under the tabs */
     max-height: none !important;
     margin: 0;
     border: 0;
     border-radius: 0;
     box-sizing: border-box;
-    padding-bottom: 0;
+    padding-bottom: 0 !important;
+  }
+  /* room to scroll the last row clear of the bar */
+  .tabbed > :is(#deckView, #logView, #combatView) {
+    padding-bottom: 24px;
   }
   html:has(dialog.tabbed[open]) {
     overflow: hidden;
@@ -4855,7 +4917,10 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
     display: none; /* the tabs are the way out */
   }
   #friendDlg.tabbed {
-    padding: calc(14px + env(safe-area-inset-top)) 16px 24px;
+    padding: calc(14px + env(safe-area-inset-top)) 16px 0;
+  }
+  #friendDlg.tabbed > #fBody {
+    padding-bottom: 24px;
   }
   #friendDlg.tabbed > .dh {
     top: calc(-14px - env(safe-area-inset-top));
@@ -4868,7 +4933,7 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
   }
   #playDlg.tabbed:has(#lifeView:not([hidden])) {
     bottom: 0;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom)) !important;
   }
   #playDlg.tabbed:has(#lifeView:not([hidden])) [data-close] {
     display: inline-block;
@@ -5083,5 +5148,44 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
   }
   #badgeBtn {
     padding: 0 9px;
+  }
+}
+.dh h2 {
+  margin-right: auto;
+}
+@media (max-width: 640px) {
+  /* scrolling content passes behind a plain strip, not behind the clock and battery */
+  body::before {
+    content: "";
+    position: fixed;
+    z-index: 3;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top);
+    background: var(--bg);
+  }
+  /* title and Close on the top line; anything else goes underneath */
+  .dh:has(> .dhmore) {
+    flex-wrap: wrap;
+  }
+  .dh > .dhmore {
+    order: 2;
+    flex: 1 1 100%;
+  }
+  .dhmore button {
+    flex: 1 1 0;
+    white-space: nowrap;
+    padding-inline: 6px;
+  }
+  /* prices line up along a row, however many lines the details take */
+  #grid .card .price {
+    margin-top: auto;
+  }
+  #grid .chip {
+    display: inline-block;
+    max-width: 100%;
+    box-sizing: border-box;
+    line-height: 1.3;
+    padding-block: 1px;
+    margin-top: 2px;
   }
 }

@@ -954,6 +954,10 @@ function curveView(d, I, P) {
       sheet = `<div class="cvsheet">${c && c.img ? `<img src="${esc(c.img)}" alt="">` : ""}<div class="t"><b>${esc(o.name)}</b><span class="meta">${o.n} in deck · you own ${own_}${o.n > own_ ? ` · need ${o.n - own_}${wishN(o.name) ? " · ⭐ on your wishlist" : ""}` : ""}</span></div><span class="qc"><button type="button" data-dq="${esc(o.name)}" data-d="-1" aria-label="One fewer">−</button><span>${o.n}</span><button type="button" data-dq="${esc(o.name)}" data-d="1" aria-label="One more"${o.n < maxCopies(d, c) ? "" : " disabled"}>+</button></span><button type="button" data-dz="d:${d.cards.indexOf(o)}">Open</button><button type="button" data-dside="${esc(o.name)}" aria-label="Move one ${esc(o.name)} to the sideboard">Sideboard</button></div>`;
     }
   }
+  sheet = sheet.replace(
+    /<\/div>$/,
+    '<button type="button" class="cvx" data-cvx="1" aria-label="Done with this card">✕</button></div>'
+  );
   return `<div class="dsec"><div class="cvwrap">${colHtml}${landHtml}</div>${sheet}<p class="meta">Tap a card to change how many copies are in the deck. Greyed cards are ones you don't own enough of; ⭐ means it's on your wishlist.</p></div>`;
 }
 /* Import a deck pasted from Archidekt, Moxfield, Arena or MTGO into Decks (not your collection). Sideboard / maybeboard
@@ -1266,6 +1270,10 @@ $("deckView").addEventListener("click", async e => {
   }
   const d = DK,
     ds = b.dataset;
+  if (ds.cvx) {
+    DKSEL = "";
+    return drawKeep(true);
+  }
   if (ds.src) {
     dkSrc[ds.src] = !dkSrc[ds.src];
     lsSet("spellbinder.dkSrc", JSON.stringify(dkSrc));
@@ -1505,9 +1513,19 @@ $("deckView").addEventListener("click", async e => {
   }
 });
 function drawKeep(noSave) {
-  const y = $("deckView").scrollTop;
+  const v = $("deckView"),
+    y = v.scrollTop,
+    rows = [...v.querySelectorAll(".cvstack")].map(r => r.scrollLeft); // curve rows scroll sideways on a phone
   drawDeck();
-  $("deckView").scrollTop = y;
+  v.querySelectorAll(".cvstack").forEach((r, i) => rows[i] && (r.scrollLeft = rows[i]));
+  v.scrollTop = y;
+  /* the panel for a card you've tapped slides in at the bottom: don't let it cover the card itself */
+  const sel = v.querySelector(".cv.sel"),
+    sheet = v.querySelector(".cvsheet");
+  if (sel && sheet?.offsetHeight) {
+    const over = sel.getBoundingClientRect().bottom + 12 - sheet.getBoundingClientRect().top;
+    if (over > 0) v.scrollTop += over;
+  }
   if (!noSave) autosave();
 }
 const worthRow = (c, key, wished, why) =>
