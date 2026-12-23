@@ -625,3 +625,237 @@ $("cmpBody").onclick = e => {
     fitZoom();
   }
 };
+/* Friends' decks, read-only. Decks sit in the games table, which friends can already read (and only read), so there is
+   nothing extra to share. They open from the game log, by the deck name noted on a game, and from the Decks page. */
+let FDK = [], // every deck your friends have saved, each with whose it is in `by`
+  FDV = null; // the one that's open
+const friendDecks = () => FDK.filter(d => FR.in.includes(d.by));
+function keepFriendDecks(fid, rows) {
+  const l = [];
+  for (const r of rows) {
+    if (!String(r.id).startsWith("deck:")) continue;
+    try {
+      const d = cleanDeck(r.data);
+      if (d) l.push({ ...d, id: r.id, by: fid });
+    } catch (e) {} // someone else's data: skip anything that isn't a proper deck
+  }
+  FDK = FDK.filter(d => d.by !== fid).concat(l);
+}
+async function loadFriendDecks() {
+  if (!db || !user) return;
+  if (!FR.names[user.id]) await loadFriends();
+  for (const f of FR.in)
+    try {
+      keepFriendDecks(
+        f,
+        ok(await db.from("games").select("id,data").eq("user_id", f).like("id", "deck:%").order("id").limit(500))
+      );
+    } catch (e) {}
+}
+/* The saved deck behind a name typed on a game: the player's own first, then the logger's (they lent it), then anyone
+   else's who was in the game. Capitals, punctuation and a trailing "deck" don't matter. */
+const deckKey = n =>
+  String(n || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/ deck$/, "");
+function deckFor(p, g) {
+  const k = deckKey(p.deck),
+    me = user ? user.id : "";
+  if (!k) return null;
+  const l = [...D.list.map(d => ({ ...d, by: me })), ...friendDecks()]
+    .filter(d => deckKey(d.name) === k)
+    .sort((a, b) => b.updated - a.updated);
+  for (const by of [p.uid || me, g.by || me, me, ...g.players.map(x => x.uid).filter(Boolean)]) {
+    const d = l.find(x => x.by === by);
+    if (d) return d;
+  }
+  return null;
+}
+function deckLink(p, g) {
+  if (!p.deck) return '<span class="meta">No deck noted</span>';
+  const d = deckFor(p, g),
+    t = pips(p.deck) + esc(p.deck);
+  return d
+    ? `<button type="button" class="vdk" data-fd="${esc(d.id)}" data-fby="${esc(d.by)}" title="Open this deck">${t} <span aria-hidden="true">›</span></button>`
+    : t + '<small class="vdno">No deck entry yet</small>';
+}
+/* the exact cards in these decks, from Scryfall; `then` runs after each batch so pictures fill in as they arrive */
+async function needCards(decks, then) {
+  const ids = [
+    ...new Set(
+      decks
+        .flatMap(d => [...d.cards, ...(d.side || [])])
+        .map(o => o.cid)
+        .filter(x => /^[0-9a-f-]{36}$/i.test(x) && !DCARD.has(x))
+    ),
+  ];
+  for (let i = 0; i < ids.length; i += 75) {
+    const j = await api("/cards/collection", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifiers: ids.slice(i, i + 75).map(id => ({ id })) }),
+    });
+    for (const c of (j.data || []).map(slim)) DCARD.set(c.id, c);
+    then();
+  }
+}
+function friendTile(d) {
+  const I = deckInfo(d, new Map()),
+    c = deckCover(d, I),
+    art = c ? artOf(c.img) : "",
+    fr = d.cols.length ? d.cols.map(k => DCOL[k]) : ["#8d8ca0"];
+  return `<button type="button" class="dcard" data-fd="${esc(d.id)}" data-fby="${esc(d.by)}" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}"><span class="dart">${art ? `<span class="dimg"><img src="${esc(art)}" alt="" loading="lazy"></span>` : ""}<span class="dpips">${d.cols.map(k => msym(k)).join("") || '<span class="dcless">Colourless</span>'}</span></span><span class="nm">${esc(d.name)}</span><span class="meta">${esc(nameOf(d.by))} · ${I.total} cards</span></button>`;
+}
+let fdkAsked = false;
+function drawFriendDecks() {
+  const box = $("dkFriends");
+  if (!box) return;
+  const ids = friendIds(),
+    l = friendDecks()
+      .filter(d => ids.includes(d.by))
+      .sort((a, b) => nameOf(a.by).localeCompare(nameOf(b.by)) || b.updated - a.updated);
+  box.innerHTML = l.length
+    ? `<h3 style="font-family:var(--disp);margin:24px 0 0">Friends' decks</h3><p class="meta" style="margin:4px 0 0">To look through, not to change.</p><div class="dlist">${l.map(friendTile).join("")}</div>`
+    : "";
+  if (!l.length || fdkAsked) return;
+  fdkAsked = true;
+  needCards(l, drawFriendDecks)
+    .catch(() => {})
+    .finally(() => (fdkAsked = false));
+}
+async function openFriendDeck(by, id) {
+  /* your own deck, noted on a game: open the real thing */
+  if (by === (user ? user.id : "")) {
+    const d = D.list.find(x => x.id === id);
+    if (!d) return;
+    DK = JSON.parse(JSON.stringify(d));
+    if (!$("deckDlg").open) $("deckDlg").showModal();
+    drawDeck();
+    $("deckView").scrollTop = 0;
+    return;
+  }
+  const d = friendDecks().find(x => x.by === by && x.id === id);
+  if (!d) return;
+  FDV = d;
+  $("fdBack").textContent = $("playDlg").open ? "‹ Game log" : "‹ Decks";
+  $("fdDlg").showModal();
+  drawFriendDeck();
+  $("fdView").scrollTop = 0;
+  /* they may have changed it since the page loaded */
+  try {
+    const rows = ok(await db.from("games").select("id,data").eq("user_id", by).eq("id", id).limit(1));
+    if (FDV !== d) return;
+    if (rows.length) {
+      const l = FDK;
+      keepFriendDecks(by, rows);
+      const now = FDK.find(x => x.by === by && x.id === id);
+      FDK = l.map(x => (x === d && now ? now : x));
+      if (now) FDV = now;
+      drawFriendDeck();
+    }
+  } catch (e) {}
+  const cur = FDV;
+  needCards([cur], () => FDV === cur && drawFriendDeck()).catch(() => {});
+}
+const regular = c => (c ? (unit(c, c.finishes?.includes("nonfoil") ? "nonfoil" : c.finishes?.[0])?.v ?? null) : null);
+function drawFriendDeck() {
+  const d = FDV,
+    v = $("fdView");
+  if (!d || !$("fdDlg").open) return;
+  const y = v.scrollTop,
+    who = nameOf(d.by),
+    P = pool(),
+    I = deckInfo(d, new Map()),
+    mx = Math.max(1, ...I.curve),
+    basics = "WUBRG".split("").filter(c => d.lands[c]),
+    nBasic = basics.reduce((a, c) => a + d.lands[c], 0);
+  $("fdTitle").textContent = d.name;
+  d.cards.forEach((o, k) => {
+    const e = regular(I.rows[k].c);
+    Object.assign(I.rows[k], { k: "d:" + k, val: { n: o.n, best: e, sum: e == null ? null : e * o.n } });
+  });
+  const row = r => {
+      const c = r.c,
+        mine = P.get(fname(r.name))?.owned || 0,
+        why = [c ? (isLand(c) ? landWhy(c) : c.job || c.type) : "", c && !isLand(c) ? `${+c.cmc || 0} mana` : ""];
+      if (c && isLand(c) && !(c.pm || []).some(x => x !== "C")) why[0] = "Land";
+      return `<div class="drow hasval">${c && c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<button type="button" class="t" data-fz="${r.k}"><b>${esc(r.name)}</b><span class="why">${esc(why.filter(Boolean).join(" · "))}${mine ? ` <span class="up">✓ you own ${mine}</span>` : ""}</span></button><span class="dval">${valTxt(r.val)}</span><span class="fdn">×${r.n}</span></div>`;
+    },
+    sec = (t, l) =>
+      l.length
+        ? `<div class="dsec"><h3>${t} <span class="meta">(${l.reduce((a, r) => a + r.n, 0)})</span></h3>${l.map(row).join("")}</div>`
+        : "",
+    byVal = I.rows.slice().sort((a, b) => (b.val.best ?? -1) - (a.val.best ?? -1) || a.name.localeCompare(b.name)),
+    dear = byVal.filter(r => r.val.best != null),
+    cre = I.rows.filter(r => r.c && /\bCreature\b/.test(r.c.type) && !isLand(r.c)),
+    sp = I.rows.filter(r => !(r.c && (/\bCreature\b/.test(r.c.type) || isLand(r.c)))),
+    side = (d.side || []).map((o, k) => {
+      const c = DCARD.get(o.cid) || null,
+        e = regular(c);
+      return { ...o, c, k: "s:" + k, val: { n: o.n, best: e, sum: e == null ? null : e * o.n } };
+    }),
+    basicRows = basics
+      .map(
+        c =>
+          `<div class="drow"><span class="lsym">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">Basic land for ${CNAME[c].toLowerCase()} mana</span></span><span class="fdn">×${d.lands[c]}</span></div>`
+      )
+      .join("");
+  v.innerHTML = `<p class="meta" style="margin:0"><b class="fdwho">${esc(who)}'s deck</b> · read only · ${I.total} cards: ${I.spells} spells + ${I.lands} lands</p>
+    <div class="dstats"><div><div class="meta">Mana curve</div><div class="curve">${I.curve.map((k, i) => `<div><span>${k || ""}</span><i style="height:${(k / mx) * 70}px"></i>${i === 6 ? "6+" : i}</div>`).join("")}</div></div>
+      <div><div class="meta">Makeup</div><table style="width:100%;font-size:14px">${[
+        ...Object.entries(I.types).filter(([, k]) => k),
+        ["Removal", I.rem],
+        ["Card draw", I.draw],
+        ["Ramp", I.ramp],
+        ["Average mana value", I.avg.toFixed(1)],
+      ]
+        .map(([t, k]) => `<tr><td>${t}</td><td style="text-align:right">${k}</td></tr>`)
+        .join("")}</table></div></div>
+    ${dear.length ? `<div class="dworthbar"><p>Deck value <b>${gbp(dear.reduce((a, r) => a + r.val.sum, 0))}</b> · most valuable: <b>${esc(dear[0].name.split(" // ")[0])}</b> <span class="meta">(regular prices, basic lands not counted)</span></p><div class="seg" role="group" aria-label="Sort the list"><button type="button" data-fsort="type" aria-pressed="${DKSORT === "type"}">By type</button><button type="button" data-fsort="value" aria-pressed="${DKSORT === "value"}">By value</button></div></div>` : ""}
+    ${DKSORT === "value" ? sec("Cards by value", byVal) : sec("Creatures", cre) + sec("Spells", sp)}
+    ${
+      DKSORT === "value"
+        ? nBasic
+          ? `<div class="dsec"><h3>Basic lands <span class="meta">(${nBasic})</span></h3>${basicRows}</div>`
+          : ""
+        : I.lands
+          ? `<div class="dsec"><h3>Lands <span class="meta">(${I.lands})</span></h3>${I.lrows.map(row).join("")}${basicRows}</div>`
+          : ""
+    }
+    ${sec("Sideboard", side)}`;
+  v.scrollTop = y;
+}
+$("fdBack").onclick = () => $("fdDlg").close();
+$("fdDlg").addEventListener("close", () => (FDV = null));
+document.addEventListener("click", e => {
+  const b = e.target.closest?.("[data-fd]");
+  if (b) openFriendDeck(b.dataset.fby, b.dataset.fd);
+});
+$("fdView").onclick = e => {
+  const b = e.target.closest("button"),
+    d = FDV;
+  if (!b || !d) return;
+  if (b.dataset.fsort) {
+    DKSORT = b.dataset.fsort;
+    lsSet("spellbinder.deckSort", DKSORT);
+    drawFriendDeck();
+    $("fdView").querySelector(`[data-fsort="${DKSORT}"]`)?.focus();
+    return;
+  }
+  if (!b.dataset.fz) return;
+  const [kind, k] = b.dataset.fz.split(":"),
+    items = (kind === "s" ? d.side : d.cards).map(o => {
+      const c = DCARD.get(o.cid);
+      return c ? { card: c, finish: "nonfoil", qty: 0 } : null;
+    });
+  if (!items[+k]) return;
+  zf = items.filter(Boolean);
+  zi = zf.indexOf(items[+k]);
+  zWho = nameOf(d.by);
+  eBack = false;
+  drawZoom();
+  $("zoomDlg").showModal();
+  fitZoom();
+};

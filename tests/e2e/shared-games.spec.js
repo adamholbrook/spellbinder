@@ -3,7 +3,8 @@
 const { test, expect } = require("@playwright/test");
 const { AxeBuilder } = require("@axe-core/playwright");
 const axe = async page => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze()).violations.map(v => [v.id, v.nodes[0].html])).toEqual([]);
-const { FakeSupabase, world, openApp, signIn } = require("../helpers/world");
+const { FakeScryfall, FakeSupabase, world, openApp, signIn } = require("../helpers/world");
+const { sfCard, item } = require("../helpers/cards");
 
 const ME = "u-me", CHRIS = "u-chris", EVE = "u-eve";
 const P = (name, o = {}) => ({ name, uid: "", deck: "", won: false, ...o });
@@ -18,9 +19,9 @@ const lastNight = [
   g("n4", "2026-12-11", [P("Adam", { uid: ME, deck: "Mono white", won: true }), P("Chris", { deck: "Mono black" })], "Close one"),
 ];
 
-async function setup(page, { games = [], shares = [{ owner: ME, viewer: CHRIS }, { owner: CHRIS, viewer: ME }] } = {}) {
-  page.sb = new FakeSupabase({ profiles: [{ user_id: ME, name: "Adam" }, { user_id: CHRIS, name: "Chris" }, { user_id: EVE, name: "Eve" }], shares, games });
-  await world(page, { supabase: page.sb });
+async function setup(page, { games = [], shares = [{ owner: ME, viewer: CHRIS }, { owner: CHRIS, viewer: ME }], cards = [], items = [] } = {}) {
+  page.sb = new FakeSupabase({ profiles: [{ user_id: ME, name: "Adam" }, { user_id: CHRIS, name: "Chris" }, { user_id: EVE, name: "Eve" }], shares, games, cards: items.map(i => ({ user_id: ME, id: i.id, data: i })) });
+  await world(page, { supabase: page.sb, scryfall: new FakeScryfall({ cards }) });
   await openApp(page);
   await signIn(page);
   await page.click("#playBtn");
@@ -162,5 +163,76 @@ test.describe("re-ordering a night's games", () => {
     await page.click("[data-osave]");
     await expect(page.locator(".olist")).toHaveCount(0);
     expect(await notes(page)).toEqual(["one", "three", "two"]);
+  });
+});
+
+test.describe("friends' decks", () => {
+  const rat = sfCard({ name: "Typhoid Rats", colors: ["B"], cmc: 1, eur: 0.5, oracle: "Deathtouch", keywords: ["Deathtouch"] }),
+    murder = sfCard({ name: "Murder", colors: ["B"], type: "Instant", cmc: 3, eur: 2, oracle: "Destroy target creature." }),
+    duress = sfCard({ name: "Duress", colors: ["B"], type: "Sorcery", cmc: 1, eur: 0.2 });
+  const deck = (id, name, o = {}) => ({ id: "deck:" + id, kind: "deck", name, cols: ["B"], theme: "", size: 60, lands: { B: 24 }, updated: 1,
+    cards: [{ name: rat.name, cid: rat.id, n: 4, why: "" }, { name: murder.name, cid: murder.id, n: 3, why: "" }], side: [{ name: duress.name, cid: duress.id, n: 2 }], ...o });
+  // Chris logged the game and lent me his Mono Black, which only he has saved
+  const lent = g("c1", "2026-12-20", [P("Adam", { uid: ME, deck: "mono-black", won: true }), P("Chris", { uid: CHRIS, deck: "Mono Red" })]);
+  const cards = [rat, murder, duress];
+
+  test("a deck you borrowed opens from the game, read-only, with what's in it and what you own", async ({ page }) => {
+    await setup(page, { cards, items: [item(rat, { qty: 2 })], games: [row(CHRIS, lent), row(CHRIS, deck("mb", "Mono Black")),
+      row(EVE, deck("eve", "Mono Red"))] }); // Eve isn't a friend, so her Mono Red is never offered
+    await expect(page.locator(".vdk")).toHaveCount(1);
+    await expect(page.locator(".vt", { hasText: "Mono Red" })).toContainText("No deck entry yet"); // noted, but never saved
+    await expect(page.locator(".vdno")).toHaveCount(1);
+    const before = JSON.stringify(page.sb.T.games.filter(r => r.user_id === CHRIS));
+    await page.click(".vdk");
+    const v = page.locator("#fdView");
+    await expect(page.locator("#fdTitle")).toHaveText("Mono Black");
+    await expect(v).toContainText("Chris's deck · read only · 31 cards: 7 spells + 24 lands");
+    const murderRow = v.locator(".drow", { hasText: "Murder" });
+    await expect(murderRow).toContainText("Removal: takes out a creature");
+    await expect(murderRow).toContainText("all 3: £6.00");
+    await expect(murderRow.locator(".fdn")).toHaveText("×3");
+    await expect(v.locator(".drow", { hasText: "Typhoid Rats" })).toContainText("✓ you own 2");
+    await expect(v).toContainText("Deck value £8.00 · most valuable: Murder");
+    await expect(v.locator(".drow", { hasText: "Swamp" })).toContainText("×24");
+    await expect(v.locator(".dsec", { hasText: "Sideboard" })).toContainText("Duress");
+    await expect(v.locator("input, select, [data-dq], [data-dl], [data-dside]")).toHaveCount(0); // nothing to change
+    await axe(page);
+    await v.locator('[data-fsort="value"]').click();
+    await expect(v.locator(".drow b").first()).toHaveText("Murder");
+    await v.locator("[data-fz]").first().click();
+    await expect(page.locator("#zTitle")).toHaveText("Murder · Chris");
+    await page.click("#zClose");
+    await page.keyboard.press("Escape"); // one step back, to the log
+    await expect(page.locator("#fdDlg")).toBeHidden();
+    await expect(page.locator("#logView")).toBeVisible();
+    expect(JSON.stringify(page.sb.T.games.filter(r => r.user_id === CHRIS))).toBe(before);
+  });
+
+  test("a deck I lent opens as my own, and if we both have one of that name the player's own wins", async ({ page }) => {
+    await setup(page, { cards, games: [row(ME, deck("mine", "Mono Black")), row(ME, deck("mine-red", "Mono Red")), row(CHRIS, deck("his-red", "Mono Red")),
+      row(ME, g("m1", "2026-12-20", [P("Adam", { uid: ME, deck: "Mono Red" }), P("Chris", { uid: CHRIS, deck: "Mono Black", won: true })])),
+      row(ME, g("m2", "2026-12-21", [P("Adam", { uid: ME }), P("Chris", { uid: CHRIS, deck: "Mono Red", won: true })]))] });
+    await expect(page.locator(".vdk")).toHaveCount(3);
+    const owners = await page.locator(".vdk").evaluateAll(l => l.map(b => [b.textContent.replace(" ›", ""), b.dataset.fby]));
+    expect(owners).toEqual([["Mono Red", CHRIS], ["Mono Red", ME], ["Mono Black", ME]]);
+    await page.locator(".vdk", { hasText: "Mono Black" }).click();
+    await expect(page.locator("#dkName")).toHaveValue("Mono Black"); // the real, editable deck
+  });
+
+  test("the Decks page lists friends' decks, and always opens the latest version", async ({ page }) => {
+    await setup(page, { cards, games: [row(CHRIS, deck("mb", "Mono Black")), row(CHRIS, { id: "deck:junk", kind: "deck", cards: [], cols: 5 }), row(EVE, deck("eve", "Eve's Deck"))] });
+    await page.click("#playDlg [data-close]");
+    await page.click("#deckBtn");
+    const tiles = page.locator("#dkFriends .dcard");
+    await expect(tiles).toHaveCount(1);
+    await expect(tiles).toContainText("Chris · 31 cards");
+    await expect(tiles.locator(".dimg")).toHaveCount(1);
+    await axe(page);
+    page.sb.T.games.find(r => r.id === "deck:mb").data = deck("mb", "Mono Black v2", { lands: { B: 20 } });
+    await tiles.click();
+    await expect(page.locator("#fdTitle")).toHaveText("Mono Black v2");
+    await expect(page.locator("#fdView .drow", { hasText: "Swamp" })).toContainText("×20");
+    await page.click("#fdBack");
+    await expect(page.locator("#deckDlg")).toBeVisible();
   });
 });

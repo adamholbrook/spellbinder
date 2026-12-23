@@ -376,10 +376,18 @@ async function loadGames() {
     const rows0 = await all("games", "id,data", user.id, "id");
     G.mine = rows0.map(r => cleanGame(r.data)).filter(Boolean);
     G.orders = rows0.map(r => cleanOrder(r.data)).filter(Boolean);
+    if (!D.loaded) {
+      D.list = rows0
+        .filter(r => r.id.startsWith("deck:"))
+        .map(r => cleanDeck(r.data))
+        .filter(Boolean);
+      D.loaded = true;
+    }
     G.friends = [];
     for (const f of new Set([...FR.in])) {
       try {
         const rows = await all("games", "id,data", f, "id");
+        keepFriendDecks(f, rows);
         for (const r of rows) {
           const o = cleanOrder(r.data);
           if (o) G.orders.push({ ...o, by: f });
@@ -590,6 +598,7 @@ function deckList() {
   const s = new Set();
   [...G.mine, ...G.friends].forEach(g => g.players.forEach(p => p.deck && s.add(p.deck)));
   D.list.forEach(d => s.add(d.name));
+  friendDecks().forEach(d => s.add(d.name));
   own().forEach(i => (i.tags || []).forEach(t => /deck/i.test(t) && s.add(t)));
   return [...s].slice(0, 80);
 }
@@ -597,7 +606,7 @@ function deckList() {
 const MANA = { W: "#f3ecd2", U: "#4a8be8", B: "#a08aa8", R: "#ec5b45", G: "#45b066" };
 function deckCols(name) {
   if (!name) return [];
-  const d = D.list.find(x => x.name.toLowerCase() === name.toLowerCase());
+  const d = [...D.list, ...friendDecks()].find(x => x.name.toLowerCase() === name.toLowerCase());
   if (d && d.cols.length) return d.cols;
   const out = [],
     t = name.toLowerCase(),
@@ -680,7 +689,7 @@ function gameCard(g, num) {
     anyWin = g.players.some(p => p.won),
     r = !mineP ? "" : anyWin ? (mineP.won ? "W" : "L") : "D";
   const tile = p =>
-    `<div class="vt${p.won ? " won" : anyWin ? " lost" : ""}">${p.won ? '<div class="crown">♛ Winner</div>' : '<div class="crown"></div>'}<div class="vn">${esc(pName(p))}${pkey(p) === me && pName(p).toLowerCase() !== "you" ? ' <span class="you">you</span>' : ""}</div><div class="vd">${pips(p.deck)}${p.deck ? esc(p.deck) : '<span class="meta">No deck noted</span>'}</div></div>`;
+    `<div class="vt${p.won ? " won" : anyWin ? " lost" : ""}">${p.won ? '<div class="crown">♛ Winner</div>' : '<div class="crown"></div>'}<div class="vn">${esc(pName(p))}${pkey(p) === me && pName(p).toLowerCase() !== "you" ? ' <span class="you">you</span>' : ""}</div><div class="vd">${deckLink(p, g)}</div></div>`;
   const two = g.players.length === 2;
   return `<article class="vgame${r ? " r" + r : ""}">${two ? `<div class="vs2">${tile(g.players[0])}<div class="vsx">VS</div>${tile(g.players[1])}</div>` : `<div class="vsn">${g.players.map(tile).join("")}</div>`}
     <div class="vfoot"><span class="meta">Game ${num}${g.format ? " · " + esc(g.format) : ""}${r ? ` · <b class="${r === "W" ? "up" : r === "L" ? "down" : ""}">${{ W: "Win", L: "Loss", D: "Draw" }[r]}</b>` : ""} · ${g.by ? `logged by ${esc(FR.names[g.by] || "a friend")}` : "logged by you"}${g.also ? ` · ${esc(FR.names[g.also] || "a friend")} logged it too` : ""}</span>

@@ -383,12 +383,11 @@ function buildDeck(cols, theme, size, src = { own: true }) {
     fresh: true,
   };
 }
-function deckInfo(d) {
-  const P = pool(),
-    rows = d.cards.map(o => {
-      const x = P.get(fname(o.name));
-      return { ...o, x, c: x ? x.it.card : DCARD.get(o.cid) || null };
-    });
+function deckInfo(d, P = pool()) {
+  const rows = d.cards.map(o => {
+    const x = P.get(fname(o.name));
+    return { ...o, x, c: x ? x.it.card : DCARD.get(o.cid) || null };
+  });
   const lrows = rows.filter(r => r.c && isLand(r.c)),
     spells = rows.filter(r => !(r.c && isLand(r.c))).reduce((a, r) => a + r.n, 0),
     lands = Object.values(d.lands).reduce((a, b) => a + b, 0) + lrows.reduce((a, r) => a + r.n, 0),
@@ -549,7 +548,8 @@ function drawDeck() {
                 .map(x => deckTile(x))
                 .join("")}</div>`
             : `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">Start from scratch</span></button></div><p class="meta">No saved decks yet.</p>`
-      }`;
+      }<div id="dkFriends"></div>`;
+    drawFriendDecks();
     v.querySelectorAll("[data-pc]").forEach(
       b =>
         (b.onclick = () => {
@@ -1654,6 +1654,8 @@ $("deckBtn").onclick = async () => {
   drawDeck();
   await loadDecks();
   if ($("deckDlg").open && !DK) drawDeck();
+  await loadFriendDecks().catch(() => {});
+  drawFriendDecks();
 };
 /* runs after the handler above has added the card and redrawn the deck */
 $("deckView").addEventListener("click", e => {

@@ -99,11 +99,13 @@ function switchUser(u) {
   if ((u?.id || null) === (user?.id || null)) return;
   document
     .querySelectorAll(
-      "#editDlg[open],#friendDlg[open],#cmpDlg[open],#playDlg[open],#deckDlg[open],#fishDlg[open],#setDlg[open],#packDlg[open],#badgeDlg[open],#preDlg[open]"
+      "#editDlg[open],#friendDlg[open],#cmpDlg[open],#playDlg[open],#deckDlg[open],#fishDlg[open],#setDlg[open],#packDlg[open],#badgeDlg[open],#preDlg[open],#newDlg[open],#fdDlg[open]"
     )
     .forEach(d => d.close());
   D = { list: [], loaded: false };
   DK = null;
+  FDK = [];
+  FDV = null;
   G = { mine: [], friends: [], loaded: false, err: "" };
   GF = null;
   PK = { list: [], friends: [], loaded: false };

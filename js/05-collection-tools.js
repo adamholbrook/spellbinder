@@ -350,7 +350,7 @@ document.querySelectorAll("dialog").forEach(d =>
 document
   .querySelectorAll("dialog")
   .forEach(d => d.addEventListener("scroll", () => d.classList.toggle("scrolled", d.scrollTop > 4), { passive: true }));
-const FULL = new Set(["fishDlg", "playDlg", "deckDlg", "setDlg", "packDlg", "preDlg", "zoomDlg"]);
+const FULL = new Set(["fishDlg", "playDlg", "deckDlg", "setDlg", "packDlg", "preDlg", "fdDlg", "zoomDlg"]);
 for (const d of document.querySelectorAll("dialog")) {
   if (FULL.has(d.id)) continue;
   let downOut = false;
