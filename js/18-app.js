@@ -100,3 +100,101 @@ $("instNo").onclick = () => {
   drawInstall();
 };
 drawInstall();
+
+/* Phones: the main screens are tabs along the bottom. Decks, Play, Game log and Friends open above the tab bar instead of
+   over everything, so you can move straight between them; popups still cover the lot. Computers keep the row of buttons. */
+const PHONE = matchMedia("(max-width: 640px)"),
+  isPhone = () => PHONE.matches,
+  TABS = ["deckDlg", "playDlg", "friendDlg"];
+function openTab(d) {
+  if (!isPhone() || !TABS.includes(d.id)) return false;
+  for (const id of TABS) if (id !== d.id && $(id).open) $(id).close();
+  d.classList.add("tabbed");
+  if (!d.open) d.show();
+  drawTabs();
+  return true;
+}
+function drawTabs() {
+  const d = TABS.map($).find(x => x.open && x.classList.contains("tabbed")),
+    log = $("playTabs").hidden,
+    on = !d
+      ? "cardsBtn"
+      : d.id === "deckDlg"
+        ? "deckBtn"
+        : d.id === "friendDlg"
+          ? "friendsBtn"
+          : log
+            ? "logBtn"
+            : "playBtn";
+  for (const b of $("tabs").children)
+    if (b.id === on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  /* what's behind an open tab can't be reached by accident, with a finger or a screen reader */
+  for (const el of [$("portfolio"), $("badgeBtn"), $("accBtn"), $("addBtn"), document.querySelector("footer")])
+    el.inert = !!d;
+}
+for (const id of TABS)
+  $(id).addEventListener("close", () => {
+    $(id).classList.remove("tabbed");
+    drawTabs();
+  });
+new MutationObserver(drawTabs).observe($("playTabs"), { attributes: true, attributeFilter: ["hidden"] });
+$("cardsBtn").onclick = () => {
+  const d = TABS.map($).find(x => x.open);
+  if (d) d.close();
+  else
+    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+};
+/* Escape (or a keyboard's back) on a tab does what it does everywhere: up a level, then out */
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || document.querySelector("dialog:modal")) return;
+  const d = document.querySelector("dialog.tabbed[open]");
+  if (!d) return;
+  e.preventDefault();
+  (d.querySelector(".hback:not([hidden])") || d.querySelector("[data-close]")).click();
+});
+
+/* The main screen on a phone: your cards first. The value stays as a strip, with the charts, movers and tips one tap away. */
+let pane = "";
+function drawPhone() {
+  const p = $("portfolio"),
+    more = !$("insights").hidden;
+  p.dataset.showing = pane;
+  $("panes").hidden = !own().length || mode === "wish";
+  for (const b of $("panes").children) {
+    b.setAttribute("aria-expanded", b.dataset.pane === pane);
+    b.hidden = b.dataset.pane !== "value" && !more;
+  }
+  const now = mode === "wish" ? "wish" : view;
+  for (const b of $("vchips").children) {
+    b.setAttribute("aria-pressed", b.dataset.vc === now);
+    if (b.dataset.vc === "wish") b.textContent = wishes().length ? `Wishlist ${copies(wishes())}` : "Wishlist";
+  }
+  const n = [$("colour").value, $("tagSel").value, $("sort").value !== "value"].filter(Boolean).length;
+  $("fltTxt").textContent = n ? `Filter · ${n}` : "Filter";
+}
+$("panes").onclick = e => {
+  const b = e.target.closest("[data-pane]");
+  if (!b) return;
+  pane = pane === b.dataset.pane ? "" : b.dataset.pane;
+  drawPhone();
+};
+$("fltBtn").onclick = () => {
+  const open = $("fsel").classList.toggle("open");
+  $("fltBtn").setAttribute("aria-expanded", open);
+};
+const pickIn = (sel, v) => {
+  if (sel.value === v) return;
+  sel.value = v;
+  sel.dispatchEvent(new Event("change"));
+};
+$("vchips").onclick = e => {
+  const v = e.target.closest("[data-vc]")?.dataset.vc;
+  if (!v) return;
+  if (v === "wish") return pickIn($("mode"), "wish");
+  pickIn($("mode"), "own");
+  pickIn($("view"), v);
+  drawPhone();
+};
+drawTabs();
+drawPhone();

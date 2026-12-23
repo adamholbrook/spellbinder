@@ -66,6 +66,7 @@ function sync() {
 const guestCards = () => read(KEY).items.filter(i => !i.example);
 function account() {
   $("accBtn").textContent = user ? "Account" : "Sign in";
+  $("accBtn").classList.toggle("in", !!user);
   $("friendsBtn").hidden = !user || !db;
   $("authForm").hidden = !!user;
   $("signedIn").hidden = !user;

@@ -463,6 +463,7 @@ function render() {
       ];
     })
   );
+  drawPhone();
   const e = $("empty");
   e.hidden = !!list.length || (view === "sets" && mode === "own" && own().length > 0);
   e.innerHTML = pool.length

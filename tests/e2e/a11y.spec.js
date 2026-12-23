@@ -7,10 +7,13 @@ const { sfCard, item } = require("../helpers/cards");
 
 const items = Array.from({ length: 10 }, (_, i) => item(sfCard({ name: `Knight ${i}`, colors: ["W"], type: "Creature — Knight", cmc: 1 + (i % 4) }), { qty: 3, tags: ["knights deck"] }));
 const deck = async p => { await p.click("#deckBtn"); await p.click('[data-pc="W"]'); await p.click("#dkGo"); };
+// a menu on a computer, a row of buttons on a phone
+const show = async (p, v) => (await p.locator("#view").isVisible()) ? p.selectOption("#view", v) : p.click(`[data-vc="${v}"]`);
 const screens = {
+  "value and filters": async p => { if (await p.locator("#fltBtn").isVisible()) { await p.click('[data-pane="value"]'); await p.click("#fltBtn"); } },
   "collection": async () => {},
-  "binder view": async p => { await p.selectOption("#view", "binder"); },
-  "set view": async p => { await p.selectOption("#view", "sets"); },
+  "binder view": async p => { await show(p, "binder"); },
+  "set view": async p => { await show(p, "sets"); },
   "card popup": async p => { await p.locator("#grid .card").first().click(); },
   "add card + voice/list": async p => { await p.click("#addBtn"); await p.click("#bulkBtn"); },
   "decks + import": async p => { await p.click("#deckBtn"); await p.click(".dimport summary"); },

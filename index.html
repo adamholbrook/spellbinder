@@ -22,10 +22,13 @@
 <header>
   <h1 class="logo">Spellbinder</h1>
   <button id="badgeBtn" aria-label="Badges">🏆 <span id="badgeN">Badges</span></button>
-  <button id="deckBtn">Decks</button>
-  <button id="playBtn">Play</button>
-  <button id="logBtn">Game log</button>
-  <button id="friendsBtn" hidden>Friends</button>
+  <nav id="tabs" aria-label="Main">
+    <button id="cardsBtn">Cards</button>
+    <button id="deckBtn">Decks</button>
+    <button id="playBtn">Play</button>
+    <button id="logBtn">Game log</button>
+    <button id="friendsBtn" hidden>Friends</button>
+  </nav>
   <button id="accBtn" hidden>Sign in</button>
   <button class="primary" id="addBtn">Add card</button>
 </header>
@@ -46,6 +49,7 @@
     </div>
     <div class="chart" id="chart"></div>
   </section>
+  <div class="panes" id="panes" role="group" aria-label="More about your collection"><button type="button" data-pane="value" aria-expanded="false">Value</button><button type="button" data-pane="movers" aria-expanded="false">Movers</button><button type="button" data-pane="says" aria-expanded="false">Tips</button></div>
   <section class="insights" id="insights" hidden>
     <div class="panel2"><div class="ihead"><h2>Where the value is</h2><div class="seg" id="brkSeg"><button type="button" data-b="colour">Colour</button><button type="button" data-b="set">Set</button></div></div><div class="ringwrap" id="ring"></div></div>
     <div class="panel2"><div class="ihead"><h2>Biggest movers</h2></div><div id="movList"></div></div>
@@ -53,6 +57,8 @@
   </section>
   <div class="bar">
     <input id="filter" type="search" placeholder="Filter by name, set or type" aria-label="Filter collection">
+    <button type="button" id="fltBtn" aria-expanded="false" aria-controls="fsel"><span id="fltTxt">Filter</span></button>
+    <div class="fsel" id="fsel">
     <select id="mode" aria-label="Collection or wishlist"><option value="own">Collection</option><option value="wish">Wishlist</option></select>
     <select id="tagSel" aria-label="Tag" hidden></select>
     <select id="colour" aria-label="Colour"><option value="">All colours</option><option value="W">White</option><option value="U">Blue</option><option value="B">Black</option><option value="R">Red</option><option value="G">Green</option><option value="M">Multicolour</option><option value="C">Colourless</option></select>
@@ -60,7 +66,9 @@
     <select id="source" aria-label="Price source"><option value="eur">Cardmarket prices</option><option value="usd">TCGplayer prices</option></select>
     <select id="view" aria-label="View"><option value="grid">Grid view</option><option value="binder">Binder view</option><option value="sets">Set view</option></select>
     <button id="refresh">Refresh prices</button>
+    </div>
   </div>
+  <div class="vchips" id="vchips" role="group" aria-label="Show"><button type="button" data-vc="grid">Cards</button><button type="button" data-vc="binder">Binder</button><button type="button" data-vc="sets">Sets</button><button type="button" data-vc="wish">Wishlist</button></div>
   <section class="panel2 sets" id="setsSec" hidden>
     <div class="ihead"><h2>Sets</h2><div class="seg" id="setSeg"><button type="button" data-s="mine">Your sets</button><button type="button" data-s="all">All sets</button></div></div>
     <input id="setQ" type="search" placeholder="Find a set" aria-label="Find a set" hidden>

@@ -7,7 +7,7 @@ document.querySelectorAll("dialog").forEach(d => (d.tabIndex = -1));
 {
   const open = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () {
-    open.call(this);
+    if (!openTab(this)) open.call(this);
     this.focus({ preventScroll: true });
   };
 }

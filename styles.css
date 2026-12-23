@@ -4697,3 +4697,378 @@ dialog.scrolled > .dh {
 dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zoomDlg) {
   max-height: min(90vh, 100dvh - 24px - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
 }
+
+/* ---------- Phones: tabs along the bottom, cards first ---------- */
+#tabs {
+  display: contents;
+}
+#cardsBtn,
+#fltBtn,
+.panes,
+.vchips {
+  display: none;
+}
+.fsel {
+  display: contents;
+}
+@media (max-width: 640px) {
+  :root {
+    --tabh: calc(60px + env(safe-area-inset-bottom));
+  }
+  .wrap {
+    padding-block: calc(12px + env(safe-area-inset-top)) calc(var(--tabh) + 96px);
+  }
+  header {
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+  header .logo {
+    flex: 1 1 auto;
+    margin: 0;
+    font-size: 26px;
+  }
+  header button {
+    flex: none;
+  }
+  #tabs {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    display: flex;
+    height: var(--tabh);
+    box-sizing: border-box;
+    padding: 0 max(4px, env(safe-area-inset-left)) env(safe-area-inset-bottom);
+    background: #171927;
+    border-top: 1px solid var(--line);
+  }
+  #tabs button:not([hidden]) {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--dim);
+    font: 600 12px var(--body);
+    white-space: nowrap;
+  }
+  #tabs button::before,
+  #accBtn.in::before,
+  #fltBtn::before {
+    content: "";
+    width: 24px;
+    height: 24px;
+    background: currentColor;
+    -webkit-mask: var(--i) center / contain no-repeat;
+    mask: var(--i) center / contain no-repeat;
+  }
+  #tabs button[aria-current] {
+    color: #b9adff;
+  }
+  #tabs button.ping {
+    color: var(--fg);
+    box-shadow: none;
+    animation: none;
+  }
+  #tabs button.ping::before {
+    background: var(--accent);
+  }
+  #cardsBtn {
+    --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='4' y='6' width='11' height='15' rx='2'/%3E%3Cpath d='M9 3h9a2 2 0 0 1 2 2v12'/%3E%3C/svg%3E");
+  }
+  #deckBtn {
+    --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 3 3 8l9 5 9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5'/%3E%3C/svg%3E");
+  }
+  #playBtn {
+    --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.500 4.500 0 0 1 20 10c0 6-8 11-8 11z'/%3E%3C/svg%3E");
+  }
+  #logBtn {
+    --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M8 4h8v5a4 4 0 0 1-8 0zM8 5H4v2a4 4 0 0 0 4 4M16 5h4v2a4 4 0 0 1-4 4M12 13v5M8 21h8'/%3E%3C/svg%3E");
+  }
+  #friendsBtn {
+    --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .7 3.5 2.5 3.5 5.5'/%3E%3C/svg%3E");
+  }
+  #accBtn.in {
+    --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.5 3.5-7 8-7s8 2.500 8 7'/%3E%3C/svg%3E");
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 0;
+  }
+  #badgeBtn {
+    height: 42px;
+    border-radius: 21px;
+    padding: 0 14px;
+  }
+  #addBtn {
+    position: fixed;
+    z-index: 4;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(var(--tabh) + 16px);
+    width: 60px;
+    height: 60px;
+    padding: 0;
+    border-radius: 20px;
+    font-size: 0;
+    box-shadow: 0 10px 26px -6px #000;
+  }
+  #addBtn::before {
+    content: "";
+    position: absolute;
+    inset: 17px;
+    background:
+      linear-gradient(currentColor, currentColor) center / 100% 3px no-repeat,
+      linear-gradient(currentColor, currentColor) center / 3px 100% no-repeat;
+  }
+  /* the tab screens sit above the bar, not over it */
+  dialog.tabbed {
+    position: fixed;
+    z-index: 20;
+    inset: 0 0 var(--tabh);
+    width: 100vw;
+    max-width: none;
+    height: auto;
+    max-height: none !important;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-sizing: border-box;
+    padding-bottom: 0;
+  }
+  html:has(dialog.tabbed[open]) {
+    overflow: hidden;
+  }
+  dialog.tabbed [data-close] {
+    display: none; /* the tabs are the way out */
+  }
+  #friendDlg.tabbed {
+    padding: calc(14px + env(safe-area-inset-top)) 16px 24px;
+  }
+  #friendDlg.tabbed > .dh {
+    top: calc(-14px - env(safe-area-inset-top));
+    margin: calc(-14px - env(safe-area-inset-top)) -16px 8px;
+    padding: calc(14px + env(safe-area-inset-top)) 16px 10px;
+  }
+  /* a game in progress gets the whole screen, and no tabs to catch with a thumb */
+  body:has(#playDlg.tabbed[open] #lifeView:not([hidden])) #tabs {
+    display: none;
+  }
+  #playDlg.tabbed:has(#lifeView:not([hidden])) {
+    bottom: 0;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  #playDlg.tabbed:has(#lifeView:not([hidden])) [data-close] {
+    display: inline-block;
+  }
+  #toast,
+  #updBar {
+    bottom: calc(var(--tabh) + 14px);
+  }
+  #updBar {
+    z-index: 25;
+  }
+
+  /* value as a strip: amount, change and count on one line each */
+  .hero {
+    display: block;
+    margin-top: 14px;
+    padding: 14px 18px;
+  }
+  .hero .total {
+    font-size: clamp(26px, 8.6vw, 34px);
+    white-space: nowrap;
+  }
+  .hero > div:first-child {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 14px;
+  }
+  .hero .label:first-child {
+    grid-column: 1;
+  }
+  .hero .total {
+    grid-column: 1;
+  }
+  .hero .stats {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 2px;
+    text-align: right;
+  }
+  .hero .stats > div {
+    display: flex;
+    flex-flow: row-reverse wrap;
+    justify-content: flex-start;
+    gap: 0 6px;
+    align-items: baseline;
+  }
+  .hero .stats b {
+    font-size: 15px;
+  }
+  .hero .stats .label {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 13px;
+  }
+  .hero .stats .meta,
+  .hero .stats > :nth-child(2) .label,
+  .hero .chart,
+  .hero #note {
+    display: none;
+  }
+  .hero #note {
+    grid-column: 1 / -1;
+  }
+  [data-showing="value"] .hero .chart {
+    display: flex;
+    margin-top: 12px;
+  }
+  [data-showing="value"] .hero #note {
+    display: block;
+  }
+  [data-showing="value"] .hero .stats .meta {
+    display: block;
+    flex-basis: 100%;
+    order: 2;
+  }
+  [data-showing="value"] .hero .stats > :nth-child(2) .label {
+    display: block;
+  }
+  .panes:not([hidden]) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .panes button {
+    padding: 9px 0;
+    font-size: 14px;
+    border-radius: 14px;
+  }
+  .panes button::after {
+    content: " ▾";
+    color: var(--dim);
+  }
+  .panes [aria-expanded="true"] {
+    border-color: var(--accent);
+    color: #c9beff;
+  }
+  .panes [aria-expanded="true"]::after {
+    content: " ▴";
+  }
+  .insights {
+    margin-top: 0;
+    gap: 0;
+  }
+  .insights > .panel2 {
+    display: none;
+  }
+  [data-showing="value"] .insights > :nth-child(1),
+  [data-showing="movers"] .insights > :nth-child(2),
+  [data-showing="says"] .insights > :nth-child(3) {
+    display: block;
+    margin-top: 10px;
+  }
+
+  .bar {
+    margin-block: 16px 10px;
+    gap: 10px;
+  }
+  .bar #filter {
+    flex: 1 1 0;
+    min-width: 0;
+    border-radius: 21px;
+    padding-inline: 16px;
+  }
+  #fltBtn {
+    --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 7h16M7 12h10M10 17h4'/%3E%3C/svg%3E");
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 21px;
+    padding-inline: 14px;
+  }
+  #fltBtn::before {
+    width: 20px;
+    height: 20px;
+  }
+  #fltBtn[aria-expanded="true"] {
+    border-color: var(--accent);
+    color: #c9beff;
+  }
+  .fsel {
+    display: none;
+  }
+  .fsel.open {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex: 1 1 100%;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--panel);
+  }
+  .fsel select {
+    width: 100%;
+  }
+  .fsel #mode,
+  .fsel #view {
+    display: none; /* the chips below do these */
+  }
+  .vchips {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .vchips button {
+    flex: 1 0 auto;
+    padding: 8px 14px;
+    border-radius: 99px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .vchips [aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #14121f;
+  }
+  #grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  #grid .nm {
+    font-size: 13px;
+  }
+  #grid .meta {
+    font-size: 11.5px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  #grid .price {
+    font-size: 13px;
+    gap: 0 6px;
+  }
+  #grid .foil .art {
+    box-shadow:
+      0 0 0 2px #11121d,
+      0 0 0 3.5px #c9a0ff,
+      0 0 14px #8f7bff88;
+  }
+}

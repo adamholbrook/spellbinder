@@ -1602,6 +1602,12 @@ $("editDlg").addEventListener("close", () => {
   requestAnimationFrame(() => (v.scrollTop = y));
 });
 $("deckBtn").onclick = async () => {
+  /* on a phone it's a tab: coming back finds the deck you were halfway through, and a second tap goes up to all decks */
+  if (isPhone() && DK && (DK.dirty ? !savedOf(DK) : unsaved(DK))) {
+    if ($("deckDlg").open) return $("dkBack").click();
+    $("deckDlg").showModal();
+    return drawKeep(true);
+  }
   DK = null;
   $("deckDlg").showModal();
   drawDeck();
