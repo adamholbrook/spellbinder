@@ -370,9 +370,10 @@ const cardImg = c =>
   c.img.startsWith("https://")
     ? `<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">`
     : `<div style="padding:14px">${esc(c.name)}</div>`;
-const hit = (it, c) => it.target > 0 && c.value != null && c.value <= it.target;
+/* targets are per copy, however many you want */
+const hit = (it, c) => it.target > 0 && c.value != null && eachOf(it, c) <= it.target;
 const wishLine = (it, c) =>
-  `<div class="price"><span>${gbp(c.value)}</span><span class="${hit(it, c) ? "up" : "meta"}">${it.target > 0 ? (hit(it, c) ? "Below target " : "Target ") + gbp(it.target) : "No target"}</span></div>`;
+  `<div class="price"><span>${gbp(eachOf(it, c))}${it.qty > 1 ? " each" : ""}</span><span class="${hit(it, c) ? "up" : "meta"}">${it.target > 0 ? (hit(it, c) ? "Below target " : "Target ") + gbp(it.target) : "No target"}</span></div>`;
 /* update a list of tiles in place: unchanged tiles are kept, and a changed tile keeps its loaded image, so nothing blinks */
 function keyed(box, pairs) {
   const old = new Map();
@@ -466,6 +467,6 @@ function render() {
   e.innerHTML = pool.length
     ? "No cards match those filters."
     : mode === "wish"
-      ? "<h2>Your wishlist is empty</h2><p>Search for a card, then choose Add to wishlist and set a target price.</p>"
+      ? "<h2>Your wishlist is empty</h2><p>Tap Add card, search, then tap the ☆ on anything you want. Open a card to set a target price.</p>"
       : `<h2>Your binder is empty</h2><p>Add your first card, or load a few examples to see how it looks.</p><div class="row center"><button class="primary" data-act="add">Add card</button><button data-act="sample">Load example cards</button></div>`;
 }

@@ -11,7 +11,8 @@ let BQ = [],
   bOn = false,
   bHeard = "",
   bFail = "",
-  bRestarts = 0;
+  bRestarts = 0,
+  bDest = "own"; /* where the list goes: your collection or your wishlist */
 const NUMW = {
   a: 1,
   an: 1,
@@ -139,7 +140,7 @@ function drawBulk() {
   if (v.hidden) return;
   const ok = BQ.filter(q => q.card),
     cards = ok.reduce((a, q) => a + q.n, 0);
-  v.innerHTML = `<div class="bulk">${bFail ? `<p class="bfail">${esc(bFail)}</p>` : ""}${SR && !bFail ? `<div class="bmic"><button type="button" id="bMic" class="${bOn ? "on" : ""}" aria-pressed="${bOn}">${bOn ? "⏹ Stop listening" : "🎙 Start listening"}</button><span class="meta" id="bHeard">${bOn ? esc(bHeard) || 'Say a card name, then pause. "Three Lightning Bolt", "Sol Ring foil"…' : "Read names off your cards, pausing between each. Your browser asks to use the microphone."}</span></div>` : bFail ? "" : `<p class="meta" style="margin:0 0 8px">${isBrave ? "Brave turns off the speech recognition this needs, so it can't listen directly. Open Spellbinder in Chrome, Edge or Safari for that, or" : "This browser can't listen directly, but you can"} dictate into the box below with your keyboard's mic (on a phone, it's the mic on the keyboard), or type or paste a list.</p>`}
+  v.innerHTML = `<div class="bulk"><div class="seg bdest" id="bDest" role="group" aria-label="Where these cards go"><button type="button" data-bd="own" aria-pressed="${bDest === "own"}">My collection</button><button type="button" data-bd="wish" aria-pressed="${bDest === "wish"}">My wishlist</button></div>${bFail ? `<p class="bfail">${esc(bFail)}</p>` : ""}${SR && !bFail ? `<div class="bmic"><button type="button" id="bMic" class="${bOn ? "on" : ""}" aria-pressed="${bOn}">${bOn ? "⏹ Stop listening" : "🎙 Start listening"}</button><span class="meta" id="bHeard">${bOn ? esc(bHeard) || 'Say a card name, then pause. "Three Lightning Bolt", "Sol Ring foil"…' : "Read names off your cards, pausing between each. Your browser asks to use the microphone."}</span></div>` : bFail ? "" : `<p class="meta" style="margin:0 0 8px">${isBrave ? "Brave turns off the speech recognition this needs, so it can't listen directly. Open Spellbinder in Chrome, Edge or Safari for that, or" : "This browser can't listen directly, but you can"} dictate into the box below with your keyboard's mic (on a phone, it's the mic on the keyboard), or type or paste a list.</p>`}
     <label class="meta" for="bText">Or type, dictate or paste a list, one card per line</label><textarea id="bText" rows="4" placeholder="3 Lightning Bolt&#10;Sol Ring foil&#10;1x Arcane Signet (clb) 297"></textarea><div class="row"><button type="button" id="bFind">Find these cards</button></div>
     ${
       BQ.length
@@ -148,7 +149,7 @@ function drawBulk() {
       <div class="t">${q.card ? `<b>${esc(q.card.name)}</b><span class="meta">${esc(q.card.set)} · ${gbp(unit(q.card, q.fin)?.v)}${q.said && fname(q.said).indexOf(fname(q.card.name)) < 0 ? ` · heard “${esc(q.said)}”` : ""}</span>` : q.status === "looking" ? `<b>${esc(q.name)}</b><span class="meta">Looking…</span>` : q.status === "pick" ? `<b>“${esc(q.said || q.name)}”</b><span class="meta">Did you mean:</span><span class="balts">${q.alts.map(a => `<button type="button" data-bpick="${esc(a)}">${esc(a)}</button>`).join("")}</span>` : `<b>“${esc(q.said || q.name)}”</b><span class="meta">No card found. Try again or type it.</span>`}</div>
       ${q.card ? `<span class="qc"><button type="button" data-bn="-1" aria-label="One fewer">−</button><span>${q.n}</span><button type="button" data-bn="1" aria-label="One more">+</button></span><button type="button" class="bfoil${q.fin !== "nonfoil" ? " on" : ""}" data-bfoil="1"${q.card.finishes.length < 2 ? " disabled" : ""}>${q.fin === "etched" ? "Etched" : "Foil"}</button>` : ""}<button type="button" data-brm="1" aria-label="Remove">✕</button></div>`
           ).join("")}</div>
-    <div class="row"><button type="button" class="primary" id="bGo"${cards ? "" : " disabled"}>Add ${plural(cards, "card")} to your collection</button><button type="button" id="bClear">Clear list</button><span class="meta">Picks Scryfall's default printing; change it on the card afterwards if yours differs.</span></div>`
+    <div class="row"><button type="button" class="primary" id="bGo"${cards ? "" : " disabled"}>Add ${plural(cards, "card")} to your ${bDest === "wish" ? "wishlist" : "collection"}</button><button type="button" id="bClear">Clear list</button><span class="meta">Picks Scryfall's default printing; ${bDest === "wish" ? "set target prices on the cards afterwards." : "change it on the card afterwards if yours differs."}</span></div>`
         : ""
     }</div>`;
   const mic = $("bMic");
@@ -164,15 +165,17 @@ function drawBulk() {
     $("bGo").onclick = () => {
       let n = 0;
       for (const q of BQ.filter(q => q.card)) {
-        addCopies(q.card, q.fin, q.n, n);
+        if (bDest === "wish") addWish(q.card, { finish: q.fin, qty: q.n });
+        else addCopies(q.card, q.fin, q.n, n);
         n += q.n;
       }
       BQ = BQ.filter(q => !q.card);
       if (!S.updated) S.updated = Date.now();
       flag("bulk");
       changed();
-      toast(`Added ${plural(n, "card")} to your collection`);
-      pop("Added");
+      toast(`Added ${plural(n, "card")} to your ${bDest === "wish" ? "wishlist" : "collection"}`);
+      pop(bDest === "wish" ? "Wishlist" : "Added");
+      syncStars();
       drawBulk();
     };
   if ($("bClear"))
@@ -254,6 +257,14 @@ function bStop() {
 $("bulk").addEventListener("click", async e => {
   const b = e.target.closest("button");
   if (!b) return;
+  if (b.dataset.bd) {
+    const typed = $("bText").value;
+    bDest = b.dataset.bd;
+    drawBulk();
+    $("bText").value = typed;
+    $("bulk").querySelector(`[data-bd="${bDest}"]`).focus();
+    return;
+  }
   const row = b.closest("[data-bq]"),
     q = row && BQ.find(x => x.id === row.dataset.bq);
   if (!q) return;

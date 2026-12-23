@@ -775,6 +775,10 @@ dialog h2 {
 }
 #toast {
   position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
+  pointer-events: none;
   left: 50%;
   bottom: calc(16px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
@@ -4252,4 +4256,104 @@ dialog.scrolled > .dh {
   .cbph {
     width: 70px;
   }
+}
+
+/* Wishlist stars: a tile and its star sit side by side in a wrapper, since a button can't hold another button */
+.tw {
+  position: relative;
+  min-width: 0;
+  display: grid;
+}
+.star {
+  padding: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+  color: #ffe29a;
+}
+.tw > .star {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  background: #0c0d16e0;
+  border: 1px solid #ffffff40;
+}
+.star[aria-pressed="true"],
+.zstar[aria-pressed="true"] {
+  border-color: #ffe29a;
+}
+.sg {
+  display: inline-flex;
+  max-width: 100%;
+}
+.sg > button:first-child {
+  border-radius: 12px 0 0 12px;
+  border-right: 0;
+  min-width: 0;
+}
+.sg > .star {
+  width: 42px;
+  height: auto;
+  min-height: 36px;
+  border-radius: 0 12px 12px 0;
+}
+.fld {
+  font-size: 13px;
+  color: var(--dim);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.qstep {
+  display: flex;
+  gap: 6px;
+}
+.qstep input {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.qstep button {
+  flex: none;
+  width: 42px;
+  padding: 0;
+}
+/* links inside "Since you were last here" */
+.slink {
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  margin: -6px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 4px;
+}
+/* A friend's new cards */
+#newDlg {
+  width: min(900px, calc(100vw - 24px));
+}
+.nwsum {
+  font-size: 18px;
+  margin: 4px 0;
+}
+.nwgrid {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.nwnew {
+  background: var(--accent);
+  color: #14121f;
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.bdest {
+  width: fit-content;
+  margin-bottom: 10px;
 }

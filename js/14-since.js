@@ -2,6 +2,14 @@
    Plain scripts loaded in order by index.html (no build step); they share one global scope. */
 /* ---------- Since you were last here ---------- */
 const sKey = () => "spellbinder.since." + (user ? user.id : "guest");
+/* when the last summary was shown from: what counts as "new since you were last here" on the screens it links to */
+const sinceFrom = () => {
+  try {
+    return +JSON.parse(lsGet(sKey()) || "{}").from || 0;
+  } catch (e) {
+    return 0;
+  }
+};
 async function sinceCheck() {
   let prev = null;
   try {
@@ -16,18 +24,11 @@ async function sinceCheck() {
   const total = Object.values(vals).reduce((a, b) => a + b, 0),
     hits = wishes()
       .filter(i => hit(i, calc(i)))
-      .map(i => i.id),
-    fr = {};
-  if (db && user)
-    for (const f of FR.in) {
-      try {
-        const r = await db.from("cards").select("id", { count: "exact", head: true }).eq("user_id", f);
-        if (typeof r.count === "number") fr[f] = r.count;
-      } catch (e) {}
-    }
+      .map(i => i.id);
   const nb = BG ? Object.keys(BG).length : 0,
-    now = { at: Date.now(), total, vals, hits, fr, nb };
+    now = { at: Date.now(), from: prev?.from || prev?.at || 0, total, vals, hits, nb };
   if (prev && Date.now() - prev.at > 3 * 36e5 && o.length) {
+    now.from = prev.at;
     const L = [],
       d = total - prev.total;
     if (Math.abs(d) >= 0.05 && prev.total > 0)
@@ -46,15 +47,20 @@ async function sinceCheck() {
       );
     for (const id of hits.filter(h => !(prev.hits || []).includes(h))) {
       const i = S.items.find(z => z.id === id);
-      if (i) L.push(`⭐ ${esc(i.card.name)} is at or below your target (${gbp(calc(i).value)})`);
+      if (i) L.push(`⭐ ${esc(i.card.name)} is at or below your target (${gbp(eachOf(i, calc(i)))})`);
     }
-    for (const f in fr) {
-      const was = (prev.fr || {})[f];
-      if (was != null && fr[f] > was)
-        L.push(`${esc(FR.names[f] || "Your friend")} added ${fr[f] - was} card${fr[f] - was === 1 ? "" : "s"}.`);
-    }
+    if (db && user)
+      for (const f of FR.in) {
+        const n = copies(await friendAdds(f, prev.at).catch(() => []));
+        if (n)
+          L.push(
+            `<button type="button" class="slink" data-snew="${esc(f)}">${esc(nameOf(f))} added ${plural(n, "card")} ›</button>`
+          );
+      }
     if (prev.nb != null && nb > prev.nb)
-      L.push(`🏆 You unlocked ${nb - prev.nb} new badge${nb - prev.nb === 1 ? "" : "s"}.`);
+      L.push(
+        `<button type="button" class="slink" data-sbdg="1">🏆 You unlocked ${plural(nb - prev.nb, "new badge")} ›</button>`
+      );
     if (L.length) {
       const h = Math.round((Date.now() - prev.at) / 36e5),
         ago =
@@ -64,7 +70,15 @@ async function sinceCheck() {
       const el = $("since");
       el.innerHTML = `<button type="button" class="x" aria-label="Dismiss">✕</button><h2>Since you were last here <span class="meta" style="font-weight:500">· ${ago}</span></h2><ul>${L.map(x => `<li>${x}</li>`).join("")}</ul>`;
       el.hidden = false;
-      el.querySelector(".x").onclick = () => (el.hidden = true);
+      el.onclick = e => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.snew) openNewCards(b.dataset.snew);
+        else if (b.dataset.sbdg) {
+          bdgNew = prev.at;
+          $("badgeBtn").click();
+        } else el.hidden = true;
+      };
     }
   }
   lsSet(sKey(), JSON.stringify(now));

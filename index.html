@@ -72,7 +72,7 @@
 
 <dialog id="addDlg"><div class="dh"><h2>Add a card</h2><span class="row"><button type="button" id="preBtn">🎁 Pre-made deck</button><button type="button" id="packBtn">📦 Log a pack</button><button data-close>Close</button></span></div>
   <input id="q" type="search" placeholder="Card name, or add its number: Swamp 269" aria-label="Card name or collector number" autocomplete="off">
-  <div class="row" style="margin-top:10px"><button type="button" id="bulkBtn" aria-expanded="false">🎙 Add lots of cards: speak or paste a list</button></div>
+  <div class="row" style="margin-top:10px"><button type="button" id="bulkBtn" aria-expanded="false">🎙 Add lots of cards at once</button></div>
   <div id="bulk" hidden></div>
   <button type="button" id="backSugg" hidden style="margin-top:12px">&#8249; Back to name results</button>
   <div class="sugg" id="sugg"></div><div class="meta" id="status"></div><div class="prints" id="prints"></div>
@@ -88,8 +88,8 @@
     <div class="wide"><button type="button" class="linkish" id="eSet"></button></div>
     <label>Finish<select id="finish"></select></label>
     <label>Condition<select id="cond"><option>Near Mint</option><option>Lightly Played</option><option>Moderately Played</option><option>Heavily Played</option><option>Damaged</option></select></label>
-    <label id="qLab">Quantity<input id="n" type="number" min="1" step="1" required></label>
-    <label id="tLab" hidden>Wishlist target price (£)<input id="target" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Alert me at or below"></label>
+    <div class="fld" id="qLab"><label for="n" id="qTxt">Quantity</label><span class="qstep"><button type="button" data-qs="-1" aria-label="One fewer">−</button><input id="n" type="number" min="1" step="1" inputmode="numeric" required><button type="button" data-qs="1" aria-label="One more">+</button></span></div>
+    <label id="tLab" hidden>Wishlist target price, each (£)<input id="target" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Alert me at or below"></label>
     <label class="wide">Tags<input id="tags" type="text" maxlength="200" placeholder="e.g. trade binder, angels deck"></label>
     <div class="wide meta" id="ePrice"></div>
     <div class="wide row"><button class="primary" id="save">Add to portfolio</button><button type="button" id="wishBtn">Add to wishlist</button><button type="button" id="moveBtn" hidden>Move to collection</button><button type="button" id="remove">Remove</button></div>
@@ -120,6 +120,7 @@
 <div id="bdgPop" popover="manual" aria-live="polite"></div>
 <dialog id="preDlg" aria-label="Pre-made decks"><div class="ptop"><div class="ptl"><button type="button" class="hback" id="pvBack" hidden>‹ Pre-made decks</button><h2 id="prTitle" style="margin:0;font-family:var(--disp)">Pre-made decks</h2></div><button type="button" data-close>Close</button></div><div id="preView"></div></dialog>
 <dialog id="cmpDlg"><div class="dh"><h2 id="cmpTitle">Compare</h2><button data-close>Close</button></div><div id="cmpBody"></div></dialog>
+<dialog id="newDlg" aria-label="New cards"><div class="ptop"><div class="ptl"><button type="button" class="hback" id="nwBack">‹ Back</button><h2 id="nwTitle" style="margin:0;font-family:var(--disp)"></h2></div><button type="button" data-close>Close</button></div><div id="nwBody"></div></dialog>
 <dialog id="authDlg"><div class="dh"><h2>Your account</h2><button data-close>Close</button></div>
   <form class="fields" id="authForm">
     <label>Email<input id="email" type="email" autocomplete="email" required></label>
@@ -131,10 +132,10 @@
 </dialog>
 <dialog id="zoomDlg" aria-label="Enlarged card"><div class="zoomtop"><span class="ztl"><span id="zTitle"></span><button type="button" class="linkish" id="zSet" hidden></button></span><button type="button" id="zClose">Close</button></div>
   <div class="zoomimg" id="zImg"></div>
-  <div class="zoombtns"><button type="button" id="zPrev" aria-label="Previous card">&#8249;</button><button type="button" id="zFlip" hidden>Flip</button><button type="button" id="zNext" aria-label="Next card">&#8250;</button></div>
+  <div class="zoombtns"><button type="button" id="zPrev" aria-label="Previous card">&#8249;</button><button type="button" id="zFlip" hidden>Flip</button><span id="zWish"></span><button type="button" id="zNext" aria-label="Next card">&#8250;</button></div>
 </dialog>
 <div id="pop" popover="manual" aria-hidden="true"></div>
-<div id="toast" role="status" hidden></div>
+<div id="toast" role="status" popover="manual" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <script src="config.js"></script>

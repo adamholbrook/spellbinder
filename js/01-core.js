@@ -70,8 +70,20 @@ function toast(m) {
   const t = $("toast");
   t.textContent = m;
   t.hidden = false;
+  /* re-open it each time so it sits on top of whichever dialog is open, not behind its dimmed backdrop */
+  try {
+    t.hidePopover();
+  } catch (e) {}
+  try {
+    t.showPopover();
+  } catch (e) {}
   clearTimeout(tt);
-  tt = setTimeout(() => (t.hidden = true), 4000);
+  tt = setTimeout(() => {
+    t.hidden = true;
+    try {
+      t.hidePopover();
+    } catch (e) {}
+  }, 4000);
 }
 
 /* Scryfall asks for max 2 requests/s on search and collection, and a 30s pause after a 429 */

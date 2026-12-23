@@ -74,7 +74,7 @@ function drawFriends() {
         .map(id =>
           row(
             id,
-            `<button class="primary" data-cmp="${esc(id)}">Compare</button><button data-unf="${esc(id)}">Unfriend</button>`
+            `<button data-newc="${esc(id)}">New cards</button><button class="primary" data-cmp="${esc(id)}">Compare</button><button data-unf="${esc(id)}">Unfriend</button>`
           )
         )
         .join("")
@@ -198,6 +198,7 @@ $("friendDlg").onclick = async e => {
       fmsg("Unfriended. Games you logged together stay in your own log.");
     }
     if (d.cmp) compare(d.cmp);
+    if (d.newc) openNewCards(d.newc);
   } catch (x) {
     fmsg(x.message || "Something went wrong.");
   }
@@ -209,6 +210,7 @@ function cleanItem(it) {
   return {
     id: String(it.id || ""),
     wish: !!it.wish,
+    added: +it.added || 0,
     target: +it.target || 0,
     finish: typeof it.finish === "string" ? it.finish : "nonfoil",
     cond: COND[it.cond] != null ? it.cond : "Near Mint",
@@ -228,10 +230,85 @@ function cleanItem(it) {
     },
   };
 }
+/* What a friend has added lately: cards in their collection (not their wishlist) first added after `since` */
+async function friendAdds(fid, since) {
+  let rows;
+  try {
+    rows = ok(await db.from("cards").select("id,data").eq("user_id", fid).gt("data->added", since).limit(1000));
+  } catch (e) {
+    rows = await all("cards", "id,data", fid, "id");
+  }
+  return rows
+    .map(r => cleanItem(r.data))
+    .filter(i => i && !i.wish && i.added > since)
+    .sort((a, b) => b.added - a.added);
+}
+const copies = l => l.reduce((a, i) => a + i.qty, 0),
+  worth = l => l.reduce((a, i) => a + (calc(i).value || 0), 0);
+let NEWC = [];
+async function openNewCards(fid) {
+  const who = nameOf(fid),
+    from = sinceFrom(),
+    month = Date.now() - 30 * 864e5,
+    box = $("nwBody");
+  $("nwTitle").textContent = `${who}'s new cards`;
+  $("nwBack").textContent = $("friendDlg").open ? "‹ Friends" : "‹ Collection";
+  box.innerHTML = '<p class="meta">Loading…</p>';
+  $("newDlg").showModal();
+  let l;
+  try {
+    l = await friendAdds(fid, from ? Math.min(from, month) : month);
+  } catch (e) {
+    box.innerHTML = `<p class="meta">${esc(e.message || "Couldn't load their cards.")}</p>`;
+    return;
+  }
+  NEWC = l;
+  zWhoNew = who;
+  const fresh = from ? l.filter(i => i.added > from) : [],
+    mine = new Set(own().map(i => fname(i.card.name))),
+    days = new Map();
+  l.forEach((it, k) => {
+    const d = new Date(it.added).toLocaleDateString("en-CA");
+    if (!days.has(d)) days.set(d, []);
+    days.get(d).push([it, k]);
+  });
+  const yday = new Date(Date.now() - 864e5).toLocaleDateString("en-CA"),
+    dayName = d => (d === today() ? "Today" : d === yday ? "Yesterday" : longDate(d));
+  box.innerHTML = l.length
+    ? `<p class="nwsum">${fresh.length ? `<b>${plural(copies(fresh), "card")}</b> since you were last here · ${gbp(worth(fresh))}` : from ? "Nothing new since you were last here." : `<b>${plural(copies(l), "card")}</b> · ${gbp(worth(l))}`}</p><p class="meta">${from >= month ? `${plural(copies(l), "card")} worth ${gbp(worth(l))} in the last 30 days. ` : ""}Tap a card to see it large, or ☆ to put it on your wishlist.</p>` +
+      [...days]
+        .map(
+          ([d, xs]) =>
+            `<h3>${esc(dayName(d))} <span class="meta">${plural(copies(xs.map(x => x[0])), "card")}</span></h3><div class="mini nwgrid">${xs
+              .map(([it, k]) =>
+                tile(
+                  it,
+                  "nw:" + k,
+                  `${gbp(calc(it).value)}${from && it.added > from ? ' <span class="nwnew">New</span>' : ""}${mine.has(fname(it.card.name)) ? ' <span class="up">✓ you own it</span>' : ""}`
+                )
+              )
+              .join("")}</div>`
+        )
+        .join("")
+    : `<p class="meta">${esc(who)} hasn't added any cards in the last 30 days.</p>`;
+}
+let zWhoNew = "";
+$("nwBack").onclick = () => $("newDlg").close();
+$("nwBody").onclick = e => {
+  const b = e.target.closest("[data-z]");
+  if (!b) return;
+  zf = NEWC;
+  zi = +b.dataset.z.split(":")[1];
+  zWho = zWhoNew;
+  eBack = false;
+  drawZoom();
+  $("zoomDlg").showModal();
+  fitZoom();
+};
 let CMP = null;
-const tile = (it, k, extra) => {
+const tile = (it, k, extra, star = !k.startsWith("om:") && !k.startsWith("bo:") && !k.startsWith("tw:")) => {
   const c = calc(it);
-  return `<button type="button" class="card" data-z="${k}"><div class="art">${it.card.img ? `<img src="${esc(it.card.img)}" alt="${esc(it.card.name)}" loading="lazy">` : `<div style="padding:10px">${esc(it.card.name)}</div>`}${it.qty > 1 ? `<span class="qty">×${+it.qty}</span>` : ""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)}${it.finish !== "nonfoil" ? " · " + esc(it.finish) : ""}</div><div class="meta">${extra || gbp(c.value)}</div></button>`;
+  return `<div class="tw"><button type="button" class="card" data-z="${k}"><div class="art">${it.card.img ? `<img src="${esc(it.card.img)}" alt="${esc(it.card.name)}" loading="lazy">` : `<div style="padding:10px">${esc(it.card.name)}</div>`}${it.qty > 1 ? `<span class="qty">×${+it.qty}</span>` : ""}</div><div class="nm">${esc(it.card.name)}</div><div class="meta">${esc(it.card.code.toUpperCase())} #${esc(it.card.num)}${it.finish !== "nonfoil" ? " · " + esc(it.finish) : ""}</div><div class="meta">${extra || gbp(c.value)}</div></button>${star ? starBtn(it.card, "name") : ""}</div>`;
 };
 function byName(list) {
   const m = new Map();

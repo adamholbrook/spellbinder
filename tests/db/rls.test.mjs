@@ -88,3 +88,9 @@ test("friendship = a request plus an accept; friends read each other's games but
   assert.equal(await as(A, `delete from shares where owner = '${C}' and viewer = '${A}'`), 1);
   assert.equal(await as(C, `select * from games where user_id = '${A}'`), 0, "after unfriending, Cara can't see Adam's games");
 });
+
+test("a friend's recent cards can be asked for by the date inside the card, and rows without one are left out", async () => {
+  // the comparison PostgREST makes for data->added=gt.1000
+  await as(C, `insert into cards values ('${C}', 'old', '{"added":900}'), ('${C}', 'new', '{"added":1700000000000}'), ('${C}', 'undated', '{}')`);
+  assert.equal(await as(C, `select * from cards where user_id = '${C}' and data->'added' > '1000'`), 1);
+});

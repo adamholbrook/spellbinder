@@ -97,3 +97,44 @@ test("Compare's biggest movers show what each card is worth now, not just the ch
   const [, a, b] = shown.match(/^3 × £([\d.]+) = £([\d.]+)$/);
   expect((Number(a) * 3).toFixed(2)).toBe(Number(b).toFixed(2));
 });
+
+test("cards a friend added since your last visit: the line opens them, stars wishlist them, and Friends gets you back there", async ({ page }) => {
+  const DAY = 864e5, now = Date.now();
+  const angel = sfCard({ name: "Serra Angel", set: "fdn", eur: 10 }), bolt = sfCard({ name: "Lightning Bolt", colors: ["R"], type: "Instant", eur: 2 }), old = sfCard({ name: "Old Card", eur: 1 });
+  page.sb.T.cards = page.sb.T.cards.filter(r => r.user_id === ME).concat(
+    [item(angel, { id: "n1", qty: 4, added: now - DAY / 2 }), item(bolt, { id: "n2", added: now - DAY / 2 }), item(old, { id: "n3", added: now - 6 * DAY }),
+      item(bolt, { id: "n4", wish: true, added: now - 1000 }), item(old, { id: "n5", added: now - 90 * DAY })].map(it => ({ user_id: BEN, id: it.id, data: it })));
+  await page.evaluate(([at]) => localStorage.setItem("spellbinder.since.u-me", JSON.stringify({ at, total: 0, vals: {}, hits: [], nb: 0 })), [now - DAY]);
+  await page.reload();
+  const line = page.locator("[data-snew]");
+  await expect(line).toHaveText("Ben added 5 cards ›"); // four Angels and a Bolt: copies count, wishlist cards don't
+  await line.click();
+  await expect(page.locator("#nwTitle")).toHaveText("Ben's new cards");
+  await expect(page.locator("#nwBody .card .nm")).toHaveText(["Serra Angel", "Lightning Bolt", "Old Card"]);
+  await expect(page.locator(".nwsum")).toContainText("5 cards since you were last here · £42.00");
+  await expect(page.locator(".nwnew")).toHaveCount(2);
+  await expect(page.locator("#nwBody .tw", { hasText: "Serra Angel" })).toContainText("you own it");
+
+  // tap to enlarge and wishlist from there
+  await page.locator("#nwBody .card").first().click();
+  await expect(page.locator("#zTitle")).toHaveText("Serra Angel · Ben");
+  await page.locator("#zWish .zstar").click();
+  await expect(page.locator("#zWish .zstar")).toHaveText("★ On your wishlist");
+  await page.waitForFunction(() => wishes().some(i => i.card.name === "Serra Angel"));
+  const w = await page.evaluate(() => wishes().find(i => i.card.name === "Serra Angel"));
+  expect(w).toMatchObject({ wish: true, qty: 1, card: { rv: 2 } }); // the full card, not a friend's cut-down copy
+  await page.click("#zClose");
+  await expect(page.locator("#nwBody .tw", { hasText: "Serra Angel" }).locator(".star")).toHaveAttribute("aria-pressed", "true");
+
+  await page.click("#nwBack");
+  await expect(page.locator("#newDlg")).toBeHidden();
+  // the summary is gone after a reload, but the same screen is one tap away in Friends, still marking what's new
+  await page.reload();
+  await page.waitForFunction(() => user && badgesReady);
+  await expect(page.locator("#since")).toBeHidden();
+  await page.click("#friendsBtn");
+  await page.locator('[data-newc="u-ben"], [data-acc="u-ben"]').first().click();
+  await page.locator('[data-newc="u-ben"]').click();
+  await expect(page.locator(".nwnew")).toHaveCount(2);
+  await expect(page.locator("#nwBack")).toHaveText("‹ Friends");
+});

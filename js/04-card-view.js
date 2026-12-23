@@ -58,10 +58,12 @@ $("q").oninput = () => {
       if (my !== seq) return;
       $("sugg").innerHTML = j.data
         .slice(0, 10)
-        .map(n => `<button data-name="${esc(n)}">${esc(n)}</button>`)
+        .map(
+          n => `<span class="sg"><button data-name="${esc(n)}">${esc(n)}</button>${starBtn({ name: n }, "name")}</span>`
+        )
         .join("");
       $("status").textContent = j.data.length
-        ? "Pick a name to see its printings."
+        ? "Pick a name to see its printings, or tap ☆ to wishlist the cheapest one."
         : "No card names match. Check the spelling.";
     } catch (e) {
       $("status").textContent = e.message || "Couldn't reach Scryfall.";
@@ -80,10 +82,12 @@ async function loadPrints(path, empty) {
     $("prints").innerHTML = results
       .map((c, i) => {
         const u = unit(c, c.finishes[0]);
-        return `<button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released || "").slice(0, 4))}</div><span class="seeset" role="link" tabindex="0" data-sc="${esc(c.code)}" data-sn="${esc(c.set)}">See whole set ›</span><div class="kind">${esc(c.kind || "")}</div><div class="price">${gbp(u?.v)}</div></button>`;
+        return `<div class="tw"><button class="card" data-i="${i}"><div class="art">${cardImg(c)}</div><div class="nm">${esc(c.set)}</div><div class="meta">#${esc(c.num)} · ${esc((c.released || "").slice(0, 4))}</div><span class="seeset" role="link" tabindex="0" data-sc="${esc(c.code)}" data-sn="${esc(c.set)}">See whole set ›</span><div class="kind">${esc(c.kind || "")}</div><div class="price">${gbp(u?.v)}</div></button>${starBtn(c)}</div>`;
       })
       .join("");
-    $("status").textContent = results.length ? "Choose your printing." : empty || "No paper printings found.";
+    $("status").textContent = results.length
+      ? "Choose your printing, or tap ☆ to add it to your wishlist."
+      : empty || "No paper printings found.";
     $("more").hidden = !nextPage;
   } catch (e) {
     $("status").textContent = e.message || "Couldn't reach Scryfall.";
@@ -97,6 +101,7 @@ $("backSugg").onclick = () => {
   $("prints").innerHTML = "";
   $("more").hidden = true;
   $("sugg").innerHTML = lastSugg;
+  syncStars($("sugg"));
   $("backSugg").hidden = true;
   $("status").textContent = "Pick a name to see its printings.";
   $("sugg").querySelector("button")?.focus();
@@ -284,6 +289,7 @@ function drawZoom() {
   $("zSet").textContent = c.code ? `See every card in ${c.set} ›` : "";
   $("zSet").dataset.code = c.code || "";
   $("zSet").dataset.sn = c.set || "";
+  $("zWish").innerHTML = zf && zWho ? starBtn(c, "name", "zstar") : "";
   $("zFlip").hidden = !safeImg(c.back);
   $("zPrev").hidden = $("zNext").hidden = zf ? zf.length < 2 : !cur.id || order.length < 2;
   if (!safeImg(src)) return;
@@ -414,8 +420,7 @@ function openEdit(it) {
   $("tags").value = (it.tags || []).join(", ");
   $("target").value = it.target > 0 ? it.target : "";
   const w = !!it.wish;
-  $("qLab").hidden = w;
-  $("n").required = !w;
+  $("qTxt").textContent = w ? "How many you want" : "Quantity";
   $("tLab").hidden = !(w || isNew);
   $("wishBtn").hidden = !isNew;
   $("moveBtn").hidden = !w || isNew;

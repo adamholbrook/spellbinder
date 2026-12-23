@@ -643,7 +643,8 @@ function doneBadgePop() {
     } catch (e) {}
 }
 $("bdgPop").onclick = doneBadgePop;
-let bdgF = "all";
+let bdgF = "all",
+  bdgNew = 0; /* opened from "You unlocked 4 new badges": show the ones earned since then first */
 function drawBadges() {
   const v = $("bdgView"),
     y = $("badgeDlg").scrollTop;
@@ -659,6 +660,7 @@ function drawBadges_() {
       return Math.min(1, cur / t);
     };
   $("bdgCount").textContent = `${n} of ${tot} unlocked`;
+  const newB = bdgNew ? BLIST.filter(b => BG && new Date(BG[b.id] || 0).getTime() > bdgNew) : [];
   const next = BLIST.filter(b => !(BG && BG[b.id]) && !b.sec && b.p(c)[1] > 1)
     .sort((a, b) => pct(b) - pct(a))
     .slice(0, 3);
@@ -680,6 +682,7 @@ function drawBadges_() {
       .map(([k, l]) => `<button type="button" data-bf="${k}" aria-pressed="${bdgF === k}">${l}</button>`)
       .join("")}</div>
       <div class="tiers">${[1, 2, 3, 4].map(t => `<span class="tchip t${t}">${TIERS[t]} ${BLIST.filter(b => b.t === t && BG && BG[b.id]).length}/${BLIST.filter(b => b.t === t).length}</span>`).join("")}</div></div>
+    ${newB.length ? `<h3>New since you were last here</h3>${newB.map(tile).join("")}` : ""}
     ${next.length && bdgF !== "got" ? `<h3>Closest to unlocking</h3>${next.map(tile).join("")}` : ""}` +
     BADGES.map(([cat, l]) => {
       const f = l.filter(keep);
@@ -708,3 +711,4 @@ $("badgeBtn").onclick = async () => {
   }
   drawBadges();
 };
+$("badgeDlg").addEventListener("close", () => (bdgNew = 0));

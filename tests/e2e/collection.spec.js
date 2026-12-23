@@ -14,7 +14,7 @@ test.describe("Adding cards", () => {
 
     await page.click("#addBtn");
     await page.fill("#q", "serra");
-    await page.getByRole("button", { name: "Serra Angel" }).first().click();
+    await page.getByRole("button", { name: "Serra Angel", exact: true }).first().click();
     await expect(page.locator("#prints .card")).toHaveCount(2);
     await expect(page.locator("#prints .kind").nth(1)).toHaveText("Promo pack · Planeswalker stamp");
 
@@ -61,7 +61,7 @@ test.describe("Adding cards", () => {
     await expect(page.locator("#status")).toContainText('No cards numbered 999 match "swamp"');
 
     await page.fill("#q", "serra"); // plain names still work the usual way
-    await expect(page.getByRole("button", { name: "Serra Angel" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Serra Angel", exact: true })).toBeVisible();
   });
 
   test("adding the same printing again merges into one entry", async ({ page }) => {

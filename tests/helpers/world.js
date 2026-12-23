@@ -44,7 +44,9 @@ class FakeSupabase {
   filter(rows, sp) {
     for (const [k, v] of sp) {
       if (["select", "order", "limit", "offset", "on_conflict", "columns"].includes(k)) continue;
-      if (v.startsWith("eq.")) rows = rows.filter(r => String(r[k]) === v.slice(3));
+      // jsonb comparison, e.g. data->added=gt.123 (a row without the field never matches)
+      if (v.startsWith("gt.")) { const [col, key] = k.split("->"); rows = rows.filter(r => typeof r[col]?.[key] === "number" && r[col][key] > +v.slice(3)); }
+      else if (v.startsWith("eq.")) rows = rows.filter(r => String(r[k]) === v.slice(3));
       else if (v.startsWith("in.(")) rows = rows.filter(r => v.slice(4, -1).split(",").map(x => x.replace(/"/g, "")).includes(String(r[k])));
       else if (v.startsWith("like.")) { const re = new RegExp("^" + v.slice(5).replace(/\\(.)|([.*+?^${}()|[\]])|%|_/g, (m, esc, sp) => esc ? esc.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : sp ? "\\" + sp : m === "%" ? ".*" : ".") + "$"); rows = rows.filter(r => re.test(String(r[k]))); }
       else if (v.startsWith("ilike.")) rows = rows.filter(r => String(r[k]).toLowerCase() === v.slice(6).replace(/\\(.)/g, "$1").toLowerCase());

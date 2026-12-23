@@ -49,7 +49,7 @@ $("form").onsubmit = e => {
     data = {
       finish: $("finish").value,
       cond: $("cond").value,
-      qty: w ? 1 : Math.max(1, parseInt($("n").value) || 1),
+      qty: Math.max(1, parseInt($("n").value) || 1),
       tags: clean($("tags").value),
     };
   if (w) data.target = tg > 0 ? tg : null;
@@ -75,6 +75,103 @@ $("form").onsubmit = e => {
   if (!ex) pop("Added");
   changed();
 };
+/* ---------- Wishlist stars ---------- */
+/* One tap adds a card to the wishlist, another takes it off. "id" stars mean that exact printing; "name" stars mean the
+   card in any printing. A single listener handles every star on the page, and they all stay in step. */
+const STARC = new Map(),
+  eachOf = (it, c) => (c.value == null ? null : c.value / Math.max(1, +it.qty || 1));
+const wishFor = (mode, key) => wishes().filter(i => (mode === "id" ? i.card.id === key : fname(i.card.name) === key));
+function starBtn(c, mode = "id", cls = "star") {
+  const key = mode === "id" ? c.id : fname(c.name),
+    on = wishFor(mode, key).length > 0;
+  STARC.set(mode + key, c);
+  return `<button type="button" class="${cls}" data-star="${esc(key)}" data-sm="${mode}" data-nm="${esc(c.name)}" aria-pressed="${on}" aria-label="Wishlist: ${esc(c.name)}">${starText(cls, on)}</button>`;
+}
+const starText = (cls, on) => (cls === "star" ? (on ? "★" : "☆") : on ? "★ On your wishlist" : "☆ Wishlist");
+function syncStars(root = document) {
+  root.querySelectorAll("[data-star]").forEach(b => {
+    const on = wishFor(b.dataset.sm, b.dataset.star).length > 0;
+    b.setAttribute("aria-pressed", on);
+    b.textContent = starText(b.classList.contains("star") ? "star" : "", on);
+  });
+}
+function addWish(card, { finish, qty = 1, target = null, cond = "Near Mint", tags = [] } = {}) {
+  const fin = finish || (card.finishes.includes("nonfoil") ? "nonfoil" : card.finishes[0]),
+    ex = wishes().find(i => i.card.id === card.id && i.finish === fin);
+  if (ex) {
+    ex.qty = Math.min(99, (+ex.qty || 1) + qty);
+    queue(ex.id, "put");
+    return ex;
+  }
+  const it = {
+    id: uid(),
+    added: Date.now(),
+    wish: true,
+    card,
+    finish: fin,
+    cond,
+    qty,
+    tags,
+    target,
+    base: { ...card.prices },
+  };
+  S.items.push(it);
+  queue(it.id, "put");
+  if (!S.updated) S.updated = Date.now();
+  return it;
+}
+/* A name on its own has no printing yet: take the cheapest paper one. A friend's card carries only part of its details. */
+async function fullCard(c) {
+  if (c.rv) return c;
+  if (c.id) {
+    const [f] = await fetchCards([{ id: c.id }]);
+    if (f) return f;
+  }
+  const j = await api(
+      "/cards/search?unique=prints&order=eur&dir=asc&q=" + encodeURIComponent(`!"${c.name}" game:paper`)
+    ),
+    l = (j.data || []).map(slim),
+    price = x => (x.finishes.includes("nonfoil") ? unit(x, "nonfoil")?.v : null) ?? 1e9;
+  if (!l.length) throw new Error(`Couldn't find a paper printing of ${c.name}.`);
+  return l.sort((a, b) => price(a) - price(b))[0];
+}
+let starArm = "";
+document.addEventListener("click", async e => {
+  const b = e.target.closest?.("[data-star]");
+  if (!b || b.disabled) return;
+  const { star: key, sm: mode, nm } = b.dataset,
+    had = wishFor(mode, key);
+  if (had.length) {
+    /* something was set up on it (a target price, tags, several copies): don't throw that away on a stray tap */
+    if (had.some(i => i.target > 0 || i.tags?.length || i.qty > 1) && starArm !== mode + key) {
+      starArm = mode + key;
+      setTimeout(() => (starArm = ""), 4000);
+      return toast(`You've set a target, tags or a number for ${nm}. Tap again to take it off your wishlist.`);
+    }
+    starArm = "";
+    for (const i of had) queue(i.id, "del");
+    S.items = S.items.filter(i => !had.includes(i));
+    toast(`Took ${nm} off your wishlist`);
+  } else {
+    b.disabled = true;
+    b.setAttribute("aria-pressed", "true"); // fill it straight away; it empties again if the card can't be added
+    b.textContent = starText(b.classList.contains("star") ? "star" : "", true);
+    try {
+      const c = await fullCard(STARC.get(mode + key) || { name: nm });
+      if (!wishFor(mode, key).length) addWish(c);
+      const v = unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v;
+      toast(`${nm} is on your wishlist${v != null ? ` · ${gbp(v)}` : ""}`);
+    } catch (x) {
+      syncStars();
+      toast(x.message || "Couldn't add that card.");
+      return;
+    } finally {
+      b.disabled = false;
+    }
+  }
+  syncStars();
+  changed();
+});
 $("wishBtn").onclick = () => {
   const tg = parseFloat($("target").value),
     dupe = wishes().find(i => i.card.id === cur.card.id && i.finish === $("finish").value);
@@ -86,33 +183,38 @@ $("wishBtn").onclick = () => {
     render();
     return;
   }
-  const it = {
-    id: uid(),
-    added: Date.now(),
-    wish: true,
-    card: cur.card,
+  addWish(cur.card, {
     finish: $("finish").value,
     cond: $("cond").value,
-    qty: 1,
+    qty: Math.max(1, Math.min(99, parseInt($("n").value) || 1)),
     tags: clean($("tags").value),
     target: tg > 0 ? tg : null,
-    base: { ...cur.card.prices },
-  };
-  S.items.push(it);
-  queue(it.id, "put");
-  if (!S.updated) S.updated = Date.now();
+  });
+  syncStars();
   $("editDlg").close();
   toast(`Added ${cur.card.name} to your wishlist`);
   pop("Wishlist");
   changed();
 };
+$("qLab").onclick = e => {
+  const b = e.target.closest("[data-qs]");
+  if (b) $("n").value = Math.max(1, (parseInt($("n").value) || 1) + +b.dataset.qs);
+};
 $("moveBtn").onclick = () => {
   const it = S.items.find(i => i.id === cur.id);
   if (!it) return;
+  /* bought some but not all of them: the rest stay on the wishlist */
+  const got = Math.max(1, parseInt($("n").value) || 1),
+    left = Math.max(0, (+it.qty || 1) - got);
+  if (left) {
+    const rest = { ...it, id: uid(), qty: left };
+    S.items.push(rest);
+    queue(rest.id, "put");
+  }
   delete it.wish;
   it.wasWish = true;
   delete it.target;
-  it.qty = Math.max(1, parseInt($("n").value) || 1);
+  it.qty = got;
   it.added = Date.now();
   it.base = { ...it.card.prices };
   it.finish = $("finish").value;
@@ -122,7 +224,7 @@ $("moveBtn").onclick = () => {
   const other = own().find(i => i !== it && i.card.id === it.card.id && i.finish === it.finish && i.cond === it.cond);
   if (other) mergeInto(other, it);
   $("editDlg").close();
-  toast("Moved to your collection");
+  toast(left ? `Moved ${got} to your collection, ${left} still on your wishlist` : "Moved to your collection");
   pop("Added");
   changed();
 };
@@ -133,6 +235,7 @@ $("remove").onclick = () => {
   }
   S.items = S.items.filter(i => i.id !== cur.id);
   queue(cur.id, "del");
+  syncStars();
   $("editDlg").close();
   toast("Removed");
   changed();
@@ -213,6 +316,7 @@ async function sample(btn) {
 }
 
 function openAdd() {
+  if (!BQ.length) bDest = mode === "wish" ? "wish" : "own"; // opened from the wishlist, lists go to the wishlist
   $("addDlg").showModal();
   $("q").focus();
 }
