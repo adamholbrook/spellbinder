@@ -71,3 +71,14 @@ test("with a mouse, the enlarged card tilts under the pointer and settles when i
   await expect.poll(() => card.evaluate(el => el.style.transform)).toBe("");
   await expect(page.locator("#zoomDlg")).toBeVisible();
 });
+
+test("symbols in the rules text sit in the line, not on lines of their own", async ({ page }) => {
+  const c = sfCard({ name: "Swamp", colors: [], type: "Basic Land — Swamp", cmc: 0, oracle: "({T}: Add {B}.)" });
+  await world(page, { scryfall: new FakeScryfall({ cards: [c] }) });
+  await openApp(page, { items: [item(c)] });
+  await page.locator("#grid .card").click();
+  const text = page.locator("#eRules .ot");
+  await expect(text.locator("img")).toHaveCount(2);
+  const lines = await text.evaluate(p => p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight));
+  expect(lines).toBeLessThan(1.5); // one line, not five
+});

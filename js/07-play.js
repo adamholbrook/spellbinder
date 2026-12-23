@@ -696,7 +696,7 @@ function orderList(gs) {
     const w = g.players.filter(p => p.won).map(pName),
       l = g.players.filter(p => !p.won).map(pName),
       dk = g.players.filter(p => p.deck).map(p => p.deck);
-    return `<span class="ot"><b>${w.length ? `${esc(w.join(" & "))} beat ${esc(l.join(", "))}` : `${esc(l.join(" & "))} drew`}</b>${dk.length ? `<span class="meta">${esc(dk.join(" vs "))}</span>` : ""}</span>`;
+    return `<span class="gtxt"><b>${w.length ? `${esc(w.join(" & "))} beat ${esc(l.join(", "))}` : `${esc(l.join(" & "))} drew`}</b>${dk.length ? `<span class="meta">${esc(dk.join(" vs "))}</span>` : ""}</span>`;
   };
   return `<div class="gorder"><p class="meta">Put them in the order you played them: first game at the bottom, last at the top.</p><ol class="olist" id="gOrd">${rows
     .map(

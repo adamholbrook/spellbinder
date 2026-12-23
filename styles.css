@@ -2929,13 +2929,13 @@ summary,
   min-width: 1.2em;
   text-align: center;
 }
-.ot {
+.gtxt {
   flex: 1;
   min-width: 0;
   display: grid;
   gap: 2px;
 }
-.ot .meta {
+.gtxt .meta {
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
