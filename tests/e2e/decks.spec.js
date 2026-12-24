@@ -464,3 +464,33 @@ test("Add cards sticks to the deck's colours, however the deck was started; othe
   expect(await list("#dkPick")).toEqual(expect.arrayContaining(["Black Two", "Gold One", "Black Wish"]));
   await expect(page.locator("#dkPick .offcol")).toHaveCount(0);
 });
+
+test("your decks can be put in order by colour, name, average mana or size, and it remembers", async ({ page }) => {
+  const [cheap, dear] = [sfCard({ name: "Cheap One", colors: ["R"], cmc: 1 }), sfCard({ name: "Dear One", colors: ["R"], cmc: 6 })];
+  await world(page, { scryfall: new FakeScryfall({ cards: [cheap, dear] }) });
+  const deck = (n, name, cols, card, qty) => ({ id: "deck:" + n, kind: "deck", name, cols, size: 60, lands: {}, cards: [{ name: card.name, cid: card.id, n: qty }], side: [], updated: n });
+  await openApp(page, { items: [item(cheap, { qty: 4 }), item(dear, { qty: 4 })], extra: { "spellbinder.decks": [
+    deck(1, "Mono Red", ["R"], cheap, 2), deck(2, "azorius", ["W", "U"], dear, 4), deck(3, "Mono White", ["W"], dear, 1), deck(4, "Artifacts", [], cheap, 3), deck(5, "Grixis", ["R", "U", "B"], dear, 3), deck(6, "Boros 10", ["R", "W"], cheap, 1), deck(7, "Boros 9", ["W", "R"], cheap, 1)] } });
+  await page.click("#deckBtn");
+  const names = page.locator(".dmine .dcard[data-open] .nm"), by = k => page.selectOption("#dkSort", k);
+  await expect(names).toHaveText(["Boros 9", "Boros 10", "Grixis", "Artifacts", "Mono White", "azorius", "Mono Red"]); // last changed, as before
+  await page.evaluate(() => document.querySelectorAll(".dcard").forEach(b => (b.same = true)));
+  await by("colour");
+  await expect(names).toHaveText(["Mono White", "Mono Red", "azorius", "Boros 9", "Boros 10", "Grixis", "Artifacts"]); // monos together, colourless last
+  await by("name");
+  await expect(names).toHaveText(["Artifacts", "azorius", "Boros 9", "Boros 10", "Grixis", "Mono Red", "Mono White"]);
+  await by("mana");
+  await expect(names).toHaveText(["Artifacts", "Boros 9", "Boros 10", "Mono Red", "azorius", "Grixis", "Mono White"]);
+  await by("cards");
+  await expect(names).toHaveText(["azorius", "Artifacts", "Grixis", "Mono Red", "Boros 9", "Boros 10", "Mono White"]);
+  expect(await page.evaluate(() => [...document.querySelectorAll(".dcard")].every(b => b.same))).toBe(true); // moved, so no picture reloads
+  await expect(page.locator(".dmine .dcard").first()).toHaveAttribute("id", "dkNew"); // New deck stays first
+  await by("colour");
+  await page.click('[data-open="deck:3"]'); await page.click("#dkBack");
+  await expect(names.first()).toHaveText("Mono White");
+  await page.reload(); await page.setViewportSize({ width: 340, height: 700 });
+  await page.click("#deckBtn");
+  await expect(page.locator("#dkSort")).toHaveValue("colour");
+  await expect(names.first()).toHaveText("Mono White");
+  expect(await page.locator("#deckView").evaluate(v => v.scrollWidth - v.clientWidth)).toBeLessThanOrEqual(1);
+});

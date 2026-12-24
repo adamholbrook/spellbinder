@@ -254,6 +254,26 @@ function deckTile(x, P = pool()) {
     m = deckNeeds(x, P).n;
   return `<button type="button" class="dcard" data-open="${esc(x.id)}" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}"><span class="dart">${art ? `<span class="dimg"><img src="${esc(art)}" alt="" loading="lazy"></span>` : ""}${m ? `<span class="dmiss">${m} missing</span>` : ""}<span class="dpips">${cols.map(k => msym(k)).join("") || '<span class="dcless">Colourless</span>'}</span></span><span class="nm">${esc(x.name)}</span><span class="meta">${I.total} cards<span class="dcre"> · ${I.types.Creatures} creatures</span> · avg ${I.avg.toFixed(1)}</span></button>`;
 }
+/* "Your decks" in the order you like, remembered on this device. Every order falls back to the name, so ties stay put. */
+const byDeckName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+const colKey = d => {
+  const c = [..."WUBRG"].map((k, i) => (d.cols.includes(k) ? i : "")).join("");
+  return `${c.length || 9}${c}`; // one colour, then two, and so on, in white-blue-black-red-green order; colourless last
+};
+const DSORT = {
+  recent: ["Last changed", (a, b) => b.updated - a.updated],
+  colour: ["Colour", (a, b) => (colKey(a) < colKey(b) ? -1 : colKey(a) > colKey(b) ? 1 : 0)],
+  name: ["Name", byDeckName],
+  mana: ["Average mana", (a, b, I) => I(a).avg - I(b).avg],
+  cards: ["Most cards", (a, b, I) => I(b).total - I(a).total],
+};
+let dkSort = lsGet("spellbinder.deckSort");
+if (!Object.hasOwn(DSORT, dkSort)) dkSort = "recent";
+function sortDecks(l, P = pool()) {
+  const m = new Map(),
+    I = d => m.get(d.id) || m.set(d.id, deckInfo(d, P)).get(d.id);
+  return l.slice().sort((a, b) => DSORT[dkSort][1](a, b, I) || byDeckName(a, b));
+}
 const msym = c => `<img class="msym" src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${CNAME[c]}">`;
 const themeHit = (c, t) => {
   if (!t) return false;
@@ -546,6 +566,7 @@ function drawDeck() {
     v.dataset.deck = ""; // reopening a deck starts fresh: picker shut, search empty
     DKART = false;
     /* a phone shows your decks, and the builder when you ask for a new one (or have none yet) */
+    const P = pool(); // count the collection once, not once per deck
     const making = ph && D.loaded && (DKNEW || !D.list.length);
     v.dataset.home = !ph ? "" : !D.loaded ? "decks" : !D.list.length ? "first" : DKNEW ? "new" : "decks";
     if (ph && DKNEW && making && D.list.length) {
@@ -578,14 +599,21 @@ function drawDeck() {
         <div class="row"><button type="button" class="primary" id="dkImpGo">Import deck</button><span class="meta" id="dkImpMsg"></span></div></details></div>
       <div class="dmine">
       ${D.err === "setup" ? '<p class="meta">Saving decks to your account needs games.sql (the same one as the game log).</p>' : ""}
-      <h3 style="font-family:var(--disp);margin:20px 0 0">Your decks</h3>${
+      <div class="dmhead"><h3 style="font-family:var(--disp);margin:0">Your decks</h3>${
+        D.loaded && D.list.length > 1
+          ? `<label class="meta">Order by <select id="dkSort">${Object.entries(DSORT)
+              .map(([k, [t]]) => `<option value="${k}"${k === dkSort ? " selected" : ""}>${t}</option>`)
+              .join("")}</select></label>`
+          : ""
+      }</div>${
         !D.loaded
           ? '<p class="meta">Loading…</p>'
           : D.list.length
-            ? `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">${ph ? "Built for you, or from scratch" : "Start from scratch"}</span></button>${D.list
-                .slice()
-                .sort((a, b) => b.updated - a.updated)
-                .map((x, i, l) => deckTile(x, (l.pool ||= pool()))) // count the collection once, not once per deck
+            ? `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">${ph ? "Built for you, or from scratch" : "Start from scratch"}</span></button>${sortDecks(
+                D.list,
+                P
+              )
+                .map(x => deckTile(x, P))
                 .join("")}</div>`
             : `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">Start from scratch</span></button></div><p class="meta">No saved decks yet.</p>`
       }<div id="dkFriends"></div></div>`;
@@ -626,6 +654,13 @@ function drawDeck() {
         $("dkImpMsg").textContent = x.message || "Couldn't import that list.";
       }
     };
+    if ($("dkSort"))
+      $("dkSort").onchange = e => {
+        dkSort = e.target.value;
+        lsSet("spellbinder.deckSort", dkSort);
+        const tiles = new Map([...v.querySelectorAll(".dmine .dcard[data-open]")].map(b => [b.dataset.open, b]));
+        for (const d of sortDecks(D.list)) if (tiles.has(d.id)) $("dkNew").parentElement.append(tiles.get(d.id)); // moved, not redrawn
+      };
     $("dkTheme").oninput = e => (dkForm.theme = e.target.value);
     $("dkSize").onchange = e => (dkForm.size = +e.target.value);
     if ($("dkNew"))
