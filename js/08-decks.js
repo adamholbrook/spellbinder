@@ -721,7 +721,7 @@ function drawDeck() {
       .filter(
         x =>
           !inDeck.has(fname(x.name)) &&
-          (d.auto // colours follow the cards, so every card stays on offer
+          (d.auto // colours follow the cards, so a search can still turn up another colour to add
             ? !isBasic(x.it.card)
             : isLand(x.it.card)
               ? landFits(x.it.card, d.cols)
@@ -732,6 +732,16 @@ function drawDeck() {
           themeHit(b.it.card, d.theme) - themeHit(a.it.card, d.theme) ||
           (b.it.card.roles || []).length - (a.it.card.roles || []).length
       );
+  /* outside the deck's colours: never suggested, and listed last when you search. Nothing is until it has a colour */
+  const offCol = c =>
+      d.cols.length > 0 && (isLand(c) ? (c.pm || []).some(k => k !== "C" && !d.cols.includes(k)) : !fits(c, d.cols)),
+    offLabel = `<div class="meta offcol">Not in this deck's colours</div>`,
+    /* rows for the cards that fit, then the label, then the rest */
+    inThenOut = (l, card, row) => {
+      const out = l.filter(x => offCol(card(x)));
+      return [...l.filter(x => !offCol(card(x))).map(row), ...(out.length ? [offLabel, ...out.map(row)] : [])];
+    },
+    colFirst = (l, card) => l.slice().sort((a, b) => offCol(card(a)) - offCol(card(b)));
   const same = v.dataset.deck === d.id; // redrawing the deck already on screen
   if (v.dataset.deck !== d.id) {
     DKQ = ""; // a different deck starts with an empty search
@@ -802,7 +812,10 @@ function drawDeck() {
   const pick = () => {
     const q = $("dkFind").value.trim().toLowerCase(),
       hit = x => !q || (x.name + " " + x.it.card.type).toLowerCase().includes(q),
-      l = spare.filter(hit).slice(0, q ? 30 : 8),
+      l = (q ? colFirst(spare.filter(hit), x => x.it.card) : spare.filter(x => !offCol(x.it.card))).slice(
+        0,
+        q ? 30 : 8
+      ),
       /* cards already in the deck still show when you search, so you can add another copy from here */
       have = q
         ? d.cards
@@ -824,40 +837,48 @@ function drawDeck() {
           "d:" + i
         )
       ),
-      ...l.map(x =>
-        dRow(
-          {
-            name: x.name,
-            x,
-            c: x.it.card,
-            n: 0,
-            why: (isLand(x.it.card) ? landWhy(x.it.card) : whyOf(x.it.card, d.theme)) + ` · ${ownTxt(x.name, x.owned)}`,
-          },
-          `<button type="button" data-da="${esc(x.name)}">Add</button>`,
-          "p:" + spare.indexOf(x)
-        )
+      ...inThenOut(
+        l,
+        x => x.it.card,
+        x =>
+          dRow(
+            {
+              name: x.name,
+              x,
+              c: x.it.card,
+              n: 0,
+              why:
+                (isLand(x.it.card) ? landWhy(x.it.card) : whyOf(x.it.card, d.theme)) + ` · ${ownTxt(x.name, x.owned)}`,
+            },
+            `<button type="button" data-da="${esc(x.name)}">Add</button>`,
+            "p:" + spare.indexOf(x)
+          )
       ),
     ];
-    const wl = [...sourcePool({ wish: true }).values()]
-      .filter(x => {
+    const wl = colFirst(
+      [...sourcePool({ wish: true }).values()].filter(x => {
         const c = x.it.card;
         return (
           !inDeck.has(fname(x.name)) &&
           !P.has(fname(x.name)) &&
           hit(x) &&
+          (q || !offCol(c)) &&
           (d.auto || (isLand(c) ? landFits(c, d.cols) : fits(c, d.cols)))
         );
-      })
-      .slice(0, q ? 20 : 5);
+      }),
+      x => x.it.card
+    ).slice(0, q ? 20 : 5);
     if (wl.length)
       rowsHtml.push(
         `<div class="meta" style="margin:10px 0 4px">⭐ On your wishlist</div>` +
-          wl
-            .map(({ it: { card: c }, owned }) => {
+          inThenOut(
+            wl,
+            x => x.it.card,
+            ({ it: { card: c }, owned }) => {
               const why = isLand(c) ? landWhy(c) : whyOf(c, d.theme);
               return `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${esc(why)} · you want ${owned} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}`)}</span></span><button type="button" data-sadd="${esc(c.id)}" aria-label="Add ${esc(c.name)} from your wishlist">Add</button></div>`;
-            })
-            .join("")
+            }
+          ).join("")
       );
     patch($("dkPick"), rowsHtml.length ? rowsHtml.join("") : '<p class="meta">Nothing else in these colours.</p>');
   };
@@ -874,21 +895,21 @@ function drawDeck() {
     const show = j => {
       const ownd = new Set(S.items.map(i => fname(i.card.name))), // owned or wishlisted: both are listed above already
         inD = new Set(d.cards.map(c => fname(c.name))),
-        l = (j.data || [])
-          .map(slim)
-          .filter(c => !ownd.has(fname(c.name)) && !inD.has(fname(c.name)))
-          .slice(0, 12);
+        l = colFirst(
+          (j.data || []).map(slim).filter(c => !ownd.has(fname(c.name)) && !inD.has(fname(c.name))),
+          c => c
+        ).slice(0, 12);
       l.forEach(c => DCARD.set(c.id, c));
       patch(
         box,
         l.length
           ? `<div class="meta" style="margin:10px 0 4px">Not in your collection</div>` +
-              l
-                .map(
-                  c =>
-                    `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${esc(c.type)} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}`)}</span></span><button type="button" data-sadd="${esc(c.id)}">Add</button></div>`
-                )
-                .join("")
+              inThenOut(
+                l,
+                c => c,
+                c =>
+                  `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${esc(c.type)} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}`)}</span></span><button type="button" data-sadd="${esc(c.id)}">Add</button></div>`
+              ).join("")
           : ""
       );
     };

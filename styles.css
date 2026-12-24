@@ -5639,3 +5639,6 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
     transition: none !important;
   }
 }
+.offcol {
+  margin: 12px 0 4px;
+}

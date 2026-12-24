@@ -440,3 +440,27 @@ test("deck list shows what each card is worth, at your own copies' prices, with 
   expect(await names()).toEqual([...want, "Unpriced"]); // dearest card first, lands included, no price last
   await expect(page.locator(".dworthbar p")).toContainText(`most valuable: ${want[0]}`);
 });
+
+test("Add cards sticks to the deck's colours, however the deck was started; other colours only turn up in a search, below", async ({ page }) => {
+  const mk = (name, colors, extra = {}) => sfCard({ name, colors, type: "Instant", oracle: "Draw two cards.", ...extra });
+  const mine = [mk("Blue One", ["U"]), mk("Blue Two", ["U"]), mk("Black One", ["B"]), mk("Black Two", ["B"]), mk("Gold One", ["U", "B"]), mk("Grey One", [], { type: "Artifact" })];
+  const wish = [mk("Blue Wish", ["U"]), mk("Black Wish", ["B"])], any = [mk("Black Found One", ["B"]), mk("Blue Found One", ["U"])];
+  await world(page, { scryfall: new FakeScryfall({ cards: [...mine, ...wish, ...any] }) });
+  await openApp(page, { items: [...mine.map(c => item(c, { qty: 4 })), ...wish.map(c => item(c, { wish: true }))] });
+  await page.click("#deckBtn"); await page.click("#dkBlank");
+  const list = sel => page.locator(sel).evaluate(b => [...b.querySelectorAll(".drow b, .offcol")].map(e => e.textContent));
+  expect(await list("#dkPick")).toContain("Black One"); // empty: every colour is still open
+  await page.fill("#dkFind", "blue one"); await page.click('[data-da="Blue One"]');
+  await page.fill("#dkFind", "");
+  expect((await list("#dkPick")).sort()).toEqual(["Blue Two", "Blue Wish", "Grey One"]); // mono blue now
+  await page.fill("#dkFind", "one");
+  const l = await list("#dkPick"), at = l.indexOf("Not in this deck's colours");
+  expect(l.slice(0, at)).toEqual(["Blue One", "Grey One"]);
+  expect(l.slice(at + 1).sort()).toEqual(["Black One", "Gold One"]);
+  await expect(page.locator("#dkAny")).toContainText("Found One");
+  expect(await list("#dkAny")).toEqual(["Blue Found One", "Not in this deck's colours", "Black Found One"]);
+  await page.click('[data-da="Black One"]'); // go two colours on purpose, and black is on offer
+  await page.fill("#dkFind", "");
+  expect(await list("#dkPick")).toEqual(expect.arrayContaining(["Black Two", "Gold One", "Black Wish"]));
+  await expect(page.locator("#dkPick .offcol")).toHaveCount(0);
+});
