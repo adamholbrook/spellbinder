@@ -562,3 +562,27 @@ test("sets on a phone: every upcoming set says so, however long its name, and ro
   const axe = await new AxeBuilder({ page }).include("#setList").withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
   expect(axe.violations.map(v => [v.id, v.nodes[0].html])).toEqual([]);
 });
+
+test("scrolling the Cards page is steady: it never changes length, and a finger landing on a card doesn't move it", async ({ page }) => {
+  const names = ["Duress", "Zahid, Djinn of the Lamp", "Exalted Flamer of Tzeentch", "Be'lakor, the Dark Master of Everything"];
+  const cs = Array.from({ length: 160 }, (_, i) => sfCard({ name: `${names[(i * 7) % 4]} ${i}`, num: i + 1 }));
+  await world(page, { scryfall: new FakeScryfall({ cards: cs }) });
+  await openApp(page, { items: cs.map((c, i) => item(c, { qty: 1 + (i % 3), finish: i % 4 ? "nonfoil" : "foil", tags: i % 5 ? [] : ["angels deck", "trade binder"] })) });
+  await page.evaluate(() => document.fonts.ready);
+  const lengths = () => page.evaluate(async () => {
+    const out = new Set(), next = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    scrollTo(0, 0); await next();
+    for (let i = 0; i < 40; i++) { out.add(document.documentElement.scrollHeight); scrollBy(0, 400); await next(); }
+    return [...out];
+  });
+  expect(await lengths()).toHaveLength(1);
+  await page.setViewportSize({ width: 340, height: 700 }); // a different shape of phone, or turned round
+  expect(await lengths()).toHaveLength(1);
+  await page.fill("#filter", "Zahid"); // and after the list is redrawn
+  await expect(page.locator("#grid .card")).toHaveCount(40);
+  await page.waitForTimeout(400); // the browser itself lets go of the old rows' heights a moment after the list changes
+  expect(await lengths()).toHaveLength(1);
+  const wait = await page.evaluate(() => [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } }).flatMap(r => [...(r.cssRules || [])]).filter(r => /\.card:active \.art/.test(r.selectorText || "")).map(r => r.style.transitionDelay));
+  expect(wait).toEqual(["0.1s"]); // pressed only if the finger stays put
+  expect(await page.evaluate(() => [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } }).flatMap(r => [...(r.cssRules || [])]).some(r => /^button:active/.test(r.selectorText || "") && !/:not\([^)]*\.card/.test(r.selectorText)))).toBe(false);
+});

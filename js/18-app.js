@@ -332,3 +332,33 @@ document.addEventListener(
   },
   true
 );
+
+/* Cards off the screen aren't drawn on a phone (see the stylesheet), so tell the browser how tall each one really is.
+   With a guess, the page changes length as you scroll, which shows as a judder. */
+function sizeCards() {
+  const g = $("grid"),
+    w = innerWidth; // read once: asking again after a change makes the browser lay everything out again
+  if (!isPhone() || !g.clientWidth) return;
+  /* only cards that are new, changed or a different width: each keeps its own height, whatever's next to it */
+  const l = [...g.querySelectorAll(".card")].filter(c => c._sized !== w);
+  if (!l.length) return;
+  g.classList.add("sizing");
+  const hs = l.map(c => c.getBoundingClientRect().height - 18); // less its padding
+  g.classList.remove("sizing");
+  l.forEach((c, i) => {
+    c.style.containIntrinsicHeight = hs[i] + "px";
+    c._sized = w;
+  });
+}
+{
+  let w = innerWidth;
+  addEventListener("resize", () => {
+    if (w === innerWidth) return; // only the keyboard or a toolbar
+    w = innerWidth;
+    sizeCards();
+  });
+  document.fonts?.ready.then(() => {
+    for (const c of $("grid").children) c._sized = 0; // the real font wraps names differently
+    sizeCards();
+  });
+}

@@ -2727,9 +2727,8 @@ summary,
   textarea {
     font-size: max(16px, 1em);
   }
-  button:active,
-  .mov:active,
-  [role="button"]:active {
+  button:active:not(.card, .dcard, .cv),
+  [role="button"]:active:not(.mov) {
     transform: scale(0.97);
     filter: brightness(1.15);
     transition: transform 0.05s;
@@ -5223,12 +5222,13 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
     color: #b9adff;
     transform: scale(0.94);
   }
+  /* things you put a finger on to scroll: only once it's stayed put a moment, or the page judders as you set off */
   .card:active .art,
   .dcard:active,
+  .mov:active,
   .cv:active {
     transform: scale(0.97);
-    filter: brightness(1.15);
-    transition: transform 0.05s;
+    transition: transform 0.08s 0.1s;
   }
 }
 @media (max-width: 640px) {
@@ -5236,9 +5236,13 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
      The padding leaves room for the count badge and foil glow, which are cut off at the edge otherwise. */
   #grid .card {
     content-visibility: auto;
-    contain-intrinsic-size: auto 260px;
+    contain-intrinsic-height: 260px; /* until sizeCards() gives the real one */
     padding: 9px;
     margin: -9px;
+  }
+  #grid.sizing .card {
+    content-visibility: visible;
+    align-self: start; /* its own height, not its row's */
   }
 }
 
