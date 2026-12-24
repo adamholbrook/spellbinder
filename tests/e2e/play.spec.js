@@ -50,3 +50,17 @@ test("full-screen views scroll at the window's edge, like the main page, with th
     await page.keyboard.press("Escape");
   }
 });
+
+test("on a computer the game log's five panels fill two rows with no holes or overlaps", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await world(page);
+  const g = (i, mine, theirs, won) => ({ id: "g" + i, date: "2026-12-1" + i, format: "Casual", note: "", players: [{ name: "You", uid: "", deck: mine, won }, { name: "Chris", uid: "", deck: theirs, won: !won }] });
+  await openApp(page, { extra: { "spellbinder.games": [g(1, "Mono Blue", "Mono Red", true), g(2, "Mono Black", "Mono Red", false), g(3, "Mono Blue", "Mono Green", true)] } });
+  await page.click("#logBtn");
+  const b = await page.locator(".gcard").evaluateAll(l => l.map(e => { const r = e.getBoundingClientRect(); return { x: r.left, r: r.right, y: r.top, b: r.bottom }; }));
+  expect(b).toHaveLength(5);
+  b.forEach((p, i) => b.slice(i + 1).forEach(q => expect(Math.min(p.r, q.r) - Math.max(p.x, q.x) > 1 && Math.min(p.b, q.b) - Math.max(p.y, q.y) > 1).toBe(false)));
+  expect(new Set(b.map(p => Math.round(p.x))).size).toBe(3);
+  const ends = [...new Set(b.map(p => Math.round(p.x)))].map(x => Math.round(Math.max(...b.filter(p => Math.round(p.x) === x).map(p => p.b))));
+  expect(Math.max(...ends) - Math.min(...ends), "all three columns end level").toBeLessThanOrEqual(1);
+});

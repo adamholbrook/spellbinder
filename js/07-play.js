@@ -825,7 +825,7 @@ async function drawLog() {
     dkTop = top ? [...top.dk.values()].sort((a, b) => b.w - a.w || a.l - b.l)[0] : null,
     share = top && top.w + top.l ? Math.round((top.w / (top.w + top.l)) * 100) : 50;
   const board = st.n
-    ? `<div class="gboard">
+    ? `<div class="gboard${top && st.matchups.length && season.months.length && st.decks.length ? " full" : ""}">
       <div class="gcard rec"><div class="lbl">Your record</div><div class="recn">${st.w}<i>–</i>${st.l}${st.n - st.w - st.l ? `<i>–</i>${st.n - st.w - st.l}` : ""}</div>
         <div class="form">${st.form.map(r => `<span class="f${r}">${r}</span>`).join("")}</div><div class="meta">${plural(st.n, "game")} · ${pct}% wins${st.streak ? ` · on a ${st.streak} streak` : ""}</div></div>
       ${
@@ -844,7 +844,7 @@ async function drawLog() {
       }
       ${
         st.matchups.length
-          ? `<div class="gcard"><div class="lbl">Matchups</div><table class="mu">${st.matchups
+          ? `<div class="gcard mup"><div class="lbl">Matchups</div><table class="mu">${st.matchups
               .slice(0, 6)
               .map(
                 m =>
@@ -855,7 +855,7 @@ async function drawLog() {
       }
       ${
         season.months.length
-          ? `<div class="gcard"><div class="lbl" style="display:flex;justify-content:space-between;align-items:center;gap:8px">Table<select id="gSeason" aria-label="Season">${season.months.map(k => `<option value="${k}"${k === season.key ? " selected" : ""}>${monthName(k)}</option>`).join("")}<option value="all"${season.key === "all" ? " selected" : ""}>All time</option></select></div>
+          ? `<div class="gcard tab"><div class="lbl" style="display:flex;justify-content:space-between;align-items:center;gap:8px">Table<select id="gSeason" aria-label="Season">${season.months.map(k => `<option value="${k}"${k === season.key ? " selected" : ""}>${monthName(k)}</option>`).join("")}<option value="all"${season.key === "all" ? " selected" : ""}>All time</option></select></div>
         <table class="ltab"><tr><th><span class="sr">Place</span></th><th>Player</th><th>W</th><th>P</th><th>🏅</th></tr>${season.rows
           .slice(0, 8)
           .map(
@@ -868,7 +868,7 @@ async function drawLog() {
       }
       ${
         st.decks.length
-          ? `<div class="gcard"><div class="lbl">Your decks</div><table>${st.decks
+          ? `<div class="gcard dks"><div class="lbl">Your decks</div><table>${st.decks
               .slice(0, 6)
               .map(
                 d =>

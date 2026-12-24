@@ -106,7 +106,8 @@ function renderSays() {
     btn = (cols, theme, label) =>
       `<button type="button" class="sayb" data-bc="${cols.join("")}" data-bt="${esc(theme || "")}">${label || "Build it"}</button>`;
   let head = "",
-    more = [];
+    more = [],
+    lists = []; // [title, [[name, detail, button]…], note]
   if (R.tier === "new") {
     const need = Math.max(0, 36 - best.spells);
     head = need
@@ -131,20 +132,28 @@ function renderSays() {
   } else {
     head = `${fmt(R.total)} cards, ${fmt(R.unique)} different spells. ${R.buildable.length ? `You can build ${R.buildable.length === 1 ? "one full deck" : `${R.buildable.length} different full decks`} from it; the strongest is ${PNAME(best.cols.join(""))}.` : `Your deepest colours are ${PNAME(best.cols.join(""))}, nearly enough for a full deck.`}`;
     const show = (R.buildable.length ? R.buildable : R.ranked).slice(0, R.tier === "big" ? 3 : 2);
-    more.push(
-      `<b>Best decks to build:</b> ${show.map(d => `${PNAME(d.cols.join(""))} (${d.spells} playable, ${d.rem} removal, ${d.cre} creatures) ${btn(d.cols)}`).join(" · ")}`
-    );
+    lists.push([
+      "Best decks to build",
+      show.map(d => [
+        PNAME(d.cols.join("")),
+        `${d.spells} playable · ${d.rem} removal · ${plural(d.cre, "creature")}`,
+        btn(d.cols),
+      ]),
+    ]);
     if (R.topTribes.length)
-      more.push(
-        `<b>Tribes with enough for a deck:</b> ${R.topTribes.map(([t, k]) => `${esc(t)} (${k} different) ${btn([], t.toLowerCase())}`).join(" · ")}`
-      );
+      lists.push([
+        "Tribes with enough for a deck",
+        R.topTribes.map(([t, k]) => [t, `${k} different`, btn([], t.toLowerCase())]),
+      ]);
     if (R.tier === "big" && R.legends.length)
-      more.push(
-        `<b>Possible Commander decks:</b> ${R.legends.map(l => `${esc(l.name)} (${l.n} of your cards share its colours)`).join(" · ")}. A Commander deck is 100 cards with one copy of each, led by a legendary creature.`
-      );
+      lists.push([
+        "Possible Commander decks",
+        R.legends.map(l => [l.name, `${l.n} of your cards share its colours`, ""]),
+        "100 cards with one copy of each, led by a legendary creature.",
+      ]);
     if (R.spareKinds)
       more.push(
-        `<b>Spare copies:</b> ${fmt(R.spare)} cards beyond a playset of 4, across ${R.spareKinds} different cards. Good trade fodder. Tag them "trade binder" so they show up when you Compare.`
+        `<b>Spare copies:</b> ${plural(R.spare, "card")} beyond a playset of 4${R.spareKinds > 1 ? `, across ${R.spareKinds} different cards` : ""}. Good trade fodder. Tag them "trade binder" so they show up when you Compare.`
       );
     if (R.avg > 3.6)
       more.push(
@@ -154,7 +163,15 @@ function renderSays() {
   el.innerHTML =
     `<div class="ihead"><h2>Your collection says…</h2><button type="button" id="saysBtn" aria-expanded="${saysOpen}">${saysOpen ? "Less" : "More"}</button></div><p>${head}</p>` +
     (saysOpen
-      ? more.map(x => `<p>${x}</p>`).join("") +
+      ? (lists.length
+          ? `<div class="sayg">${lists
+              .map(
+                ([t, l, note]) =>
+                  `<div><h3>${t}</h3>${l.map(([n, x, b]) => `<div class="sayr"><span><b>${esc(n)}</b><span class="meta">${x}</span></span>${b}</div>`).join("")}${note ? `<p class="meta">${note}</p>` : ""}</div>`
+              )
+              .join("")}</div>`
+          : "") +
+        more.map(x => `<p>${x}</p>`).join("") +
         '<p class="meta">Worked out from card types and rules text, so treat it as a rough guide. "Playable" counts up to 4 copies of each card.</p>'
       : "");
   $("saysBtn").onclick = () => {
@@ -235,8 +252,13 @@ function renderInsights() {
   const row = ({ it, c }) =>
     `<button type="button" class="mov" data-id="${esc(it.id)}">${(it.card.img || "").startsWith("https://") ? `<img src="${esc(it.card.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(it.card.name)}</b><span class="meta">${esc(it.card.set)}</span></span><span class="r ${c.gain > 0 ? "up" : "down"}">${signed(c.gain)}<br><span class="meta">${c.base ? ((c.gain / c.base) * 100).toFixed(1) + "%" : ""}</span><br><span class="meta now">${nowVal(it, c)}</span></span></button>`;
   $("movList").innerHTML = mv.length
-    ? (ups.length ? '<div class="mvh">Up</div>' + ups.map(row).join("") : "") +
-      (downs.length ? '<div class="mvh">Down</div>' + downs.map(row).join("") : "")
+    ? [
+        ["Up", ups],
+        ["Down", downs],
+      ]
+        .filter(([, l]) => l.length)
+        .map(([t, l]) => `<div class="mvc"><div class="mvh">${t}</div>${l.map(row).join("")}</div>`)
+        .join("")
     : '<div class="meta">No price movement yet. Press Refresh prices on another day and your biggest risers and fallers show up here.</div>';
 }
 function renderBinder() {

@@ -5640,3 +5640,124 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
 .offcol {
   margin: 12px 0 4px;
 }
+
+/* "Your collection says": lists side by side where there's room */
+.sayg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.sayg > div {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--bg);
+}
+.sayg h3 {
+  margin: 0 0 4px;
+  font: 700 15px var(--disp);
+}
+.sayr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+}
+.sayr + .sayr {
+  border-top: 1px solid var(--line);
+}
+.sayr > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sayr .sayb {
+  flex: none;
+  padding: 5px 12px;
+}
+.sayg p {
+  margin: 6px 0 0;
+}
+/* the line under each game table's rows runs straight across, and not after the last one */
+.gcard tr {
+  border-bottom: 1px solid var(--line);
+}
+.gcard tr:last-child,
+.gcard td {
+  border-bottom: 0;
+}
+/* Computers: panels fit together instead of leaving holes */
+@media (min-width: 1000px) {
+  .insights {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  #movList:has(.mvc + .mvc) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .says p {
+    max-width: none;
+  }
+  .bar:has(#filter) {
+    gap: 8px;
+  }
+  .bar #filter {
+    flex-basis: 130px;
+  }
+  .bar select {
+    padding: 8px 28px 8px 10px;
+    background-position: right 9px center;
+  }
+  /* the ring sits in the middle of its panel, level with the movers */
+  .insights > .panel2:first-child {
+    display: flex;
+    flex-direction: column;
+  }
+  .insights .ringwrap {
+    flex: 1;
+  }
+  .bar #tagSel {
+    max-width: 110px;
+  }
+  .dstats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+  }
+  .dstats > .dtips {
+    grid-area: 1 / 2 / span 2;
+  }
+  .dstats table tbody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 28px;
+  }
+  .dstats table tr {
+    display: flex;
+    justify-content: space-between;
+  }
+  .gboard.full {
+    grid-template-areas: "rec mup riv" "tab mup dks";
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+  }
+  .gboard.full > .rec {
+    grid-area: rec;
+  }
+  .gboard.full > .riv {
+    grid-area: riv;
+  }
+  .gboard.full > .mup {
+    grid-area: mup;
+  }
+  .gboard.full > .tab {
+    grid-area: tab;
+  }
+  .gboard.full > .dks {
+    grid-area: dks;
+  }
+  footer {
+    max-width: none;
+  }
+}

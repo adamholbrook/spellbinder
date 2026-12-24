@@ -33,3 +33,14 @@ test("the set browser marks what you own and sorts by value", async ({ page }) =
   await page.click('[data-sh="miss"]');
   await expect(page.locator(".sgrid button")).toHaveCount(4);
 });
+
+test("a set you own nothing from shows its size, not an empty bar", async ({ page }) => {
+  await page.selectOption("#view", "sets"); await expect(page.locator('.srow[data-code="gnt"]')).toBeVisible();
+  await page.evaluate(() => { SETS.push({ ...SETS[0], code: "big", name: "Star Trek", size: 587, rel: "2021-01-01" }); });
+  await page.click('[data-s="all"]');
+  const row = page.locator('.srow[data-code="big"]');
+  await expect(row.locator(".ct")).toHaveText("587 cards");
+  await expect(row.locator(".pc")).toHaveText(""); await expect(row.locator(".track")).toHaveCount(0);
+  await page.click('[data-s="mine"]');
+  await expect(page.locator('.srow[data-code="gnt"] .track')).toHaveCount(1); // one you've started still has its bar
+});

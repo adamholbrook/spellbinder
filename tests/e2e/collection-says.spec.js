@@ -32,9 +32,10 @@ test("a big collection gets its best decks, tribes, Commander options and spare 
   const says = page.locator("#says");
   await expect(says).toContainText(/^Your collection says…/);
   await expect(says).toContainText(/\d[\d,]* cards, \d+ different spells\. You can build \d+ different full decks/);
-  await expect(says).toContainText("Best decks to build:");
-  await expect(says).toContainText("Dragon (14 different)");
-  await expect(says).toContainText("Possible Commander decks: Legendary Leader");
+  const list = name => says.locator(".sayg > div", { has: page.getByRole("heading", { name }) });
+  await expect(list("Best decks to build").locator(".sayr")).toHaveCount(3);
+  await expect(list("Tribes with enough for a deck").locator(".sayr", { hasText: "Dragon" })).toContainText("14 different");
+  await expect(list("Possible Commander decks")).toContainText("Legendary Leader");
   await expect(says).toContainText("8 cards beyond a playset of 4");
   await expect(says).not.toContainText("healthy number"); // no more stating the obvious
 
