@@ -459,17 +459,87 @@ const dRow = (r, ctl, k) => {
   const c = r.c;
   return `<div class="drow${!r.x || r.n > r.x.owned ? " warn need" : ""}${r.val ? " hasval" : ""}">${c && c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<button type="button" class="t" data-dz="${k}"><b>${esc(r.name)}</b><span class="why">${dots(`${!r.x && !r.n ? "Not in your collection" : r.n > (r.x?.owned || 0) ? shortBy(r.name, r.n, r.x?.owned || 0) : esc(r.why || "")}${c ? `${!r.x || r.n > r.x.owned || r.why ? " · " : ""}${+c.cmc || 0} mana` : ""}`)}</span></button>${r.val ? `<span class="dval">${valTxt(r.val)}</span>` : ""}${ctl}</div>`;
 };
+/* On a phone a deck is three tabs (its cards, its numbers, how to improve it) under a banner, and your decks come before
+   the builder. Everything is still drawn each time; the stylesheet shows the part you're on (see data-dtab). */
+let DKT = "cards",
+  DKNEW = false; // the "New deck" screen is open
+const dkScroll = {};
+function deckTab(t) {
+  const v = $("deckView"),
+    bar = v.querySelector(".dtabs");
+  if (!bar || t === DKT) return;
+  const top = bar.previousElementSibling
+      ? bar.previousElementSibling.offsetTop + bar.previousElementSibling.offsetHeight - v.offsetTop
+      : 0,
+    stuck = v.scrollTop > top;
+  dkScroll[DKT] = v.scrollTop;
+  DKT = v.dataset.dtab = t;
+  for (const b of bar.children) b.setAttribute("aria-pressed", b.dataset.dtab === t);
+  if (dkScroll[t] != null)
+    v.scrollTop = dkScroll[t]; // each tab remembers where you were
+  else if (stuck) v.scrollTop = top;
+}
+function deckTop(d, I, { saved, ch, worth }) {
+  const c = deckCover(d, I),
+    art = c ? artOf(c.img) : "",
+    fr = d.cols.length ? d.cols.map(k => DCOL[k]) : ["#8d8ca0"],
+    tab = (t, l) => `<button type="button" data-dtab="${t}" aria-pressed="${DKT === t}">${l}</button>`;
+  return `<div class="dban" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}">${art ? `<img class="dbimg" src="${esc(art)}" alt="">` : ""}
+      <input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name">
+      <p class="dbmeta"><span class="dbpips">${d.cols.map(k => msym(k)).join("")}</span><span>${I.total}${I.total !== d.size ? ` of ${d.size}` : ""} cards${worth ? ` · ${gbp(worth)}` : ""}<span id="dkState">${saved ? (ch ? " · unsaved changes" : " · saved") : " · not saved yet"}</span></span></p>
+      <div class="row"><button type="button" id="dkFish">🐟 Goldfish</button><button type="button" id="dkMore" popovertarget="dkMenu" aria-label="More for this deck">•••</button></div>
+      <div id="dkMenu" class="dmenu" popover><button type="button" data-artpick="1">🖼 ${DKART ? "Close deck art" : "Deck art"}</button>${saved ? `<button type="button" data-hist="1">🕘 ${DKHIST ? "Close history" : "History"}</button><button type="button" id="dkDel" class="down">Delete</button>` : ""}</div></div>
+    <div class="dsave${!saved || ch ? " on" : ""}">${saved ? `<button type="button" id="dkReset"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
+    ${DKART ? artPicker(d, I) : ""}${DKHIST ? `<div class="dartpick" id="dkHist">${histHtml(d)}</div>` : ""}
+    <div class="dtabs seg" role="group" aria-label="Parts of this deck">${tab("cards", "Cards")}${tab("stats", "Stats")}${tab("improve", "Improve")}</div>`;
+}
+/* the Stats tab's extras: what's in it, what it's worth, how likely you are to cast things on time, and how it's done */
+function deckNumbers(d, I, dear, NE) {
+  const asks = I.total >= d.size ? colourAsks(d, I) : [];
+  return `<div class="dnums dt-stats"><div><div class="meta">Cards</div><p>${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total !== d.size ? ` (aim for ${d.size})` : ""}${NE.n ? ` · ${I.total - NE.n} owned${NE.w ? ` · ⭐ ${NE.w} on your wishlist` : ""}` : ""}</p></div>
+    ${
+      dear.length
+        ? `<div><div class="meta">Most valuable</div><table>${dear
+            .slice(0, 5)
+            .map(r => `<tr><td>${esc(r.name.split(" // ")[0])}</td><td>${gbp(r.val.best)}</td></tr>`)
+            .join(
+              ""
+            )}<tr class="tot"><td>Whole deck <span class="meta">(basic lands not counted)</span></td><td>${gbp(dear.reduce((a, r) => a + r.val.sum, 0))}</td></tr></table></div>`
+        : ""
+    }
+    ${asks.length ? `<div><div class="meta">Casting your cards on time</div><table>${asks.map(w => `<tr><td>${msym(w.k)} ${esc(w.name.split(" // ")[0])} <span class="meta">on turn ${w.need}</span></td><td>${pct(w.p)}</td></tr>`).join("")}</table><p class="meta">The hardest card to cast in each colour, if you've drawn enough lands. 85% or more is comfortable.</p></div>` : ""}
+    <div><div class="meta">Your record</div><div id="dkRec">${recordHtml(d)}</div></div></div>`;
+}
+const recordHtml = d => {
+  if (!savedOf(d)) return "<p>Save the deck, then log games with it to see how it does.</p>";
+  if (!G.loaded) return '<p class="meta">Loading…</p>';
+  const r = deckRecord(d);
+  return `<p>${r.n ? esc(recordTip(r, 0)) : "No games logged with this deck yet."}</p>`;
+};
 function drawDeck() {
   const v = $("deckView"),
     d = DK;
+  const ph = isPhone();
   $("dkTitle").textContent = d ? "Deck" : "Decks";
+  $("deckDlg").classList.toggle("indeck", !!d);
   $("dkBack").hidden = !d; // the way back to all your decks sits in the header, above the title
   $("dkBack").dataset.arm = "";
   $("dkBack").textContent = "‹ Decks";
   if (!d) {
     v.dataset.deck = ""; // reopening a deck starts fresh: picker shut, search empty
     DKART = false;
-    v.innerHTML = `<div class="dbuild"><h3 style="margin:0;font-family:var(--disp)">Build a deck</h3>
+    /* a phone shows your decks, and the builder when you ask for a new one (or have none yet) */
+    const making = ph && D.loaded && (DKNEW || !D.list.length);
+    v.dataset.home = !ph ? "" : !D.loaded ? "decks" : !D.list.length ? "first" : DKNEW ? "new" : "decks";
+    if (ph && DKNEW && making && D.list.length) {
+      $("dkTitle").textContent = "New deck";
+      $("dkBack").hidden = false;
+      $("dkBack").onclick = () => {
+        DKNEW = false;
+        drawDeck();
+      };
+    }
+    v.innerHTML = `<div class="dmake"><div class="dbuild"><h3 style="margin:0;font-family:var(--disp)">Build a deck</h3>
       <div><div class="meta" style="margin-bottom:6px">Colours (leave all off and it picks your best two)</div><div class="pips">${"WUBRG"
         .split("")
         .map(
@@ -488,19 +558,20 @@ function drawDeck() {
         <label>Deck name (optional)<input id="dkImpName" maxlength="40" placeholder="Blank = commander's name"></label>
         <textarea id="dkImpText" rows="8" aria-label="Deck list" placeholder="4 Lightning Bolt&#10;2 Serra Angel&#10;1 Sol Ring (cmm) 400&#10;10 Mountain&#10;…"></textarea>
         <label style="display:flex;gap:8px;align-items:baseline;margin:8px 0"><input type="checkbox" id="dkImpMine" style="width:auto"><span>These are my cards: add them to my collection too <span class="meta">(only copies you don't already have; basic lands are left out)</span></span></label>
-        <div class="row"><button type="button" class="primary" id="dkImpGo">Import deck</button><span class="meta" id="dkImpMsg"></span></div></details>
+        <div class="row"><button type="button" class="primary" id="dkImpGo">Import deck</button><span class="meta" id="dkImpMsg"></span></div></details></div>
+      <div class="dmine">
       ${D.err === "setup" ? '<p class="meta">Saving decks to your account needs games.sql (the same one as the game log).</p>' : ""}
       <h3 style="font-family:var(--disp);margin:20px 0 0">Your decks</h3>${
         !D.loaded
           ? '<p class="meta">Loading…</p>'
           : D.list.length
-            ? `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">Start from scratch</span></button>${D.list
+            ? `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">${ph ? "Built for you, or from scratch" : "Start from scratch"}</span></button>${D.list
                 .slice()
                 .sort((a, b) => b.updated - a.updated)
                 .map((x, i, l) => deckTile(x, (l.pool ||= pool()))) // count the collection once, not once per deck
                 .join("")}</div>`
             : `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">Start from scratch</span></button></div><p class="meta">No saved decks yet.</p>`
-      }<div id="dkFriends"></div>`;
+      }<div id="dkFriends"></div></div>`;
     drawFriendDecks();
     v.querySelectorAll("[data-pc]").forEach(
       b =>
@@ -540,7 +611,13 @@ function drawDeck() {
     };
     $("dkTheme").oninput = e => (dkForm.theme = e.target.value);
     $("dkSize").onchange = e => (dkForm.size = +e.target.value);
-    if ($("dkNew")) $("dkNew").onclick = () => $("dkBlank").click();
+    if ($("dkNew"))
+      $("dkNew").onclick = () => {
+        if (!ph || !D.list.length) return $("dkBlank").click();
+        DKNEW = true;
+        drawDeck();
+        v.scrollTop = 0;
+      };
     $("dkBlank").onclick = () => {
       DK = {
         id: "deck:" + uid(),
@@ -586,6 +663,7 @@ function drawDeck() {
     };
     return;
   }
+  DKNEW = false;
   for (const i of wishes()) if (!DCARD.has(i.card.id)) DCARD.set(i.card.id, i.card);
   if (d.auto) {
     /* a blank deck with no colours picked takes its colours from the cards you add */
@@ -645,17 +723,25 @@ function drawDeck() {
     DKART = false;
     DKHIST = false;
     HV = null;
+    DKT = "cards";
+    for (const k in dkScroll) delete dkScroll[k];
   }
-  const addSec = `<div class="dsec dadd"><h3>Add cards <span class="meta enterhint">Enter adds the top one</span></h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Your cards, or any card (3+ letters)" : "Any card: name or type, like angel"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
+  v.dataset.dtab = DKT;
+  const addSec = `<div class="dsec dadd dt-cards"><h3>Add cards <span class="meta enterhint">Enter adds the top one</span></h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Your cards, or any card (3+ letters)" : "Any card: name or type, like angel"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
   v.dataset.deck = d.id;
   dkSig = ownSig();
-  v.innerHTML = `<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name">${saved ? `<button type="button" id="dkReset" title="Undo every change since the last save"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button><button type="button" id="dkDel">Delete</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
+  v.innerHTML = `${
+    ph
+      ? deckTop(d, I, { saved, ch, worth: dear.reduce((a, r) => a + r.val.sum, 0) })
+      : `<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name">${saved ? `<button type="button" id="dkReset" title="Undo every change since the last save"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button><button type="button" id="dkDel">Delete</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
     <div class="dbar"><p class="meta" style="margin:0">${I.total} cards: ${I.spells} spells + ${I.lands} lands${I.total !== d.size ? ` (aim for ${d.size})` : ""}${NE.n ? ` · ${I.total - NE.n} owned${NE.w ? ` · ⭐ ${NE.w} on your wishlist` : ""}` : ""}<span id="dkState">${saved ? (ch ? " · unsaved changes" : " · saved") : " · not saved yet"}</span></p>
       <span class="row"><button type="button" data-artpick="1" aria-expanded="${DKART}">🖼 Deck art</button>${saved ? `<button type="button" data-hist="1" aria-expanded="${DKHIST}">🕘 History</button>` : ""}<button type="button" id="dkFish" title="Shuffle and draw a sample opening hand">🐟 Goldfish</button><div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV === "list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV === "curve"}">Curve</button></div></span></div>
-    ${DKART ? artPicker(d, I) : ""}${DKHIST ? `<div class="dartpick" id="dkHist">${histHtml(d)}</div>` : ""}
-    ${NE.n ? `<div class="dneed"><span>${NE.n} card${NE.n === 1 ? "" : "s"} missing${NE.gbp ? ` · about ${gbp(NE.gbp)} to finish` : ""}${NE.w ? ` · ⭐ ${NE.w === NE.n ? "all" : NE.w} on your wishlist` : ""}</span>${NE.w < NE.n ? `<button type="button" class="primary" data-wishall="1">Add ${NE.w ? "the rest" : "missing"} to wishlist</button>` : ""}</div>` : ""}
-    ${I.total < d.size ? `<div class="dfill"><span>${d.size - I.total} short of ${d.size}. Fill the gaps from:</span>${srcToggles()}<button type="button" class="primary" data-fill="1"${srcOk() ? "" : " disabled"}>Fill the gaps</button></div>` : ""}
+    ${DKART ? artPicker(d, I) : ""}${DKHIST ? `<div class="dartpick" id="dkHist">${histHtml(d)}</div>` : ""}`
+  }
+    ${NE.n ? `<div class="dneed dt-cards"><span>${NE.n} card${NE.n === 1 ? "" : "s"} missing${NE.gbp ? ` · about ${gbp(NE.gbp)} to finish` : ""}${NE.w ? ` · ⭐ ${NE.w === NE.n ? "all" : NE.w} on your wishlist` : ""}</span>${NE.w < NE.n ? `<button type="button" class="primary" data-wishall="1">Add ${NE.w ? "the rest" : "missing"} to wishlist</button>` : ""}</div>` : ""}
+    ${I.total < d.size ? `<div class="dfill dt-cards"><span>${d.size - I.total} short of ${d.size}. Fill the gaps from:</span>${srcToggles()}<button type="button" class="primary" data-fill="1"${srcOk() ? "" : " disabled"}>Fill the gaps</button></div>` : ""}
     ${d.blank ? addSec : ""}
+    ${ph ? `<div class="dtool dt-cards"><div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV === "list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV === "curve"}">Curve</button></div>${d.blank ? "" : '<button type="button" data-addgo="1">+ Add cards</button>'}</div>` : ""}
     <div class="dstats"><div><div class="meta">Mana curve</div><div class="curve">${I.curve.map((k, i) => `<div><span>${k || ""}</span><i style="height:${(k / mx) * 70}px"></i>${i === 6 ? "6+" : i}</div>`).join("")}</div></div>
       <div><div class="meta">Makeup</div><table style="width:100%;font-size:14px">${Object.entries(I.types)
         .filter(([, k]) => k)
@@ -664,7 +750,8 @@ function drawDeck() {
           ""
         )}<tr><td>Removal</td><td style="text-align:right">${I.rem}</td></tr><tr><td>Card draw</td><td style="text-align:right">${I.draw}</td></tr><tr><td>Ramp</td><td style="text-align:right">${I.ramp}</td></tr><tr><td>Average mana value</td><td style="text-align:right">${I.avg.toFixed(1)}</td></tr></table></div>
       <div class="dtips"><div class="meta">Tips</div><div id="dkTips">${tipsHtml(d, I)}</div></div></div>
-    ${
+    ${ph ? deckNumbers(d, I, dear, NE) : ""}
+    <div class="dlistpart dt-cards">${
       DKV === "curve"
         ? curveView(d, I, P)
         : `${worthBar}${DKSORT === "value" ? sec("Cards by value", byVal) : `${sec("Creatures", cre)}${sec("Spells", sp)}`}
@@ -677,12 +764,12 @@ function drawDeck() {
       )
       .join("")}</div>`
     }
-    ${sideHtml(d, P)}
-    <div class="dsec dup"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Upgrade paths</h3><label class="meta">Budget <select id="dkBudget" style="width:auto">${[2, 5, 10, 20].map(b => `<option value="${b}"${b === dkBudget ? " selected" : ""}>£${b}</option>`).join("")}</select></label></div>
+    ${sideHtml(d, P)}</div>
+    <div class="dsec dup dt-improve"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Upgrade paths</h3><label class="meta">Budget <select id="dkBudget" style="width:auto">${[2, 5, 10, 20].map(b => `<option value="${b}"${b === dkBudget ? " selected" : ""}>£${b}</option>`).join("")}</select></label></div>
       <p class="meta">Specific swaps that make this deck better: the weakest card out, a better one in, and why. Tap either card to read it. Cards you already own are free upgrades, so they come first.</p><div id="dkUp"><p class="meta">Working out swaps…</p></div></div>
     ${d.blank ? "" : addSec}
-    <div class="dsec"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>
-    ${d.cols.length > 1 ? `<div class="dsec"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length > 2 ? " and tri" : ""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands"><p class="meta">Looking on Scryfall…</p></div></div>` : ""}`;
+    <div class="dsec dt-improve"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>
+    ${d.cols.length > 1 ? `<div class="dsec dt-improve"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length > 2 ? " and tri" : ""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands"><p class="meta">Looking on Scryfall…</p></div></div>` : ""}`;
   /* how many different printings you own of a card, so "you own 5" can say "across 3 printings" */
   const prints = name =>
     new Set(
@@ -1239,6 +1326,7 @@ function autosave() {
   const ch = unsaved(d);
   if ($("dkSave")) $("dkSave").disabled = !ch;
   if ($("dkReset")) $("dkReset").disabled = !ch;
+  $("deckView").querySelector(".dsave")?.classList.toggle("on", ch);
   if ($("dkState")) $("dkState").textContent = ch ? " · unsaved changes" : " · saved";
 }
 $("deckView").addEventListener("keydown", e => {
@@ -1269,6 +1357,11 @@ $("deckView").addEventListener("click", async e => {
   }
   const d = DK,
     ds = b.dataset;
+  if (ds.dtab) return deckTab(ds.dtab);
+  if (ds.addgo) {
+    $("deckView").querySelector(".dadd").scrollIntoView({ block: "start" });
+    return $("dkFind").focus({ preventScroll: true });
+  }
   if (ds.cvx) {
     DKSEL = "";
     return drawKeep(true);
@@ -1626,6 +1719,7 @@ $("deckBtn").onclick = async () => {
     return drawKeep(true);
   }
   DK = null;
+  DKNEW = false;
   $("deckDlg").showModal();
   drawDeck();
   await loadDecks();

@@ -338,12 +338,16 @@ test("card rows on a phone: names in full, nothing on top of anything else, and 
   };
   await check("collection");
   await page.click("#deckBtn"); await page.click('[data-open="deck:1"]');
+  await check("deck");
+  await page.click('[data-dtab="improve"]');
   await expect(page.locator(".upr").first()).toBeVisible();
   await expect(page.locator("#dkWorth .drow").first()).toBeVisible();
-  await check("deck");
+  await check("improve");
+  await page.click('[data-dtab="cards"]');
   await page.fill("#dkFind", "watcher");
   await expect(page.locator(".drow", { hasText: "Watcher" }).first()).toBeVisible();
   await check("search");
+  await page.click('[data-dtab="improve"]');
   await page.locator(".upr [data-upgo]").first().click(); // and Swap can actually be pressed
   await expect(page.locator("#dkState")).toContainText("unsaved changes");
 });
@@ -383,4 +387,78 @@ test("hint text inside boxes isn't cut off on a phone", async ({ page }) => {
   });
   await see("deck");
   expect(bad).toEqual([]);
+});
+
+/* one deck with everything on its screen: gaps, a sideboard, swaps, games, two colours */
+async function fullDeck(page) {
+  const cs = Array.from({ length: 8 }, (_, i) => sfCard({ name: `Knight ${i}`, colors: [i % 2 ? "R" : "W"], cmc: 1 + (i % 6), type: "Creature — Knight", power: "2", toughness: "2", eur: i + 1 }));
+  const up = Array.from({ length: 4 }, (_, i) => sfCard({ name: `Path ${i}`, colors: ["W"], cmc: 1, type: "Instant", oracle: "Destroy target creature.", eur: 0.3 }));
+  await world(page, { scryfall: new FakeScryfall({ cards: [...cs, ...up] }) });
+  await openApp(page, { items: cs.map(c => item(c, { qty: 3 })), extra: {
+    "spellbinder.decks": [{ id: "deck:1", kind: "deck", name: "Boros Bash", cols: ["W", "R"], size: 60, lands: { W: 12, R: 12 }, cards: cs.slice(0, 7).map(c => ({ name: c.name, cid: c.id, n: 4 })), side: [{ name: cs[7].name, cid: cs[7].id, n: 1 }], updated: 1 }],
+    "spellbinder.games": [1, 2, 3].map(i => ({ id: "g" + i, date: "2026-12-1" + i, format: "Casual", note: "", players: [{ name: "You", uid: "", deck: "Boros Bash", won: i < 3 }, { name: "Chris", uid: "", deck: "Mono Blue", won: i === 3 }] })) } });
+}
+
+test("nothing on the computer's deck screen is missing on a phone: it's all in a tab or the menu", async ({ page }) => {
+  await fullDeck(page);
+  const seen = () => page.evaluate(() => [...document.querySelectorAll("#deckView :is(button, input, select, h3, td, .dneed span, .dtips p)")].filter(e => e.checkVisibility()).map(e => e.id || Object.entries(e.dataset).map(x => x.join("=")).join() || e.textContent.trim().replace(/ Use "Fill the gaps".*/, "")));  // that tip says where to look, which differs
+  const phone = page.viewportSize(), full = new Set(), got = new Set();
+  const settle = async () => { await expect(page.locator("#dkUp .upr").first()).toBeAttached(); await expect(page.locator("#dkWorth .drow").first()).toBeAttached(); };
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.click("#deckBtn"); await page.click('[data-open="deck:1"]'); await settle();
+  for (const v of ["curve", "list"]) { await page.click(`[data-dview="${v}"]`); (await seen()).forEach(x => full.add(x)); }
+  expect(full.size).toBeGreaterThan(60);
+  await page.setViewportSize(phone);
+  await expect(page.locator(".dtabs")).toBeVisible();
+  const look = async () => (await seen()).forEach(x => got.add(x));
+  for (const v of ["curve", "list"]) { await page.click(`[data-dview="${v}"]`); await look(); }
+  for (const t of ["stats", "improve"]) { await page.click(`[data-dtab="${t}"]`); await settle(); await look(); }
+  await page.click("#dkMore"); await look(); await page.keyboard.press("Escape");
+  await page.click('[data-dtab="cards"]'); await page.locator('[data-dq][data-d="-1"]').first().click(); await look(); // Save and Reset come with a change
+  expect([...full].filter(x => !got.has(x))).toEqual([]);
+  await page.click('[data-dtab="stats"]');
+  await expect(page.locator(".dnums")).toContainText("spells + 24 lands");
+  await expect(page.locator("#dkRec")).toContainText("won 2 of 3");
+});
+
+test("a deck on a phone: tabs, the save bar, the ••• menu and tips that take you to the right tab", async ({ page }) => {
+  await fullDeck(page);
+  const axe = async where => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze()).violations.map(v => [where, v.id, v.nodes[0].html])).toEqual([]);
+  await page.click("#deckBtn");
+  await expect(page.locator(".dbuild").first()).toBeHidden(); // your decks first
+  await page.click("#dkNew");
+  await expect(page.locator("#dkGo")).toBeVisible(); await expect(page.locator("#dkTitle")).toHaveText("New deck");
+  await page.click("#dkBack"); await page.click('[data-open="deck:1"]');
+  const bar = page.locator(".dsave");
+  await expect(bar).toBeHidden();
+  await axe("cards");
+  // the tabs stay in reach, and each remembers where you were
+  await page.locator("#deckView").evaluate(v => (v.scrollTop = 500));
+  await page.click('[data-dtab="stats"]'); await axe("stats");
+  await page.click('[data-dtab="cards"]');
+  expect(await page.locator("#deckView").evaluate(v => v.scrollTop)).toBe(500);
+  await page.click('[data-dtab="improve"]'); await expect(page.locator(".upr").first()).toBeVisible(); await axe("improve");
+  await page.locator('[data-tipgo="land"], [data-tipgo="swap"]').first().click();
+  await expect(page.locator('.dtabs [aria-pressed="true"]')).toHaveCount(1);
+  // change something: Save appears just above the tab bar, without covering the end of the list
+  await page.click('[data-dtab="cards"]'); await page.locator('[data-dq][data-d="-1"]').first().click();
+  await expect(bar).toBeVisible();
+  await page.waitForTimeout(300);
+  const b = await bar.boundingBox(), t = await page.locator("#tabs").boundingBox();
+  expect(Math.abs(b.y + b.height - t.y)).toBeLessThanOrEqual(1);
+  await page.locator("#deckView").evaluate(v => (v.scrollTop = v.scrollHeight));
+  const last = await page.locator("#dkPick").boundingBox();
+  expect(last.y + last.height).toBeLessThanOrEqual(b.y);
+  await page.click("#dkSave"); await expect(bar).toBeHidden(); await expect(page.locator("#dkState")).toHaveText(" · saved");
+  // + Add cards goes to the search box
+  await page.locator("#deckView").evaluate(v => (v.scrollTop = 0));
+  await page.click("[data-addgo]"); await expect(page.locator("#dkFind")).toBeFocused(); await expect(page.locator("#dkFind")).toBeInViewport();
+  await page.locator("#deckView").evaluate(v => (v.scrollTop = 0));
+  await page.click("#dkMore"); await axe("menu");
+  await page.keyboard.press("Escape"); // closes the menu, not the deck
+  await expect(page.locator("#dkMenu")).toBeHidden(); await expect(page.locator("#dkName")).toBeVisible();
+  await page.click("#dkMore"); await page.click("[data-hist]"); await expect(page.locator("#dkHist")).toBeVisible();
+  await page.click("#dkMore"); await page.click("[data-artpick]"); await expect(page.locator(".daplist")).toBeVisible();
+  await page.click("#dkMore"); await page.click("#dkDel"); await expect(page.locator("#dkDel")).toHaveText("Tap again to delete");
+  await page.click("#dkDel"); await expect(page.locator(".dcard", { hasText: "Boros Bash" })).toHaveCount(0);
 });

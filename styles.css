@@ -4161,10 +4161,11 @@ dialog.scrolled > .dh {
 .upi b {
   overflow-wrap: break-word;
 }
-.upo {
+.upo img {
   opacity: 0.7;
 }
 .upo b {
+  color: var(--dim);
   text-decoration: line-through;
   text-decoration-color: var(--down);
 }
@@ -5304,4 +5305,223 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
 .qstep input::-webkit-inner-spin-button {
   appearance: none;
   margin: 0;
+}
+
+/* A deck on a phone: a banner, then Cards / Stats / Improve */
+@media (max-width: 640px) {
+  #deckView[data-home="decks"] > .dmake,
+  #deckView[data-home="new"] > .dmine {
+    display: none;
+  }
+  .dmine > h3:first-of-type {
+    margin-top: 0 !important;
+  }
+  #deckView[data-home="first"] > .dmine > h3 {
+    margin-top: 20px !important;
+  }
+  .indeck.tabbed #dkTitle {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  #deckView[data-dtab="cards"] > :is(.dt-stats, .dt-improve, .dstats),
+  #deckView[data-dtab="stats"] > :is(.dt-cards, .dt-improve),
+  #deckView[data-dtab="improve"] > :is(.dt-cards, .dt-stats),
+  #deckView[data-dtab="stats"] .dtips,
+  #deckView[data-dtab="improve"] > .dstats > :not(.dtips) {
+    display: none;
+  }
+  .dban {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    gap: 8px;
+    padding: 44px 14px 14px;
+    border-radius: 18px;
+    border: 1px solid color-mix(in srgb, var(--f1) 45%, var(--line));
+    background: linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--f1) 40%, var(--panel)),
+      color-mix(in srgb, var(--f2) 40%, var(--panel))
+    );
+  }
+  .dbimg {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 25%;
+  }
+  /* the words sit on this, not on the picture */
+  .dban::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(#11121d40, #11121dd9 45%, #11121df2);
+  }
+  .dban #dkName {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 0;
+    font: 700 22px var(--disp);
+    background: none;
+    border-color: transparent;
+    border-bottom: 1px dashed #ffffff59;
+    border-radius: 0;
+    text-overflow: ellipsis;
+  }
+  .dbmeta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
+  }
+  .dbpips {
+    display: flex;
+    gap: 3px;
+    flex: none;
+  }
+  .dbpips .msym {
+    width: 17px;
+    height: 17px;
+  }
+  .dworthbar > p {
+    display: none; /* it's in the banner, and in full on the Stats tab */
+  }
+  .dban .row {
+    display: flex;
+    gap: 8px;
+  }
+  .dban #dkFish {
+    flex: 1;
+  }
+  .dban #dkMore {
+    min-width: 54px;
+  }
+  .dmenu {
+    position: fixed;
+    z-index: 9;
+    inset: auto;
+    margin: 0;
+    padding: 6px;
+    min-width: 190px;
+    background: var(--raised);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 16px 40px -8px #000;
+  }
+  .dmenu button {
+    display: block;
+    width: 100%;
+    padding: 13px 14px;
+    text-align: left;
+    background: none;
+    border: 0;
+  }
+  .dmenu .down {
+    color: var(--down);
+  }
+  .dtabs.seg {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    margin: 12px 0;
+    box-shadow: 0 0 0 12px var(--panel); /* cards slide out of sight behind it */
+  }
+  .dtabs button {
+    flex: 1;
+    padding-block: 10px;
+    font-size: 15px;
+  }
+  .dtool {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin: 10px 0;
+  }
+  .dtool .seg {
+    margin: 0;
+  }
+  .dadd {
+    scroll-margin-top: 60px;
+  }
+  :is(.dup, .dlands, .cvcol.lands) {
+    scroll-margin-top: 60px;
+  }
+  .dnums {
+    display: grid;
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .dnums > div {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 14px;
+  }
+  .dnums p {
+    margin: 6px 0 0;
+    line-height: 1.5;
+  }
+  .dnums table {
+    width: 100%;
+    margin-top: 4px;
+    font-size: 14px;
+    border-collapse: collapse;
+  }
+  .dnums td {
+    padding: 5px 0;
+  }
+  .dnums td:last-child {
+    padding-left: 12px;
+    text-align: right;
+    font-weight: 700;
+  }
+  .dnums .tot td {
+    border-top: 1px solid var(--line);
+  }
+  .dnums .msym {
+    vertical-align: -2px;
+  }
+  /* Save slides up when there's something to save */
+  .dsave {
+    position: fixed;
+    z-index: 8;
+    inset: auto 0 var(--tabh);
+    display: flex;
+    gap: 10px;
+    padding: 10px max(12px, env(safe-area-inset-left));
+    background: var(--raised);
+    border-top: 1px solid var(--line);
+    visibility: hidden;
+    transform: translateY(100%);
+    transition:
+      transform 0.2s ease-out,
+      visibility 0.2s;
+  }
+  .dsave.on {
+    visibility: visible;
+    transform: none;
+  }
+  .dsave .primary {
+    flex: 1;
+  }
+  .tabbed > #deckView:has(.dsave.on) {
+    padding-bottom: 85px;
+  }
+  html:has(.tabbed[open] .dsave.on) #toast {
+    bottom: calc(var(--tabh) + 78px);
+  }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .dsave {
+    transition: none;
+  }
 }

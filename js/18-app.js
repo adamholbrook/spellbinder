@@ -106,6 +106,7 @@ drawInstall();
 const PHONE = matchMedia("(max-width: 640px)"),
   isPhone = () => PHONE.matches,
   TABS = ["deckDlg", "playDlg", "friendDlg"];
+PHONE.addEventListener("change", () => $("deckDlg").open && (DK ? drawKeep(true) : drawDeck())); // turned sideways
 function openTab(d) {
   if (!isPhone() || !TABS.includes(d.id)) return false;
   for (const id of TABS) if (id !== d.id && $(id).open) $(id).close();
@@ -147,7 +148,7 @@ $("cardsBtn").onclick = () => {
 };
 /* Escape (or a keyboard's back) on a tab does what it does everywhere: up a level, then out */
 document.addEventListener("keydown", e => {
-  if (e.key !== "Escape" || document.querySelector("dialog:modal")) return;
+  if (e.key !== "Escape" || document.querySelector("dialog:modal, .dmenu:popover-open")) return;
   const d = document.querySelector("dialog.tabbed[open]");
   if (!d) return;
   e.preventDefault();
@@ -196,6 +197,17 @@ $("vchips").onclick = e => {
   pickIn($("view"), v);
   drawPhone();
 };
+/* a deck's ••• menu opens under its button */
+$("deckView").addEventListener(
+  "toggle",
+  e => {
+    if (e.target.id !== "dkMenu" || e.newState !== "open") return;
+    const r = $("dkMore").getBoundingClientRect();
+    e.target.style.top = r.bottom + 6 + "px";
+    e.target.style.right = innerWidth - r.right + "px";
+  },
+  true
+);
 drawTabs();
 drawPhone();
 

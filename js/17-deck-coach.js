@@ -71,7 +71,7 @@ function deckTips(d, I, rec) {
   if (I.total < sz)
     say(
       200,
-      `It's ${n(sz - I.total)} short of ${sz} (${I.total} so far). Use "Fill the gaps" above, add cards from "Add cards" ${d.blank ? "above" : "below"}, or add a few more lands.${d.theme ? ` Leaving out the "${d.theme}" theme or adding a colour gives the builder more to choose from.` : ""}`
+      `It's ${n(sz - I.total)} short of ${sz} (${I.total} so far). Use "Fill the gaps" ${isPhone() ? "or" : `above, add cards from`} "Add cards" ${isPhone() ? "on the Cards tab" : d.blank ? "above" : "below"}, or add a few more lands.${d.theme ? ` Leaving out the "${d.theme}" theme or adding a colour gives the builder more to choose from.` : ""}`
     );
   else if (I.total > sz && !box)
     say(
@@ -192,7 +192,7 @@ function recordTip(r, problems) {
 }
 function tipsHtml(d, I) {
   if (!I.total)
-    return `<p>Empty so far. Search above for cards to add, from your collection or any card. Tips on balance start once there's something to look at.</p>`;
+    return `<p>Empty so far. Search ${isPhone() ? "on the Cards tab" : "above"} for cards to add, from your collection or any card. Tips on balance start once there's something to look at.</p>`;
   const tips = deckTips(d, I, G.loaded && savedOf(d) ? deckRecord(d) : null),
     first = tips.findIndex(x => x.s >= 50);
   return tips
@@ -209,6 +209,7 @@ function tipsHtml(d, I) {
 function drawTips(d) {
   const box = $("dkTips");
   if (box && DK === d) box.innerHTML = tipsHtml(d, deckInfo(d));
+  if ($("dkRec") && DK === d) $("dkRec").innerHTML = recordHtml(d);
 }
 let coachLoad = null;
 function coach(d) {
@@ -399,6 +400,7 @@ $("deckView").addEventListener("click", e => {
     d = DK;
   if (!b || !d) return;
   if (b.dataset.tipgo) {
+    if (isPhone()) deckTab(b.dataset.tipgo === "swap" ? "improve" : "cards");
     const to = $("deckView").querySelector(b.dataset.tipgo === "swap" ? ".dup" : ".dlands, .cvcol.lands");
     to?.scrollIntoView({
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -408,7 +410,7 @@ $("deckView").addEventListener("click", e => {
     DKHIST = !DKHIST;
     drawKeep(true);
     if (DKHIST) loadHist(d);
-    $("deckView").querySelector("[data-hist]")?.focus();
+    (isPhone() ? $("dkMore") : $("deckView").querySelector("[data-hist]"))?.focus();
   } else if (b.dataset.hback) {
     const v = HV?.[+b.dataset.hback];
     if (!v) return;
