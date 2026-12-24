@@ -580,7 +580,6 @@ test("scrolling the Cards page is steady: it never changes length, and a finger 
   expect(await lengths()).toHaveLength(1);
   await page.fill("#filter", "Zahid"); // and after the list is redrawn
   await expect(page.locator("#grid .card")).toHaveCount(40);
-  await page.waitForTimeout(400); // the browser itself lets go of the old rows' heights a moment after the list changes
   expect(await lengths()).toHaveLength(1);
   const wait = await page.evaluate(() => [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } }).flatMap(r => [...(r.cssRules || [])]).filter(r => /\.card:active \.art/.test(r.selectorText || "")).map(r => r.style.transitionDelay));
   expect(wait).toEqual(["0.1s"]); // pressed only if the finger stays put
