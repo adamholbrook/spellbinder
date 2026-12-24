@@ -16,7 +16,7 @@ test("Set view shows completion, and upcoming sets are browsable", async ({ page
   await expect(page.locator('.srow[data-code="gnt"]')).toContainText("33%");
   await expect(page.locator('.srow[data-code="gnt"]')).toContainText("2 / 6");
   await page.click('[data-s="all"]');
-  await expect(page.locator('.srow[data-code="nau"]')).toContainText("Out 20 Feb 2099");
+  await expect(page.locator('.srow[data-code="nau"]')).toContainText("Upcoming · out 20 Feb 2099");
   await page.click('.srow[data-code="nau"]');
   await expect(page.locator("#setDlg")).toBeVisible();
   await expect(page.locator("#sdName")).toHaveText("Nauctis");

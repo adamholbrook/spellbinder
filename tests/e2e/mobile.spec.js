@@ -542,3 +542,23 @@ test("tapping cards and changing numbers in a deck never reloads a picture, so n
   await page.evaluate(() => { $("deckView").dataset.deck = "x"; drawDeck(); }); // the same as drawing it from nothing
   expect(await shown()).toEqual(a);
 });
+
+test("sets on a phone: every upcoming set says so, however long its name, and rows sit close together", async ({ page }) => {
+  const c = sfCard({ name: "A", set: "tst" });
+  const names = ["Marvel: Darkhold Destiny", "Darkhold Destiny Commander", "Nauctis: The Sunken Realm Commander", "Nauctis: The Sunken Realm"];
+  await world(page, { scryfall: new FakeScryfall({ cards: [c], sets: [{ code: "tst", name: "Test Set", size: 30, released: "2020-01-01" }, ...names.map((name, i) => ({ code: "s" + i, name, size: 100, released: "2099-04-09" }))] }) });
+  await openApp(page, { items: [item(c)] });
+  await page.click('[data-vc="sets"]'); await page.click('[data-s="all"]');
+  await expect(page.locator(".srow")).toHaveCount(5);
+  for (const name of names) {
+    const row = page.getByRole("button", { name: new RegExp(`^${name} (?!Commander)`) }), label = row.locator(".ct");
+    await expect(label).toHaveText("Upcoming · out 9 Apr 2099");
+    const b = await label.boundingBox(), r = await row.boundingBox();
+    expect(b.x + b.width).toBeLessThanOrEqual(r.x + r.width);
+    expect(await row.locator(".sn").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    expect(r.height).toBeLessThan(90);
+  }
+  await expect(page.locator('.srow[data-code="tst"] .ct')).toHaveText("1 / 30");
+  const axe = await new AxeBuilder({ page }).include("#setList").withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
+  expect(axe.violations.map(v => [v.id, v.nodes[0].html])).toEqual([]);
+});

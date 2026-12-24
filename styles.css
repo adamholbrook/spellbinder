@@ -500,9 +500,7 @@ select::-ms-expand {
   grid-column: 2/4;
   font-weight: 700;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .csrow .who {
   font-size: 12px;
@@ -510,6 +508,7 @@ select::-ms-expand {
   grid-column: 2;
 }
 .csrow .bar {
+  margin: 0; /* not the filter bar, which shares the name */
   display: flex;
   align-items: center;
   gap: 8px;
@@ -990,19 +989,19 @@ footer .row {
   filter: invert(1);
   opacity: 0.85;
 }
-.srow.none {
+.srow.none .sym {
   opacity: 0.7;
 }
+.srow.none :is(.sn, .pc) {
+  color: var(--dim);
+}
 @media (hover: hover) {
-  .srow.none:hover {
-    opacity: 1;
+  .srow.none:hover :is(.sn, .pc) {
+    color: var(--fg);
   }
 }
-.srow.soon .sn::after {
-  content: " · upcoming";
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--accent);
+.srow.soon .ct b {
+  color: #c9beff;
 }
 .srow.done .sym {
   background: linear-gradient(135deg, #ffe29a, #c9a24a);
@@ -1014,15 +1013,14 @@ footer .row {
 .srow .sn {
   font-weight: 700;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .srow .pc {
   font-family: var(--disp);
   font-weight: 700;
 }
 .srow .bar {
+  margin: 0; /* not the filter bar, which shares the name */
   grid-column: 2/4;
   display: flex;
   align-items: center;
