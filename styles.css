@@ -2454,7 +2454,7 @@ input[type="date"]::-webkit-date-and-time-value {
   padding-top: 14px;
   margin-top: 4px;
 }
-.rules h4 {
+.rules :is(h3, h4) {
   margin: 0 0 8px;
   font: 700 15px var(--disp);
 }
@@ -5490,38 +5490,152 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
   .dnums .msym {
     vertical-align: -2px;
   }
-  /* Save slides up when there's something to save */
-  .dsave {
-    position: fixed;
-    z-index: 8;
-    inset: auto 0 var(--tabh);
+  /* Save, on a strip between the deck and the tab bar */
+  .dsave.on {
     display: flex;
     gap: 10px;
+    margin: -12px calc(-1 * max(12px, env(safe-area-inset-left))) 0;
     padding: 10px max(12px, env(safe-area-inset-left));
     background: var(--raised);
     border-top: 1px solid var(--line);
-    visibility: hidden;
-    transform: translateY(100%);
-    transition:
-      transform 0.2s ease-out,
-      visibility 0.2s;
-  }
-  .dsave.on {
-    visibility: visible;
-    transform: none;
+    animation: fadein 0.2s;
   }
   .dsave .primary {
     flex: 1;
-  }
-  .tabbed > #deckView:has(.dsave.on) {
-    padding-bottom: 85px;
   }
   html:has(.tabbed[open] .dsave.on) #toast {
     bottom: calc(var(--tabh) + 78px);
   }
 }
-@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
-  .dsave {
+.dsave:not(.on) {
+  display: none;
+}
+@keyframes fadein {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsave.on {
+    animation: none;
+  }
+}
+
+/* A card on a phone: a sheet from the bottom, picture beside the details, then what it does, then your copy of it */
+@media (max-width: 640px) {
+  dialog#editDlg {
+    inset: auto 0 0;
+    width: 100vw;
+    max-width: none;
+    /* one height for every card, so the buttons stay put as you go through them */
+    height: calc(100dvh - 16px - max(12px, env(safe-area-inset-top)));
+    max-height: none;
+    margin: 0;
+    box-sizing: border-box;
+    border-width: 1px 0 0;
+    border-radius: 24px 24px 0 0;
+    padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+    transition: transform 0.18s ease-out;
+  }
+  #editDlg.pulling {
     transition: none;
+  }
+  #editDlg[open] {
+    animation: sheetin 0.22s ease-out;
+  }
+  #editDlg > .dh {
+    margin-inline: -16px;
+    padding: 24px 16px 10px;
+  }
+  /* the handle */
+  #editDlg > .dh::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: calc(50% - 20px);
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--line);
+  }
+  #editDlg .split {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: auto auto auto 1fr;
+    align-content: start;
+    gap: 6px 12px;
+  }
+  #editDlg :is(.viewcol, .fields) {
+    display: contents;
+  }
+  #eArt {
+    grid-area: 1 / 1 / 5 / span 5;
+    align-self: start;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+  #eArt.zoomable::after {
+    bottom: 6px;
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  #editDlg :is(#eMeta, #eOwn, #ePrice, .wide:has(> #eSet)) {
+    grid-column: 6 / -1;
+  }
+  #editDlg #eMeta {
+    grid-row: 1;
+  }
+  #editDlg .wide:has(> #eSet) {
+    grid-row: 2;
+  }
+  #editDlg #eOwn {
+    grid-row: 3;
+  }
+  #editDlg #ePrice {
+    grid-row: 4;
+  }
+  #editDlg :is(.viewbtns, #eOpen) {
+    grid-row: 5;
+    grid-column: span 6;
+    margin: 6px 0 0;
+  }
+  #editDlg .viewbtns:not(:has(button:not([hidden]))) {
+    display: none;
+  }
+  #editDlg .viewbtns:not(:has(button:not([hidden]))) + #eOpen {
+    grid-column: 1 / -1;
+  }
+  #editDlg .viewbtns {
+    gap: 8px;
+  }
+  #editDlg .viewbtns button {
+    min-width: 0;
+    padding-inline: 4px;
+  }
+  /* room kept while the text loads, so nothing below jumps as you go to tap it */
+  #editDlg #eRules {
+    grid-row: 6;
+    min-height: 96px;
+    margin-top: 8px;
+  }
+  #editDlg .fields > :is(label, .fld):not(.wide) {
+    grid-column: span 6;
+  }
+  #editDlg .fields > .wide.row {
+    margin-top: 6px;
+  }
+}
+@keyframes sheetin {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #editDlg,
+  #editDlg[open] {
+    animation: none !important;
+    transition: none !important;
   }
 }

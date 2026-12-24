@@ -117,7 +117,7 @@ async function drawRules() {
     if (tok !== rulesTok) return;
     const kws = d.kw.map(k => k.toLowerCase());
     box.innerHTML =
-      `<h4>What it does</h4>${d.cost ? `<p class="meta">Costs ${sym(d.cost)} · mana value ${+d.cmc || 0}</p>` : ""}` +
+      `<h3>What it does</h3>${d.cost ? `<p class="meta">Costs ${sym(d.cost)} · mana value ${+d.cmc || 0}</p>` : ""}` +
       d.faces
         .map(
           f =>
@@ -143,7 +143,7 @@ async function drawRules() {
   } catch (e) {
     if (tok === rulesTok)
       box.innerHTML = offline()
-        ? `<h4>What it does</h4>${c.job ? `<p class="ot">${esc(c.job)}</p>` : ""}<p class="meta">You're offline, so that's the short version. The full rules text needs a connection for cards you haven't opened before.</p>`
+        ? `<h3>What it does</h3>${c.job ? `<p class="ot">${esc(c.job)}</p>` : ""}<p class="meta">You're offline, so that's the short version. The full rules text needs a connection for cards you haven't opened before.</p>`
         : '<p class="meta">Couldn\'t load the rules text right now.</p>';
   }
 }

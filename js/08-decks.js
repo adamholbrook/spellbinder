@@ -104,7 +104,12 @@ async function fetchDeckCards(d) {
     }
   } catch (e) {}
   dkFetching = false;
-  if (DK === d && $("deckDlg").open) drawKeep(true);
+  const want = dkWant;
+  dkWant = "";
+  if (DK !== d || !$("deckDlg").open) return;
+  drawKeep(true);
+  if (want && !document.querySelector("dialog:modal:not(#deckDlg)"))
+    $("deckView").querySelector(`[data-dz="${want}"]`)?.click();
 }
 function cleanDeck(d) {
   if (!d || d.kind !== "deck" || !Array.isArray(d.cards)) return null;
@@ -462,6 +467,7 @@ const dRow = (r, ctl, k) => {
 /* On a phone a deck is three tabs (its cards, its numbers, how to improve it) under a banner, and your decks come before
    the builder. Everything is still drawn each time; the stylesheet shows the part you're on (see data-dtab). */
 let DKT = "cards",
+  dkWant = "", // a card tapped before its details had arrived: opened as soon as they do
   DKNEW = false; // the "New deck" screen is open
 const dkScroll = {};
 function deckTab(t) {
@@ -489,7 +495,6 @@ function deckTop(d, I, { saved, ch, worth }) {
       <p class="dbmeta"><span class="dbpips">${d.cols.map(k => msym(k)).join("")}</span><span>${I.total}${I.total !== d.size ? ` of ${d.size}` : ""} cards${worth ? ` · ${gbp(worth)}` : ""}<span id="dkState">${saved ? (ch ? " · unsaved changes" : " · saved") : " · not saved yet"}</span></span></p>
       <div class="row"><button type="button" id="dkFish">🐟 Goldfish</button><button type="button" id="dkMore" popovertarget="dkMenu" aria-label="More for this deck">•••</button></div>
       <div id="dkMenu" class="dmenu" popover><button type="button" data-artpick="1">🖼 ${DKART ? "Close deck art" : "Deck art"}</button>${saved ? `<button type="button" data-hist="1">🕘 ${DKHIST ? "Close history" : "History"}</button><button type="button" id="dkDel" class="down">Delete</button>` : ""}</div></div>
-    <div class="dsave${!saved || ch ? " on" : ""}">${saved ? `<button type="button" id="dkReset"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
     ${DKART ? artPicker(d, I) : ""}${DKHIST ? `<div class="dartpick" id="dkHist">${histHtml(d)}</div>` : ""}
     <div class="dtabs seg" role="group" aria-label="Parts of this deck">${tab("cards", "Cards")}${tab("stats", "Stats")}${tab("improve", "Improve")}</div>`;
 }
@@ -510,6 +515,17 @@ function deckNumbers(d, I, dear, NE) {
     ${asks.length ? `<div><div class="meta">Casting your cards on time</div><table>${asks.map(w => `<tr><td>${msym(w.k)} ${esc(w.name.split(" // ")[0])} <span class="meta">on turn ${w.need}</span></td><td>${pct(w.p)}</td></tr>`).join("")}</table><p class="meta">The hardest card to cast in each colour, if you've drawn enough lands. 85% or more is comfortable.</p></div>` : ""}
     <div><div class="meta">Your record</div><div id="dkRec">${recordHtml(d)}</div></div></div>`;
 }
+/* Save gets a strip of its own under the deck, only while there's something to save */
+function saveBar(d, saved, ch) {
+  const bar = $("dkBar");
+  bar.classList.toggle("on", !!d && isPhone() && (!saved || ch));
+  bar.innerHTML =
+    !d || !isPhone()
+      ? ""
+      : saved
+        ? `<button type="button" id="dkReset"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button>`
+        : `<button type="button" class="primary" id="dkSave">Save deck</button>`;
+}
 const recordHtml = d => {
   if (!savedOf(d)) return "<p>Save the deck, then log games with it to see how it does.</p>";
   if (!G.loaded) return '<p class="meta">Loading…</p>';
@@ -522,6 +538,7 @@ function drawDeck() {
   const ph = isPhone();
   $("dkTitle").textContent = d ? "Deck" : "Decks";
   $("deckDlg").classList.toggle("indeck", !!d);
+  if (!d) saveBar();
   $("dkBack").hidden = !d; // the way back to all your decks sits in the header, above the title
   $("dkBack").dataset.arm = "";
   $("dkBack").textContent = "‹ Decks";
@@ -770,6 +787,7 @@ function drawDeck() {
     ${d.blank ? "" : addSec}
     <div class="dsec dt-improve"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>
     ${d.cols.length > 1 ? `<div class="dsec dt-improve"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length > 2 ? " and tri" : ""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands"><p class="meta">Looking on Scryfall…</p></div></div>` : ""}`;
+  saveBar(d, saved, ch);
   /* how many different printings you own of a card, so "you own 5" can say "across 3 printings" */
   const prints = name =>
     new Set(
@@ -1326,7 +1344,7 @@ function autosave() {
   const ch = unsaved(d);
   if ($("dkSave")) $("dkSave").disabled = !ch;
   if ($("dkReset")) $("dkReset").disabled = !ch;
-  $("deckView").querySelector(".dsave")?.classList.toggle("on", ch);
+  $("dkBar").classList.toggle("on", ch && isPhone());
   if ($("dkState")) $("dkState").textContent = ch ? " · unsaved changes" : " · saved";
 }
 $("deckView").addEventListener("keydown", e => {
@@ -1564,7 +1582,14 @@ $("deckView").addEventListener("click", async e => {
       list = items.filter(Boolean);
       idx = list.indexOf(items[+k]);
     } else list = (D.spare || []).map(x => x.it);
-    if (idx >= 0 && list.length) {
+    if (idx < 0) {
+      if (dkFetching) dkWant = ds.dz;
+      else toast(`Couldn't load that card. ${offline() ? "You're offline." : "Try again in a moment."}`);
+    } else if (list.length && isPhone()) {
+      /* a phone gets the card sheet, with what it does and what you own; its picture still opens full size */
+      const seq = list.map(x => (x.id ? x : { card: x.card }));
+      openEdit(seq[idx], seq);
+    } else if (list.length) {
       zf = list;
       zi = idx;
       zWho = "";

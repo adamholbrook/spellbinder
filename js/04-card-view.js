@@ -359,7 +359,16 @@ function drawEditArt() {
   $("eOpen").dataset.url = hi;
   $("eOpen").textContent = "Download image";
 }
+let eSeq = null; // opened from a deck: ‹ and › go through these cards instead of the collection
+const canStep = () => (eSeq ? eSeq.length > 1 : !!cur?.id && order.length > 1);
 function step(d) {
+  if (eSeq) {
+    const i = eSeq.indexOf(cur);
+    if (i < 0 || !canStep()) return;
+    openEdit(eSeq[(i + d + eSeq.length) % eSeq.length], eSeq);
+    if ($("zoomDlg").open) drawZoom();
+    return;
+  }
   if (!cur?.id || order.length < 2) return;
   const i = order.indexOf(cur.id);
   if (i < 0) return;
@@ -421,7 +430,7 @@ function drawZoom() {
   $("zSet").dataset.sn = c.set || "";
   $("zWish").innerHTML = zf && zWho ? starBtn(c, "name", "zstar") : "";
   $("zFlip").hidden = !safeImg(c.back);
-  $("zPrev").hidden = $("zNext").hidden = zf ? zf.length < 2 : !cur.id || order.length < 2;
+  $("zPrev").hidden = $("zNext").hidden = zf ? zf.length < 2 : !canStep();
   if (!safeImg(src)) return;
   const img = new Image();
   img.alt = c.name;
@@ -527,8 +536,9 @@ document.addEventListener("keydown", e => {
   if (zf && $("zoomDlg").open) zStep(d);
   else if ($("editDlg").open) step(d);
 });
-function openEdit(it) {
+function openEdit(it, seq = null) {
   cur = it;
+  eSeq = seq;
   const c = it.card,
     isNew = !it.id;
   $("eSet").textContent = c.code ? `See every card in ${c.set} ›` : "";
@@ -537,7 +547,7 @@ function openEdit(it) {
   $("eMeta").textContent =
     `${c.set} · #${c.num} · ${c.rarity} · ${c.type}${c.kind && c.kind !== "Regular" ? " · " + c.kind : ""}`;
   eBack = false;
-  $("ePrev").hidden = $("eNext").hidden = !it.id || order.length < 2;
+  $("ePrev").hidden = $("eNext").hidden = !canStep();
   $("finish").innerHTML = c.finishes
     .filter(f => f in SUF)
     .map(f => `<option value="${f}">${f[0].toUpperCase() + f.slice(1)}</option>`)
@@ -559,7 +569,10 @@ function openEdit(it) {
   $("remove").hidden = isNew;
   $("remove").textContent = "Remove";
   showPrice();
-  if (!$("editDlg").open) $("editDlg").showModal();
+  if (!$("editDlg").open) {
+    $("editDlg").showModal();
+    $("editDlg").scrollTop = 0; // not wherever the last card was left
+  }
 }
 function showPrice() {
   const u = unit(cur.card, $("finish").value),

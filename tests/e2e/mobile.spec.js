@@ -401,7 +401,7 @@ async function fullDeck(page) {
 
 test("nothing on the computer's deck screen is missing on a phone: it's all in a tab or the menu", async ({ page }) => {
   await fullDeck(page);
-  const seen = () => page.evaluate(() => [...document.querySelectorAll("#deckView :is(button, input, select, h3, td, .dneed span, .dtips p)")].filter(e => e.checkVisibility()).map(e => e.id || Object.entries(e.dataset).map(x => x.join("=")).join() || e.textContent.trim().replace(/ Use "Fill the gaps".*/, "")));  // that tip says where to look, which differs
+  const seen = () => page.evaluate(() => [...document.querySelectorAll(":is(#deckView, #dkBar) :is(button, input, select, h3, td, .dneed span, .dtips p)")].filter(e => e.checkVisibility()).map(e => e.id || Object.entries(e.dataset).map(x => x.join("=")).join() || e.textContent.trim().replace(/ Use "Fill the gaps".*/, "")));  // that tip says where to look, which differs
   const phone = page.viewportSize(), full = new Set(), got = new Set();
   const settle = async () => { await expect(page.locator("#dkUp .upr").first()).toBeAttached(); await expect(page.locator("#dkWorth .drow").first()).toBeAttached(); };
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -461,4 +461,57 @@ test("a deck on a phone: tabs, the save bar, the ••• menu and tips that ta
   await page.click("#dkMore"); await page.click("[data-artpick]"); await expect(page.locator(".daplist")).toBeVisible();
   await page.click("#dkMore"); await page.click("#dkDel"); await expect(page.locator("#dkDel")).toHaveText("Tap again to delete");
   await page.click("#dkDel"); await expect(page.locator(".dcard", { hasText: "Boros Bash" })).toHaveCount(0);
+});
+
+/* a finger dragged down (or up) the page in small steps, as an iPhone sends it */
+const pull = (page, sel, dy, { steps = 12, wait = 25 } = {}) => page.evaluate(async ([sel, dy, steps, wait]) => {
+  const el = document.querySelector(sel), r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+  const send = (type, y) => { const t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y }); el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === "touchend" ? [] : [t], changedTouches: [t] })); };
+  send("touchstart", y);
+  for (let i = 1; i <= steps; i++) { await new Promise(f => setTimeout(f, wait)); send("touchmove", y + (dy * i) / steps); }
+  send("touchend", y + dy);
+}, [sel, dy, steps, wait]);
+
+test("a card is a sheet you can pull down to close, but scrolling it or a small nudge leaves it open", async ({ page }) => {
+  const c = sfCard({ name: "Liliana of the Veil", oracle: Array.from({ length: 14 }, (_, i) => `Line ${i} of what it does.`).join("\n") });
+  await world(page, { scryfall: new FakeScryfall({ cards: [c] }) });
+  await openApp(page, { items: [item(c)] });
+  const sheet = page.locator("#editDlg"), open = async () => { await page.locator("#grid .card").first().click(); await expect(page.locator("#eRules")).toContainText("Line 3"); await page.waitForTimeout(300); };
+  await open();
+  const b = await sheet.boundingBox(), vp = page.viewportSize();
+  expect(Math.round(b.y + b.height)).toBe(vp.height); expect(b.width).toBe(vp.width);
+  expect(await sheet.evaluate(d => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+  expect(axe.violations.map(v => [v.id, v.nodes[0].html])).toEqual([]);
+  await pull(page, "#eMeta", 24, { wait: 40 }); await expect(sheet).toBeVisible(); // a nudge springs back
+  await expect.poll(() => sheet.evaluate(d => Math.round(d.getBoundingClientRect().top))).toBe(Math.round(b.y));
+  await pull(page, "#eMeta", -200); await expect(sheet).toBeVisible(); // that's a scroll
+  await sheet.evaluate(d => (d.scrollTop = 150));
+  await pull(page, "#eRules", 200); await expect(sheet).toBeVisible(); // so is this, back up the text
+  await pull(page, "#eTitle", 200); await expect(sheet).toBeHidden(); // the top bar works wherever you've got to
+  await open();
+  await pull(page, "#eMeta", 200); await expect(sheet).toBeHidden();
+  await open(); // and it's back where it should be next time
+  expect(Math.round((await sheet.boundingBox()).y)).toBe(Math.round(b.y));
+  await page.click("#editDlg [data-close]"); await expect(sheet).toBeHidden();
+});
+
+test("tapping a card in a deck opens its sheet, ‹ and › go through that deck, and a tap made too early still counts", async ({ page }) => {
+  const [a, b, c, other] = ["Duress", "Typhoid Rats", "Doom Blade", "Not In It"].map(name => sfCard({ name, colors: ["B"], oracle: `${name} text.` }));
+  await world(page, { scryfall: new FakeScryfall({ cards: [a, b, c, other] }) });
+  await page.route("**/cards/collection", async r => { await new Promise(f => setTimeout(f, 900)); await r.fallback(); });
+  await openApp(page, { items: [item(a), item(other)], extra: { "spellbinder.deckView": "list", "spellbinder.decks": [{ id: "deck:1", kind: "deck", name: "Mono Black", cols: ["B"], size: 60, lands: { B: 24 }, cards: [a, b, c].map(x => ({ name: x.name, cid: x.id, n: 2 })), side: [], updated: 1 }] } });
+  await page.click("#deckBtn"); await page.click("[data-open]");
+  await page.locator(".drow .t", { hasText: "Doom Blade" }).click(); // its details are still on their way
+  await expect(page.locator("#eTitle")).toHaveText("Doom Blade");
+  await expect(page.locator("#save")).toHaveText("Add to portfolio"); // not owned, so it offers to add it
+  const seen = [];
+  for (let i = 0; i < 3; i++) { await page.click("#eNext"); seen.push(await page.locator("#eTitle").textContent()); }
+  expect(seen).toEqual(["Duress", "Typhoid Rats", "Doom Blade"]);
+  await page.click("#eArt"); await expect(page.locator("#zoomDlg")).toBeVisible(); // the picture still opens full size
+  await page.click("#zNext"); await expect(page.locator("#zTitle")).toHaveText("Duress");
+  await page.click("#zClose"); await expect(page.locator("#eTitle")).toHaveText("Duress");
+  await expect(page.locator("#eRules")).toContainText("Duress text.");
+  await page.click("#editDlg [data-close]");
+  await expect(page.locator("#dkName")).toBeVisible(); // back in the deck
 });

@@ -238,7 +238,8 @@ test("full screen on a phone with a notch: no title or button sits under the clo
     const close = page.locator(`${dlg} [data-close]`), tab = !(await close.isVisible()); // tabs have no Close: the bar is the way out
     await clear(dlg, tab ? `${dlg} h2:visible` : `${dlg} [data-close]`);
     const box = await page.locator(dlg).boundingBox();
-    if (box.height < 800) expect(box.y + box.height, dlg).toBeLessThanOrEqual(844 - 34); // popups stop above the home bar
+    if (dlg === "#editDlg") expect(await page.locator(dlg).evaluate(d => parseFloat(getComputedStyle(d).paddingBottom))).toBeGreaterThanOrEqual(34); // a sheet reaches the bottom edge, with room for the home bar inside
+    else if (box.height < 800) expect(box.y + box.height, dlg).toBeLessThanOrEqual(844 - 34); // popups stop above the home bar
     if (dlg === "#editDlg") { await page.click("#eArt"); await clear("enlarged card", "#zClose"); await page.click("#zClose"); }
     if (tab) await page.click("#cardsBtn"); else await close.click();
   }

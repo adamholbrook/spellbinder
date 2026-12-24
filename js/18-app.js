@@ -211,6 +211,59 @@ $("deckView").addEventListener(
 drawTabs();
 drawPhone();
 
+/* On a phone a card opens as a sheet from the bottom. Pull it down to close it: from its top bar any time, or from
+   anywhere on it when it's scrolled to the top. */
+{
+  const d = $("editDlg");
+  let at = null;
+  const put = y => {
+    d.style.transform = y ? `translateY(${y}px)` : "";
+  };
+  d.addEventListener(
+    "touchstart",
+    e => {
+      const t = e.touches[0],
+        ok = isPhone() && e.touches.length === 1 && !e.target.closest("input, select, textarea");
+      at =
+        ok && (d.scrollTop <= 0 || e.target.closest(".dh"))
+          ? { x: t.clientX, y: t.clientY, t: e.timeStamp, dy: 0 }
+          : null;
+    },
+    { passive: true }
+  );
+  d.addEventListener(
+    "touchmove",
+    e => {
+      if (!at) return;
+      const t = e.touches[0],
+        dy = t.clientY - at.y;
+      if (!at.on) {
+        if (Math.abs(dy) < 6 && Math.abs(t.clientX - at.x) < 6) return;
+        /* up, sideways or two fingers: that's scrolling, so leave it be */
+        if (dy <= 0 || Math.abs(t.clientX - at.x) > dy || e.touches.length > 1) return void (at = null);
+        at.on = true;
+        d.classList.add("pulling");
+      }
+      if (e.cancelable) e.preventDefault();
+      at.dy = Math.max(0, dy);
+      put(at.dy);
+    },
+    { passive: false }
+  );
+  const drop = e => {
+    if (!at?.on) return void (at = null);
+    const far = at.dy > 110 || (at.dy > 30 && at.dy / (e.timeStamp - at.t) > 0.5); // a long pull or a quick flick
+    at = null;
+    d.classList.remove("pulling"); // from here it glides
+    if (e.type !== "touchend" || !far) return put(0);
+    put(d.offsetHeight);
+    setTimeout(() => d.close(), matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180);
+  };
+  d.addEventListener("touchend", drop);
+  d.addEventListener("touchcancel", drop);
+  d.addEventListener("close", () => put(0));
+}
+
 /* Taps on an iPhone. Safari only shows a button as pressed if the page listens for touches, and it drops a tap if the
    thing under your finger was redrawn before you let go (a sync finishing, prices arriving) or if it takes the tap for a
    mouse hovering. So: if a clean, quick tap on something doesn't turn into a click, click it (or what replaced it). */
