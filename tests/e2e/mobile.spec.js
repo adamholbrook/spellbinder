@@ -515,3 +515,30 @@ test("tapping a card in a deck opens its sheet, ‹ and › go through that deck
   await page.click("#editDlg [data-close]");
   await expect(page.locator("#dkName")).toBeVisible(); // back in the deck
 });
+
+test("tapping cards and changing numbers in a deck never reloads a picture, so nothing flickers", async ({ page }) => {
+  await fullDeck(page);
+  await page.click("#deckBtn"); await page.click('[data-open="deck:1"]'); await page.click('[data-dview="curve"]');
+  await page.click('[data-dtab="improve"]'); await expect(page.locator(".upr").first()).toBeVisible(); await page.click('[data-dtab="cards"]');
+  await page.waitForTimeout(500);
+  // pictures taken away or put back on the page, not counting the little panel at the bottom
+  await page.evaluate(() => { window.moved = []; const imgs = l => [...l].flatMap(n => n.nodeType === 1 && !n.closest(".cvsheet") && !n.matches(".cvsheet") ? [...(n.matches("img") ? [n] : []), ...n.querySelectorAll("img")] : []);
+    new MutationObserver(ms => ms.forEach(m => { if (!m.target.closest?.(".cvsheet")) moved.push(...imgs(m.addedNodes), ...imgs(m.removedNodes)); })).observe($("deckView"), { childList: true, subtree: true }); });
+  const moved = () => page.evaluate(() => { const n = moved.length; moved.length = 0; return n; });
+  await page.locator('[data-cv="Knight 1"]').click(); await expect(page.locator(".cvsheet")).toContainText("Knight 1"); expect(await moved(), "tap").toBe(0);
+  await page.locator('[data-cv="Knight 2"]').click(); await expect(page.locator(".cvsheet")).toContainText("Knight 2"); await expect(page.locator(".cv.sel")).toHaveCount(1); expect(await moved(), "another").toBe(0);
+  await page.click(".cvx"); await expect(page.locator(".cvsheet")).toHaveCount(0); expect(await moved(), "put away").toBe(0);
+  await page.locator('[data-cv="Knight 1"]').click();
+  await page.locator('.cvsheet [data-d="-1"]').click();
+  await expect(page.locator('[data-cv="Knight 1"] .cvn')).toHaveText("×3");
+  await expect(page.locator("#dkState")).toContainText("unsaved"); expect(await page.evaluate(() => moved.filter(i => i.closest(".cv")).length), "one fewer").toBe(0);
+  // taking a card out altogether leaves the others where they are, with the right names and numbers
+  for (let i = 0; i < 3; i++) await page.locator('.cvsheet [data-d="-1"]').click();
+  await expect(page.locator('[data-cv="Knight 1"]')).toHaveCount(0);
+  await page.click('[data-dview="list"]');
+  const shown = () => page.evaluate(() => [...document.querySelectorAll(".dlistpart .drow")].map(r => [r.querySelector("b").textContent, r.querySelector(".qc span").textContent, r.querySelector("[data-dz]")?.dataset.dz]));
+  const a = await shown();
+  expect(a.length).toBe(9); // 6 cards, 2 kinds of land, 1 in the sideboard
+  await page.evaluate(() => { $("deckView").dataset.deck = "x"; drawDeck(); }); // the same as drawing it from nothing
+  expect(await shown()).toEqual(a);
+});

@@ -732,9 +732,7 @@ function drawDeck() {
           themeHit(b.it.card, d.theme) - themeHit(a.it.card, d.theme) ||
           (b.it.card.roles || []).length - (a.it.card.roles || []).length
       );
-  const keepU = $("dkUp") && v.dataset.deck === d.id ? $("dkUp").innerHTML : "",
-    keepW = DK && $("dkWorth") && v.dataset.deck === d.id ? $("dkWorth").innerHTML : "",
-    keepL = $("dkLands") && v.dataset.deck === d.id ? $("dkLands").innerHTML : "";
+  const same = v.dataset.deck === d.id; // redrawing the deck already on screen
   if (v.dataset.deck !== d.id) {
     DKQ = ""; // a different deck starts with an empty search
     DKART = false;
@@ -744,10 +742,10 @@ function drawDeck() {
     for (const k in dkScroll) delete dkScroll[k];
   }
   v.dataset.dtab = DKT;
-  const addSec = `<div class="dsec dadd dt-cards"><h3>Add cards <span class="meta enterhint">Enter adds the top one</span></h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Your cards, or any card (3+ letters)" : "Any card: name or type, like angel"}" aria-label="Search cards to add"><div class="dpick" id="dkPick"></div><div class="dpick" id="dkAny"></div></div>`;
+  const addSec = `<div class="dsec dadd dt-cards"><h3>Add cards <span class="meta enterhint">Enter adds the top one</span></h3><input id="dkFind" type="search" value="${esc(DKQ)}" placeholder="${d.cards.length ? "Your cards, or any card (3+ letters)" : "Any card: name or type, like angel"}" aria-label="Search cards to add"><div class="dpick" id="dkPick" data-own></div><div class="dpick" id="dkAny" data-own></div></div>`;
   v.dataset.deck = d.id;
   dkSig = ownSig();
-  v.innerHTML = `${
+  const html = `${
     ph
       ? deckTop(d, I, { saved, ch, worth: dear.reduce((a, r) => a + r.val.sum, 0) })
       : `<div class="dhead"><input id="dkName" maxlength="40" value="${esc(d.name)}" aria-label="Deck name">${saved ? `<button type="button" id="dkReset" title="Undo every change since the last save"${ch ? "" : " disabled"}>Reset</button><button type="button" class="primary" id="dkSave"${ch ? "" : " disabled"}>Save changes</button><button type="button" id="dkDel">Delete</button>` : `<button type="button" class="primary" id="dkSave">Save deck</button>`}</div>
@@ -783,10 +781,12 @@ function drawDeck() {
     }
     ${sideHtml(d, P)}</div>
     <div class="dsec dup dt-improve"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Upgrade paths</h3><label class="meta">Budget <select id="dkBudget" style="width:auto">${[2, 5, 10, 20].map(b => `<option value="${b}"${b === dkBudget ? " selected" : ""}>£${b}</option>`).join("")}</select></label></div>
-      <p class="meta">Specific swaps that make this deck better: the weakest card out, a better one in, and why. Tap either card to read it. Cards you already own are free upgrades, so they come first.</p><div id="dkUp"><p class="meta">Working out swaps…</p></div></div>
+      <p class="meta">Specific swaps that make this deck better: the weakest card out, a better one in, and why. Tap either card to read it. Cards you already own are free upgrades, so they come first.</p><div id="dkUp" data-own><p class="meta">Working out swaps…</p></div></div>
     ${d.blank ? "" : addSec}
-    <div class="dsec dt-improve"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth"><p class="meta">Looking on Scryfall…</p></div></div>
-    ${d.cols.length > 1 ? `<div class="dsec dt-improve"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length > 2 ? " and tri" : ""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands"><p class="meta">Looking on Scryfall…</p></div></div>` : ""}`;
+    <div class="dsec dt-improve"><h3>Cards worth getting</h3><p class="meta">Popular cards for this deck that you don't own yet, cheapest first. Tap one to read it, or add it to your wishlist.</p><div id="dkWorth" data-own><p class="meta">Looking on Scryfall…</p></div></div>
+    ${d.cols.length > 1 ? `<div class="dsec dt-improve"><h3>Lands worth getting</h3><p class="meta">Dual${d.cols.length > 2 ? " and tri" : ""}-lands that make your deck's colours, so you draw the right mana more often.</p><div id="dkLands" data-own><p class="meta">Looking on Scryfall…</p></div></div>` : ""}`;
+  if (same) patch(v, html);
+  else v.innerHTML = html;
   saveBar(d, saved, ch);
   /* how many different printings you own of a card, so "you own 5" can say "across 3 printings" */
   const prints = name =>
@@ -859,7 +859,7 @@ function drawDeck() {
             })
             .join("")
       );
-    $("dkPick").innerHTML = rowsHtml.length ? rowsHtml.join("") : '<p class="meta">Nothing else in these colours.</p>';
+    patch($("dkPick"), rowsHtml.length ? rowsHtml.join("") : '<p class="meta">Nothing else in these colours.</p>');
   };
   let anyT;
   const anyFind = () => {
@@ -879,15 +879,18 @@ function drawDeck() {
           .filter(c => !ownd.has(fname(c.name)) && !inD.has(fname(c.name)))
           .slice(0, 12);
       l.forEach(c => DCARD.set(c.id, c));
-      box.innerHTML = l.length
-        ? `<div class="meta" style="margin:10px 0 4px">Not in your collection</div>` +
-          l
-            .map(
-              c =>
-                `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${esc(c.type)} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}`)}</span></span><button type="button" data-sadd="${esc(c.id)}">Add</button></div>`
-            )
-            .join("")
-        : "";
+      patch(
+        box,
+        l.length
+          ? `<div class="meta" style="margin:10px 0 4px">Not in your collection</div>` +
+              l
+                .map(
+                  c =>
+                    `<div class="drow need">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${esc(c.type)} · ${gbp(unit(c, c.finishes.includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v)}`)}</span></span><button type="button" data-sadd="${esc(c.id)}">Add</button></div>`
+                )
+                .join("")
+          : ""
+      );
     };
     /* Already searched (the usual case when the deck redraws after a tap): draw it now, so the page is its full height
        before the scroll position is put back. Waiting would leave the page short and the view would jump down. */
@@ -976,9 +979,6 @@ function drawDeck() {
         toast(x.message || "Couldn't delete.");
       }
     };
-  if (keepW) $("dkWorth").innerHTML = keepW;
-  if (keepU) $("dkUp").innerHTML = keepU;
-  if (keepL && $("dkLands")) $("dkLands").innerHTML = keepL;
   $("dkBudget").onchange = e => {
     dkBudget = +e.target.value;
     loadUpgrades(d);
@@ -1254,20 +1254,23 @@ async function loadUpgrades(d) {
         : "",
       needEarly ? `it's light on cheap early plays, so some swaps bring those in` : "",
     ].filter(Boolean);
-  box.innerHTML = swaps.length
-    ? `${lead.length ? `<p class="upwhy"><b>Why these swaps:</b> ${lead.join("; ")}. The card going out is the one doing least for the deck.</p>` : ""}<div class="uplist">${swaps
-        .map(
-          (
-            s,
-            k
-          ) => `<div class="upr"><button type="button" class="upo" data-upv="${k}:o" aria-label="Read ${esc(s.out.o.name)} (out)">${s.out.c.img ? `<img src="${esc(s.out.c.img)}" alt="">` : ""}<span><span class="meta">Out</span><b>${esc(s.out.o.name)}</b><span class="meta">${dots(esc(weakWhy(s.out.c, d)))}</span></span></button><span class="uparrow" aria-hidden="true">→</span>
+  patch(
+    box,
+    swaps.length
+      ? `${lead.length ? `<p class="upwhy"><b>Why these swaps:</b> ${lead.join("; ")}. The card going out is the one doing least for the deck.</p>` : ""}<div class="uplist">${swaps
+          .map(
+            (
+              s,
+              k
+            ) => `<div class="upr"><button type="button" class="upo" data-upv="${k}:o" aria-label="Read ${esc(s.out.o.name)} (out)">${s.out.c.img ? `<img src="${esc(s.out.c.img)}" alt="">` : ""}<span><span class="meta">Out</span><b>${esc(s.out.o.name)}</b><span class="meta">${dots(esc(weakWhy(s.out.c, d)))}</span></span></button><span class="uparrow" aria-hidden="true">→</span>
       <button type="button" class="upi" data-upv="${k}:i" aria-label="Read ${esc(s.inC.name)} (in)">${s.inC.img ? `<img src="${esc(s.inC.img)}" alt="">` : ""}<span><span class="meta">In · ${s.own ? "you own it" : gbp(s.p)}</span><b>${esc(s.inC.name)}</b><span class="meta">${dots(`${esc(whyOf(s.inC, d.theme))}${s.inC.cmc != null ? ` · ${s.inC.cmc} mana` : ""}`)}</span></span></button>
       <button type="button" class="primary" data-upgo="${k}">Swap</button></div>`
-        )
-        .join(
-          ""
-        )}</div><p class="meta">${swaps.length} swap${swaps.length === 1 ? "" : "s"} for ${spent ? gbp(spent) : "nothing (all from your collection)"}.</p>`
-    : `<p class="meta">${offline() ? needNet("Finding cards to swap in") + "</p>" : `No clear upgrades within £${dkBudget}. ${dkBudget < 20 ? "Try a bigger budget, or " : ""}it may already be in good shape.</p>`}`;
+          )
+          .join(
+            ""
+          )}</div><p class="meta">${swaps.length} swap${swaps.length === 1 ? "" : "s"} for ${spent ? gbp(spent) : "nothing (all from your collection)"}.</p>`
+      : `<p class="meta">${offline() ? needNet("Finding cards to swap in") + "</p>" : `No clear upgrades within £${dkBudget}. ${dkBudget < 20 ? "Try a bigger budget, or " : ""}it may already be in good shape.</p>`}`
+  );
 }
 /* Fill a short deck: from your collection and/or wishlist (the builder's scoring), or from cheap cards you don't own (popular first, cheapest wins) */
 function fillFrom(d, src) {
@@ -1376,6 +1379,7 @@ $("deckView").addEventListener("click", async e => {
   const d = DK,
     ds = b.dataset;
   if (ds.dtab) return deckTab(ds.dtab);
+  if (b.closest("#dkMenu") && b.id !== "dkDel") $("dkMenu").hidePopover();
   if (ds.addgo) {
     $("deckView").querySelector(".dadd").scrollIntoView({ block: "start" });
     return $("dkFind").focus({ preventScroll: true });
@@ -1700,9 +1704,12 @@ async function loadWorth(d) {
       .filter(c => !ownd.has(fname(c.name)))
       .slice(0, 12)
       .sort((a, b) => (unit(a, "nonfoil")?.v || 99) - (unit(b, "nonfoil")?.v || 99));
-    box.innerHTML = l.length
-      ? l.map(c => worthRow(c, key, wished, whyOf(c, d.theme))).join("")
-      : `<p class="meta">${offline() ? needNet("Finding cards to suggest") : "Nothing obvious to add. You already own the popular picks."}</p>`;
+    patch(
+      box,
+      l.length
+        ? l.map(c => worthRow(c, key, wished, whyOf(c, d.theme))).join("")
+        : `<p class="meta">${offline() ? needNet("Finding cards to suggest") : "Nothing obvious to add. You already own the popular picks."}</p>`
+    );
   } catch (e) {
     if (DK === d) box.innerHTML = `<p class="meta">${noScryfall()}</p>`;
   }
@@ -1715,9 +1722,12 @@ async function loadWorth(d) {
         .filter(c => !ownd.has(fname(c.name)) && landFits(c, d.cols))
         .slice(0, 10)
         .sort((a, b) => (unit(a, "nonfoil")?.v || 99) - (unit(b, "nonfoil")?.v || 99));
-      lb.innerHTML = l.length
-        ? l.map(c => worthRow(c, key, wished, landWhy(c))).join("")
-        : `<p class="meta">${offline() ? needNet("Finding lands to suggest") : "Nothing obvious to add."}</p>`;
+      patch(
+        lb,
+        l.length
+          ? l.map(c => worthRow(c, key, wished, landWhy(c))).join("")
+          : `<p class="meta">${offline() ? needNet("Finding lands to suggest") : "Nothing obvious to add."}</p>`
+      );
     } catch (e) {
       if (DK === d) lb.innerHTML = `<p class="meta">${noScryfall()}</p>`;
     }

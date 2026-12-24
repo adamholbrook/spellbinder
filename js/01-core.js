@@ -174,6 +174,51 @@ const KWX = [
   "Indestructible",
   "Ward",
 ];
+/* Update what's on screen to match new HTML by changing only what's different. Setting innerHTML would throw every picture
+   away and load it back, which shows as a flicker on a phone; this way pictures, scrolling and the keyboard stay put.
+   Rows are matched by id, or by the card they're for. Anything marked data-own fills itself in, so it's left alone. */
+const patchKey = e =>
+  e.id ||
+  e.dataset?.cv ||
+  (e.matches?.(".drow, .upr") ? [...e.querySelectorAll("b")].map(b => b.textContent).join("|") : e.className || "");
+function patch(el, html) {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  patchKids(el, t.content);
+}
+function patchKids(el, want) {
+  const old = [...el.childNodes],
+    pair = [...want.childNodes].map(w => {
+      const i = old.findIndex(
+        o =>
+          o.nodeName === w.nodeName &&
+          (o.nodeType !== 1 ||
+            (patchKey(o) === patchKey(w) && (o.nodeName !== "IMG" || o.getAttribute("src") === w.getAttribute("src"))))
+      );
+      return [w, i < 0 ? null : old.splice(i, 1)[0]];
+    });
+  for (const o of old) o.remove(); // first, so what stays is already in its place and needn't move
+  let at = el.firstChild;
+  for (const [w, o] of pair) {
+    if (!o) el.insertBefore(w, at);
+    else {
+      if (o === at) at = at.nextSibling;
+      else el.insertBefore(o, at);
+      patchNode(o, w);
+    }
+  }
+}
+function patchNode(o, w) {
+  if (o.nodeType !== 1) {
+    if (o.data !== w.data) o.data = w.data;
+    return;
+  }
+  for (const a of [...o.attributes]) if (!w.hasAttribute(a.name)) o.removeAttribute(a.name);
+  for (const a of w.attributes) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value);
+  if (o.nodeName === "INPUT" && o.value !== w.value) o.value = w.value;
+  if (o.dataset.own == null) patchKids(o, w);
+  if (o.nodeName === "SELECT" && o.value !== w.value) o.value = w.value;
+}
 /* "Removal · £0.23 · 2 mana" as pieces that wrap whole: a dot only ever shows between two pieces on the same line, never
    at the start or end of one (see .bits). Takes and returns HTML. */
 const dots = html => {
