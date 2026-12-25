@@ -1,8 +1,8 @@
 /* Spellbinder's service worker: keeps a complete copy of the app so it opens without a connection.
    The list below is written by scripts/stamp.mjs (npm run stamp). Each file is listed with a fingerprint of its contents,
    so a new version is only used once every file has arrived and matches: you never get half of one and half of another. */
-const FILES = {"index.html":"682c8b0be44f0301","styles.css":"6d3be54ba61568f7","config.js":"da03131ca00f67f5","manifest.webmanifest":"3b3cdd2c8ca8040a","js/00-offline.js":"14f39a8475208cba","js/01-core.js":"2deb21582839fadf","js/02-card-info.js":"d663c909e266121e","js/03-collection.js":"3bb6d3b56a3b2b0a","js/04-card-view.js":"3dc001d1d49d75cd","js/05-collection-tools.js":"a91eb9e0fcfcfef5","js/06-friends.js":"c78db24d7bab075d","js/07-play.js":"15bf01ce52068774","js/08-decks.js":"5cc126bdff8ffca3","js/09-goldfish.js":"045d4e15f1cd6098","js/10-bulk-add.js":"1c062eb2ba054c07","js/11-sets.js":"dd9240ed882b0381","js/12-packs.js":"69244de33153fef7","js/13-badges.js":"ccef6d4c5a345bd8","js/14-since.js":"63b46133e4654286","js/15-premade-decks.js":"76b47edee2dc9464","js/16-sync.js":"a4fe73eead8b9158","js/17-deck-coach.js":"6ae0b30f66c7ed93","js/18-app.js":"27eb3450b9a29c1a","js/19-startup.js":"782ed4893bf826cf","icons/icon-180.png":"13e1a96983e836c3","icons/icon-192.png":"a4a34628ffa951b6","icons/icon-512.png":"06a26ba48a4beb2f","icons/icon.svg":"5fd080ab103add56","icons/mark.svg":"ec429f8e3683cdfa","icons/maskable-512.png":"0c7d419b17c81769"}; /* stamped */
-const VERSION = "bb5f1e75c16b45d6"; /* stamped */
+const FILES = {"index.html":"682c8b0be44f0301","update.html":"6f4578d55ff9ad18","styles.css":"6d3be54ba61568f7","config.js":"da03131ca00f67f5","manifest.webmanifest":"3b3cdd2c8ca8040a","js/00-offline.js":"14f39a8475208cba","js/01-core.js":"2deb21582839fadf","js/02-card-info.js":"d663c909e266121e","js/03-collection.js":"3bb6d3b56a3b2b0a","js/04-card-view.js":"fa42c7a5f4c7b20b","js/05-collection-tools.js":"ecc4b54552106d21","js/06-friends.js":"c78db24d7bab075d","js/07-play.js":"15bf01ce52068774","js/08-decks.js":"5cc126bdff8ffca3","js/09-goldfish.js":"045d4e15f1cd6098","js/10-bulk-add.js":"1c062eb2ba054c07","js/11-sets.js":"dd9240ed882b0381","js/12-packs.js":"69244de33153fef7","js/13-badges.js":"ccef6d4c5a345bd8","js/14-since.js":"63b46133e4654286","js/15-premade-decks.js":"76b47edee2dc9464","js/16-sync.js":"a4fe73eead8b9158","js/17-deck-coach.js":"6ae0b30f66c7ed93","js/18-app.js":"e6f0cb56b0552863","js/19-startup.js":"782ed4893bf826cf","icons/icon-180.png":"13e1a96983e836c3","icons/icon-192.png":"a4a34628ffa951b6","icons/icon-512.png":"06a26ba48a4beb2f","icons/icon.svg":"5fd080ab103add56","icons/mark.svg":"ec429f8e3683cdfa","icons/maskable-512.png":"0c7d419b17c81769"}; /* stamped */
+const VERSION = "a57b83c565bf1e9f"; /* stamped */
 const SHELL = "spellbinder-app-" + VERSION,
   LIB = "spellbinder-lib",
   PICS = "spellbinder-pics",
@@ -71,17 +71,26 @@ self.addEventListener("activate", e =>
 );
 self.addEventListener("message", e => {
   if (e.data === "go") self.skipWaiting();
+  if (e.data === "stop") {
+    stopping.abort();
+    stopping = new AbortController();
+  }
 });
+/* A browser won't swap to a new version until this one has finished every download it's started. On the way to one,
+   update.html says "stop", because nobody's waiting for those pictures any more. */
+let stopping = new AbortController();
 
 /* things that never change at their address (a pinned library, fonts, card pictures): keep the first copy */
 async function keepFirst(req, name, max) {
   const c = await caches.open(name),
+    { signal } = stopping,
     hit = await c.match(req.url);
   if (hit) return hit;
   let r;
   try {
-    r = await fetch(req.url, { mode: "cors", credentials: "omit" });
+    r = await fetch(req.url, { mode: "cors", credentials: "omit", signal });
   } catch (err) {
+    if (signal.aborted) throw err;
     return fetch(req); // no permission to read it (or offline): let the page have the plain request
   }
   if (r.ok) {
@@ -99,7 +108,7 @@ async function keepFirst(req, name, max) {
 async function netFirst(req, name = LIB, max) {
   const c = await caches.open(name);
   try {
-    const r = await fetch(req);
+    const r = await fetch(req, { signal: stopping.signal });
     if (r.ok)
       c.put(req.url, r.clone())
         .then(async () => {

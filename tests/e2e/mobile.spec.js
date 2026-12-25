@@ -585,3 +585,16 @@ test("scrolling the Cards page is steady: it never changes length, and a finger 
   expect(wait).toEqual(["0.1s"]); // pressed only if the finger stays put
   expect(await page.evaluate(() => [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch { return []; } }).flatMap(r => [...(r.cssRules || [])]).some(r => /^button:active/.test(r.selectorText || "") && !/:not\([^)]*\.card/.test(r.selectorText)))).toBe(false);
 });
+
+test("adding to your collection on a phone doesn't pop the keyboard open, but keeps it if you were typing", async ({ page }) => {
+  const c = sfCard({ name: "Serra Angel" });
+  await world(page, { scryfall: new FakeScryfall({ cards: [c] }) });
+  await openApp(page, { items: [item(c)] });
+  await page.evaluate(() => openAdd());
+  await page.fill("#q", "serra"); await page.locator('#sugg [data-name="Serra Angel"]').tap();
+  const plus = page.locator('#prints [data-qa="1"]'); await expect(plus).toBeVisible();
+  await page.evaluate(() => { document.activeElement.blur(); document.querySelector('#prints [data-qa="1"]').dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+  await expect(page.locator("#prints .qadd b")).toHaveText("1"); await expect(page.locator("#q")).not.toBeFocused();
+  await page.evaluate(() => { document.querySelector("#q").focus(); document.querySelector('#prints [data-qa="1"]').dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+  await expect(page.locator("#prints .qadd b")).toHaveText("2"); await expect(page.locator("#q")).toBeFocused();
+});

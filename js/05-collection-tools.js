@@ -71,6 +71,10 @@ $("form").onsubmit = e => {
   }
   if (!S.updated) S.updated = Date.now();
   $("editDlg").close();
+  if (!ex) {
+    qHadFocus = false; // the form had the keyboard, not the search box
+    nextCard();
+  }
   toast(msg);
   if (!ex) pop("Added");
   changed();

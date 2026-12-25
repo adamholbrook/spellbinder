@@ -19,17 +19,25 @@ window.addEventListener("online", () => {
 drawNet();
 
 /* New versions. sw.js keeps a complete copy of the app and fetches the next one in the background. If it's ready before
-   you've touched anything, the page just moves to it; otherwise you choose when, so nothing half-typed is lost. */
-let touched = false,
-  moving = false;
+   you've touched anything, the page just moves to it; otherwise you choose when, so nothing half-typed is lost. The swap
+   itself happens on update.html, where no pictures are loading to hold it up. */
+let touched = false;
 for (const ev of ["pointerdown", "keydown"])
   window.addEventListener(ev, () => (touched = true), { capture: true, once: true });
-function newVersion(w) {
+function newVersion() {
   const go = () => {
-    moving = true;
-    w.postMessage("go");
+    try {
+      sessionStorage.setItem("spellbinder.moved", Date.now());
+    } catch (err) {}
+    location.replace("update.html");
   };
-  if (!touched && performance.now() < 15000) return go();
+  let last = 0;
+  try {
+    last = +sessionStorage.getItem("spellbinder.moved") || 0;
+  } catch (err) {
+    last = Date.now(); // can't tell, so ask rather than risk going round in circles
+  }
+  if (!touched && performance.now() < 15000 && Date.now() - last > 60000) return go();
   $("updGo").onclick = () => {
     $("updGo").disabled = true;
     go();
@@ -37,20 +45,19 @@ function newVersion(w) {
   $("updBar").hidden = false;
 }
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (moving) location.reload();
-  });
   navigator.serviceWorker
     .register("sw.js")
     .then(reg => {
       const watch = w => {
         if (!w) return;
-        const see = () => w.state === "installed" && navigator.serviceWorker.controller && newVersion(w);
+        const see = () => w.state === "installed" && navigator.serviceWorker.controller && newVersion();
         see();
         w.addEventListener("statechange", see);
       };
       watch(reg.waiting);
       reg.addEventListener("updatefound", () => watch(reg.installing));
+      /* browsers look for a new version by themselves, but put it off for as long as pictures are loading, so ask */
+      reg.update().catch(() => {});
       /* an installed app can stay open for days, so look again whenever you come back to it */
       let last = Date.now();
       document.addEventListener("visibilitychange", () => {

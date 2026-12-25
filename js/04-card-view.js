@@ -237,6 +237,21 @@ $("sugg").onclick = e => {
   );
 };
 $("more").onclick = () => loadPrints(nextPage);
+/* Working through a pile, as in a deck: once a card is in, the search box is selected so the next name types straight over
+   it, while the card and its + stay put for another copy. On a touch screen only if the keyboard was already up, and not
+   when + was pressed from the keyboard, which would lose your place. */
+let qHadFocus = false;
+$("addDlg").addEventListener("click", () => (qHadFocus = document.activeElement === $("q")), true);
+function nextCard() {
+  if (!$("addDlg").open || (!qHadFocus && !matchMedia("(hover: hover)").matches)) return false;
+  $("q").focus({ preventScroll: true });
+  $("q").select();
+  return true;
+}
+$("addDlg").addEventListener("click", e => {
+  const b = e.target.closest("[data-star]");
+  if (b && e.detail && b.getAttribute("aria-pressed") !== "true") nextCard(); // going on the wishlist, not coming off
+});
 $("prints").onclick = e => {
   const qa = e.target.closest("[data-qa]");
   if (qa) {
@@ -245,7 +260,8 @@ $("prints").onclick = e => {
       d = +qa.dataset.qa;
     quickAdd(c, d);
     box.innerHTML = adder(c);
-    (box.querySelector(`[data-qa="${d}"]`) || box.querySelector("button")).focus();
+    if (d < 0 || !e.detail || !nextCard())
+      (box.querySelector(`[data-qa="${d}"]`) || box.querySelector("button")).focus({ preventScroll: true });
     return;
   }
   const ss = e.target.closest("[data-sc]");

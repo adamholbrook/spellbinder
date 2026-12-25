@@ -6,6 +6,7 @@ const root = new URL("../", import.meta.url),
   hash = b => createHash("sha256").update(b).digest("hex").slice(0, 16);
 const files = [
   "index.html",
+  "update.html",
   "styles.css",
   "config.js",
   "manifest.webmanifest",

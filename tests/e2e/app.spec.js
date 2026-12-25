@@ -213,6 +213,32 @@ test.describe("service worker", () => {
     await expect(page.locator("#updBar")).toBeHidden();
   });
 
+  test("a new version doesn't wait for card pictures: with a page still full of slow ones, a refresh moves over", async ({ page }) => {
+    // a real, slow picture server: Playwright's stand-in network holds the page up by itself
+    const pics = require("http").createServer((q, r) => setTimeout(() => { r.writeHead(200, { "content-type": "image/svg+xml", "access-control-allow-origin": "*" }); r.end('<svg xmlns="http://www.w3.org/2000/svg"/>'); }, 3000));
+    await new Promise(ok => pics.listen(0, ok));
+    const at = `localhost:${pics.address().port}`, slow = () => (over["sw.js"] = (over["sw.js"] || fs.readFileSync(path.join(root, "sw.js"), "utf8")).replace('"cards.scryfall.io"', `"${at}"`));
+    try {
+      slow();
+      await page.addInitScript(at => addEventListener("load", () => setTimeout(() => { // always another picture on the way, as in a big collection
+        if (location.pathname.endsWith("update.html")) return;
+        const next = () => { const m = new Image(); m.onload = m.onerror = next; m.src = `http://${at}/normal/${Math.random()}.jpg`; };
+        for (let k = 0; k < 20; k++) next();
+      }, 50)), at);
+      await start(page);
+      release("Spellbinder two"); slow();
+      await page.reload();
+      await expect(page).toHaveTitle("Spellbinder two", { timeout: 8000 });
+      // and the same when it asks first
+      await page.mouse.click(5, 5);
+      release("Spellbinder three"); slow();
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()));
+      await page.click("#updGo");
+      await expect(page).toHaveTitle("Spellbinder three", { timeout: 8000 });
+      await expect(page).toHaveURL(/\/$/);
+    } finally { pics.closeAllConnections(); pics.close(); }
+  });
+
   test("half a new version is never used: if a file doesn't match, everyone stays on the old one", async ({ page }) => {
     await start(page);
     release("Spellbinder two");

@@ -197,3 +197,32 @@ test("highlighting a name result lights up its whole outline, in both quick tap 
     expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest("button").dataset.name, [r.x + r.width - 0.5, r.y + r.height / 2])).toBe("Cling to Dust");
   }
 });
+
+test("adding card after card: the search box is selected after each one, so the next name types straight over it", async ({ page }) => {
+  const mk = name => sfCard({ name, set: "woe" });
+  await world(page, { scryfall: new FakeScryfall({ cards: [mk("Sleep-Cursed Faerie"), mk("Massacre Wurm"), mk("Serra Angel")] }) });
+  await openApp(page, { items: [] });
+  await page.click("#addBtn");
+  const q = page.locator("#q"), plus = page.locator('#prints [data-qa="1"]');
+  const ready = async was => { await expect(q).toBeFocused(); expect(await q.evaluate(e => e.value.slice(e.selectionStart, e.selectionEnd))).toBe(was); };
+  await page.keyboard.type("sleep"); await page.click('#sugg [data-name="Sleep-Cursed Faerie"]');
+  await plus.click(); await ready("sleep");
+  await plus.click(); await ready("sleep"); // a second copy: the card and its + are still there
+  await expect(page.locator("#prints .qadd b")).toHaveText("2");
+  await page.click('#prints [data-qa="-1"]'); await expect(q).not.toBeFocused(); // putting one right isn't moving on
+  await plus.click(); await ready("sleep");
+  await page.keyboard.type("massacre"); await expect(q).toHaveValue("massacre"); // no clearing first
+  await page.click('#sugg [data-name="Massacre Wurm"]');
+  // the full form, for a foil or condition, does the same
+  await page.locator("#prints .card").click(); await page.click("#save");
+  await expect(page.locator("#editDlg")).toBeHidden(); await ready("massacre");
+  // and so does the wishlist star, going on but not coming off
+  await page.keyboard.type("serra"); await expect(page.locator('#sugg [data-name="Serra Angel"]')).toBeVisible();
+  await page.click('[data-qm="wish"]'); await page.click('#sugg [data-star]'); await ready("serra");
+  await expect(page.locator("#sugg [data-star]")).toHaveAttribute("aria-pressed", "true");
+  await page.click("#sugg [data-star]"); await expect(page.locator("#sugg [data-star]")).toHaveAttribute("aria-pressed", "false"); await expect(q).not.toBeFocused();
+  // from the keyboard, + keeps its place
+  await page.click('[data-qm="own"]'); await page.click('#sugg [data-name="Serra Angel"]');
+  await plus.focus(); await page.keyboard.press("Enter"); await expect(plus).toBeFocused();
+  expect(await page.evaluate(() => own().map(i => [i.card.name, i.qty]))).toEqual([["Sleep-Cursed Faerie", 2], ["Massacre Wurm", 1], ["Serra Angel", 1]]);
+});
