@@ -494,3 +494,27 @@ test("your decks can be put in order by colour, name, average mana or size, and 
   await expect(names.first()).toHaveText("Mono White");
   expect(await page.locator("#deckView").evaluate(v => v.scrollWidth - v.clientWidth)).toBeLessThanOrEqual(1);
 });
+
+test("a deck's value is on its tile, in both views and in the order menu, counting cards you'd still have to buy", async ({ page }) => {
+  const mk = (name, eur) => sfCard({ name, colors: ["W"], type: "Creature — Angel", cmc: 3, eur });
+  const [cheap, dear, unowned] = [mk("Cheap Angel", 1), mk("Dear Angel", 9), mk("Unowned Angel", 20)];
+  await world(page, { scryfall: new FakeScryfall({ cards: [cheap, dear, unowned] }) });
+  const deck = (n, name, list) => ({ id: "deck:" + n, kind: "deck", name, cols: ["W"], size: 60, lands: { W: 20 }, cards: list.map(([c, k]) => ({ name: c.name, cid: c.id, n: k })), side: [], updated: n });
+  await openApp(page, { items: [item(cheap, { qty: 4 }), item(dear, { qty: 4 })], extra: { "spellbinder.deckView": "curve", "spellbinder.decks": [
+    deck(1, "To buy", [[unowned, 2]]), deck(2, "Dear", [[dear, 2]]), deck(3, "Cheap", [[cheap, 3]]), deck(4, "Lands only", [])] } });
+  await page.click("#deckBtn");
+  const price = n => page.locator(".dmine .dcard[data-open]", { has: page.getByText(n, { exact: true }) }).locator(".dprice");
+  await expect(price("To buy")).toHaveText(/£\d/); // looked up, as it isn't in the collection
+  await expect(price("Lands only")).toHaveCount(0); // no made-up £0.00
+  const num = async n => parseFloat((await price(n).textContent()).slice(1));
+  expect(await num("To buy")).toBeGreaterThan(await num("Dear"));
+  await page.selectOption("#dkSort", "value");
+  await expect(page.locator(".dmine .dcard[data-open] .nm")).toHaveText(["To buy", "Dear", "Cheap", "Lands only"]);
+  const want = await price("Dear").textContent();
+  await page.click('[data-open="deck:2"]');
+  const bar = page.locator(".dworthbar p");
+  await expect(page.locator(".cv").first()).toBeVisible(); // curve view
+  await expect(bar).toContainText(`Deck value ${want} · most valuable: Dear Angel`);
+  await page.click('[data-dview="list"]');
+  await expect(bar).toContainText(`Deck value ${want}`); await expect(bar).toHaveCount(1);
+});

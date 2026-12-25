@@ -717,8 +717,9 @@ function friendTile(d) {
   const I = deckInfo(d, new Map()),
     c = deckCover(d, I),
     art = c ? artOf(c.img) : "",
-    fr = d.cols.length ? d.cols.map(k => DCOL[k]) : ["#8d8ca0"];
-  return `<button type="button" class="dcard" data-fd="${esc(d.id)}" data-fby="${esc(d.by)}" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}"><span class="dart">${art ? `<span class="dimg"><img src="${esc(art)}" alt="" loading="lazy"></span>` : ""}<span class="dpips">${d.cols.map(k => msym(k)).join("") || '<span class="dcless">Colourless</span>'}</span></span><span class="nm">${esc(d.name)}</span><span class="meta">${esc(nameOf(d.by))} · ${I.total} cards</span></button>`;
+    fr = d.cols.length ? d.cols.map(k => DCOL[k]) : ["#8d8ca0"],
+    worth = I.rows.map(r => [regular(r.c), r.n]).filter(([v]) => v != null);
+  return `<button type="button" class="dcard" data-fd="${esc(d.id)}" data-fby="${esc(d.by)}" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}"><span class="dart">${art ? `<span class="dimg"><img src="${esc(art)}" alt="" loading="lazy"></span>` : ""}<span class="dpips">${d.cols.map(k => msym(k)).join("") || '<span class="dcless">Colourless</span>'}</span></span><span class="nm">${esc(d.name)}</span><span class="meta">${esc(nameOf(d.by))} · ${I.total} cards</span>${worth.length ? `<span class="dprice">${gbp(worth.reduce((a, [v, n]) => a + v * n, 0))}</span>` : ""}</button>`;
 }
 let fdkAsked = false;
 function drawFriendDecks() {

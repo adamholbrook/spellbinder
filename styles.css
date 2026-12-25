@@ -5783,3 +5783,10 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
   width: auto;
   color: var(--fg);
 }
+.dcard .dprice {
+  font-size: 13px;
+  font-weight: 700;
+}
+.dworthbar:not(:has(.seg)) {
+  margin-bottom: 12px;
+}

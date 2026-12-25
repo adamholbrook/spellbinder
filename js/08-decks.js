@@ -245,14 +245,15 @@ function artPicker(d, I) {
     `<button type="button" class="dap" data-cover="${esc(key)}" aria-pressed="${on}"><span class="dapi">${c && artOf(c.img) ? `<img src="${esc(artOf(c.img))}" alt="" loading="lazy">` : ""}</span><span class="dapn">${esc(label)}</span></button>`;
   return `<div class="dartpick"><p class="meta" style="margin:0 0 8px">Pick the card whose art shows on this deck's tile. Automatic uses the commander, or the deck's standout card.</p><div class="daplist">${tile("", auto, "Automatic" + (auto ? ` (${auto.name.split(" // ")[0]})` : ""), !d.cover)}${opts.map(r => tile(r.name, r.c, r.name.split(" // ")[0], !!d.cover && fname(d.cover) === fname(r.name) && cur === r.c)).join("")}</div></div>`;
 }
-function deckTile(x, P = pool()) {
+function deckTile(x, P = pool(), mine = ownByName()) {
   const I = deckInfo(x, P),
     c = deckCover(x, I),
     art = c ? artOf(c.img) : "",
     cols = x.cols.length ? x.cols : [],
     fr = cols.length ? cols.map(k => DCOL[k]) : ["#8d8ca0"],
-    m = deckNeeds(x, P).n;
-  return `<button type="button" class="dcard" data-open="${esc(x.id)}" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}"><span class="dart">${art ? `<span class="dimg"><img src="${esc(art)}" alt="" loading="lazy"></span>` : ""}${m ? `<span class="dmiss">${m} missing</span>` : ""}<span class="dpips">${cols.map(k => msym(k)).join("") || '<span class="dcless">Colourless</span>'}</span></span><span class="nm">${esc(x.name)}</span><span class="meta">${I.total} cards<span class="dcre"> · ${I.types.Creatures} creatures</span> · avg ${I.avg.toFixed(1)}</span></button>`;
+    m = deckNeeds(x, P).n,
+    worth = deckTotal(I, mine);
+  return `<button type="button" class="dcard" data-open="${esc(x.id)}" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}"><span class="dart">${art ? `<span class="dimg"><img src="${esc(art)}" alt="" loading="lazy"></span>` : ""}${m ? `<span class="dmiss">${m} missing</span>` : ""}<span class="dpips">${cols.map(k => msym(k)).join("") || '<span class="dcless">Colourless</span>'}</span></span><span class="nm">${esc(x.name)}</span><span class="meta">${I.total} cards<span class="dcre"> · ${I.types.Creatures} creatures</span> · avg ${I.avg.toFixed(1)}</span>${worth == null ? "" : `<span class="dprice">${gbp(worth)}</span>`}</button>`;
 }
 /* "Your decks" in the order you like, remembered on this device. Every order falls back to the name, so ties stay put. */
 const byDeckName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
@@ -266,13 +267,38 @@ const DSORT = {
   name: ["Name", byDeckName],
   mana: ["Average mana", (a, b, I) => I(a).avg - I(b).avg],
   cards: ["Most cards", (a, b, I) => I(b).total - I(a).total],
+  value: ["Most valuable", (a, b, I, V) => V(b) - V(a)],
 };
 let dkSort = lsGet("spellbinder.deckSort");
 if (!Object.hasOwn(DSORT, dkSort)) dkSort = "recent";
 function sortDecks(l, P = pool()) {
   const m = new Map(),
-    I = d => m.get(d.id) || m.set(d.id, deckInfo(d, P)).get(d.id);
-  return l.slice().sort((a, b) => DSORT[dkSort][1](a, b, I) || byDeckName(a, b));
+    vm = new Map(),
+    mine = dkSort === "value" ? ownByName() : null,
+    I = d => m.get(d.id) || m.set(d.id, deckInfo(d, P)).get(d.id),
+    V = d => vm.get(d.id) ?? vm.set(d.id, deckTotal(I(d), mine) ?? -1).get(d.id);
+  return l.slice().sort((a, b) => DSORT[dkSort][1](a, b, I, V) || byDeckName(a, b));
+}
+/* the tiles for your decks, after "New deck" */
+function ownTiles(P = pool()) {
+  const mine = ownByName();
+  return sortDecks(D.list, P)
+    .map(x => deckTile(x, P, mine))
+    .join("");
+}
+/* Cards in your decks that you don't own have to be looked up before a tile can count them (creatures, mana, value) */
+let tilesAsked = false;
+function fillTiles() {
+  const P = pool(),
+    short = D.list.map(d => ({ cards: d.cards.filter(o => !P.has(fname(o.name))) }));
+  if (tilesAsked || !short.some(d => d.cards.some(o => !DCARD.has(o.cid)))) return;
+  tilesAsked = true;
+  needCards(short, () => {
+    const box = $("dkNew")?.parentElement;
+    if (!DK && box) patch(box, $("dkNew").outerHTML + ownTiles());
+  })
+    .catch(() => {}) // offline: they show what they can
+    .finally(() => (tilesAsked = false));
 }
 const msym = c => `<img class="msym" src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${CNAME[c]}">`;
 const themeHit = (c, t) => {
@@ -462,11 +488,25 @@ const shortBy = (name, n, owned) => {
   if (!owned && w === k) return `⭐ On your wishlist · need ${k}`;
   return `${owned ? `You own ${owned} · need ${k} more` : `You don't own this yet · need ${k}`}${w ? ` · ⭐ ${w === k ? "" : w + " "}on your wishlist` : ""}`;
 };
+/* your cards by name, so pricing whole decks goes through the collection once */
+function ownByName() {
+  const m = new Map();
+  for (const i of own()) {
+    const k = fname(i.card.name);
+    if (m.has(k)) m.get(k).push(i);
+    else m.set(k, [i]);
+  }
+  return m;
+}
+/* a whole deck, basic lands not counted; null until there's a price for something in it */
+function deckTotal(I, mine) {
+  const l = I.rows.map(r => deckWorth(r.name, r.n, r.c, mine).sum).filter(v => v != null);
+  return l.length ? l.reduce((a, v) => a + v, 0) : null;
+}
 /* What a card in a deck is worth. `best` is its most valuable copy, `sum` all n of them: the copies you own at their own
    prices (finish and condition included), then today's regular price for any you'd still need. */
-function deckWorth(name, n, c) {
-  const vals = own()
-    .filter(i => fname(i.card.name) === fname(name))
+function deckWorth(name, n, c, mine = ownByName()) {
+  const vals = (mine.get(fname(name)) || [])
     .flatMap(i => Array(Math.min(n, +i.qty || 1)).fill(eachOf(i, calc(i))))
     .sort((a, b) => (b ?? -1) - (a ?? -1))
     .slice(0, n);
@@ -609,15 +649,11 @@ function drawDeck() {
         !D.loaded
           ? '<p class="meta">Loading…</p>'
           : D.list.length
-            ? `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">${ph ? "Built for you, or from scratch" : "Start from scratch"}</span></button>${sortDecks(
-                D.list,
-                P
-              )
-                .map(x => deckTile(x, P))
-                .join("")}</div>`
+            ? `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">${ph ? "Built for you, or from scratch" : "Start from scratch"}</span></button>${ownTiles(P)}</div>`
             : `<div class="dlist"><button type="button" class="dcard dnew" id="dkNew"><span class="dart"><span class="plus" aria-hidden="true">+</span></span><span class="nm">New deck</span><span class="meta">Start from scratch</span></button></div><p class="meta">No saved decks yet.</p>`
       }<div id="dkFriends"></div></div>`;
     drawFriendDecks();
+    if (D.loaded) fillTiles();
     v.querySelectorAll("[data-pc]").forEach(
       b =>
         (b.onclick = () => {
@@ -743,11 +779,13 @@ function drawDeck() {
       rows.length
         ? `<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a, r) => a + r.n, 0)})</span></h3>${rows.map(lrow).join("")}</div>`
         : "";
-  I.rows.forEach(r => (r.val = deckWorth(r.name, r.n, r.c)));
+  const mine = ownByName();
+  I.rows.forEach(r => (r.val = deckWorth(r.name, r.n, r.c, mine)));
   const byVal = I.rows.slice().sort((a, b) => (b.val.best ?? -1) - (a.val.best ?? -1) || a.name.localeCompare(b.name)),
     dear = byVal.filter(r => r.val.best != null),
+    worthTxt = `<p>Deck value <b>${gbp(dear.reduce((a, r) => a + r.val.sum, 0))}</b>${dear.length ? ` · most valuable: <b>${esc(dear[0].name.split(" // ")[0])}</b>` : ""} <span class="meta">(basic lands not counted)</span></p>`,
     worthBar = I.rows.length
-      ? `<div class="dworthbar"><p>Deck value <b>${gbp(dear.reduce((a, r) => a + r.val.sum, 0))}</b>${dear.length ? ` · most valuable: <b>${esc(dear[0].name.split(" // ")[0])}</b>` : ""} <span class="meta">(basic lands not counted)</span></p><div class="seg" role="group" aria-label="Sort the list"><button type="button" data-dsort="type" aria-pressed="${DKSORT === "type"}">By type</button><button type="button" data-dsort="value" aria-pressed="${DKSORT === "value"}">By value</button></div></div>`
+      ? `<div class="dworthbar">${worthTxt}<div class="seg" role="group" aria-label="Sort the list"><button type="button" data-dsort="type" aria-pressed="${DKSORT === "type"}">By type</button><button type="button" data-dsort="value" aria-pressed="${DKSORT === "value"}">By value</button></div></div>`
       : "";
   const cre = I.rows.filter(r => r.c && /\bCreature\b/.test(r.c.type) && !isLand(r.c)),
     sp = I.rows.filter(r => !(r.c && (/\bCreature\b/.test(r.c.type) || isLand(r.c))));
@@ -813,7 +851,7 @@ function drawDeck() {
     ${ph ? deckNumbers(d, I, dear, NE) : ""}
     <div class="dlistpart dt-cards">${
       DKV === "curve"
-        ? curveView(d, I, P)
+        ? `${!ph && I.rows.length ? `<div class="dworthbar">${worthTxt}</div>` : ""}${curveView(d, I, P)}` // a phone has it in the banner
         : `${worthBar}${DKSORT === "value" ? sec("Cards by value", byVal) : `${sec("Creatures", cre)}${sec("Spells", sp)}`}
     <div class="dsec dlands"><h3>${DKSORT === "value" ? "Basic lands" : "Lands"} <span class="meta">(${DKSORT === "value" ? Object.values(d.lands).reduce((a, b) => a + b, 0) : I.lands})</span></h3>${DKSORT === "value" ? "" : I.lrows.map(lrow).join("")}${"WUBRG"
       .split("")

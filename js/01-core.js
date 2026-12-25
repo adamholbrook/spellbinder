@@ -180,6 +180,7 @@ const KWX = [
 const patchKey = e =>
   e.id ||
   e.dataset?.cv ||
+  e.dataset?.open ||
   (e.matches?.(".drow, .upr") ? [...e.querySelectorAll("b")].map(b => b.textContent).join("|") : e.className || "");
 function patch(el, html) {
   const t = document.createElement("template");
