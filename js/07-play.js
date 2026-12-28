@@ -173,7 +173,7 @@ $("lifeView").onclick = async e => {
     }
     const w = +b.dataset.win;
     flag("life");
-    const players = L.p.map((p, i) => ({ name: p.name, uid: p.uid || "", deck: p.deck || "", won: i === w })),
+    const players = L.p.map((p, i) => ({ name: pName(p), uid: p.uid || "", deck: p.deck || "", won: i === w })), // a seat linked before names loaded says "You"
       fmt = L.start === 40 ? "Commander" : "Casual";
     /* everyone named (or linked): log it straight away; otherwise open the form so names can be filled in */
     if (players.every(p => p.uid || !isDefaultName(p.name))) {

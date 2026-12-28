@@ -29,6 +29,7 @@ test("pod mode: link Chris to a seat with decks, and Game over logs the game by 
   await page.fill('[data-pd="0"]', "Mono white"); await page.fill('[data-pd="1"]', "Mono black");
   await page.click("#lPodDone");
   await expect(page.locator('.lp[data-i="1"] .ldeck')).toContainText("Mono black");
+  await page.evaluate(() => (L.p[0].name = "You")); // as it is when you're quicker than your friends list
   await page.click("#lEnd");
   await page.click('[data-win="0"]');
   await expect(page.locator(".vgame")).toHaveCount(1); // straight into the log, no form to fill in

@@ -2006,8 +2006,9 @@ input[type="date"]::-webkit-date-and-time-value {
   font: 700 22px var(--disp);
 }
 .pkfin {
-  padding: 4px 10px;
-  font-size: 12px;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: nowrap;
   border-radius: 99px;
 }
 .pkfin[aria-pressed="true"] {
@@ -2046,6 +2047,118 @@ input[type="date"]::-webkit-date-and-time-value {
   width: 44px;
   aspect-ratio: 488/680;
   border-radius: 4px;
+}
+.qc .pkfin {
+  width: auto;
+  height: auto;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 99px;
+}
+/* the whole row opens the pack; Delete sits on top */
+.pkrow {
+  position: relative;
+}
+.pkopen {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+}
+.pkopen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+.pkopen:focus-visible {
+  outline: 0;
+}
+.pkopen:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pkrow [data-pkdel] {
+  position: relative;
+  z-index: 1;
+}
+@media (hover: hover) {
+  .pkrow:hover {
+    border-color: var(--accent);
+  }
+}
+.pkmore {
+  align-self: center;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.pkkind {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pkkind .seg {
+  align-self: auto;
+}
+.pkkind .seg button {
+  padding: 8px 16px;
+  font-size: 14px;
+}
+.pkkind [data-pkind="1"][aria-pressed="true"] {
+  background: linear-gradient(120deg, #ffd6f2, #c9f1ff, #fff3b8);
+  color: #11121d;
+}
+.pksum {
+  margin-bottom: 14px;
+}
+.pksum p {
+  margin: 0;
+}
+.pksum .pknet {
+  font-size: 30px;
+}
+.pkcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 18px 14px;
+}
+.pkc {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.pkcb {
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.pkcb img,
+.pkcb .ph {
+  display: block;
+  width: 100%;
+  aspect-ratio: 488/680;
+  border-radius: 8px;
+  background: var(--raised);
+  margin-bottom: 8px;
+}
+.pkc.foil .pkcb img {
+  box-shadow: 0 0 0 2px #c9f1ff;
+}
+.pkcv {
+  font: 700 18px var(--disp);
+}
+.pkc .pkfin {
+  margin-top: 4px;
 }
 #preDlg {
   width: 100vw;
