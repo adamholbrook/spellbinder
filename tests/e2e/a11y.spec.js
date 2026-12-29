@@ -19,7 +19,7 @@ const screens = {
   "decks + import": async p => { await p.click("#deckBtn"); await p.click(".dimport summary"); },
   "deck list view": deck,
   "deck curve view": async p => { await deck(p); await p.click('[data-dview="curve"]'); },
-  "deck being swapped": async p => { await deck(p); await p.click('[data-adj="cheap"]'); await p.click("[data-swapon]"); await p.locator("[data-swap]").first().click(); },
+  "deck being swapped": async p => { await deck(p); await p.click('[data-adj="cheap"]'); await p.click("[data-swapon]"); await p.locator("[data-swap]").first().click(); await p.evaluate(() => ($("deckView").scrollTop = 0)); /* or the pinned tabs sit half over a button */ },
   "what can I build": async p => { await p.click("#deckBtn"); await p.click('[data-dpage="ideas"]'); await p.click('[data-idsize="40"]'); await expect(p.locator(".idea").first()).toBeVisible(); },
   "ask your AI": async p => { await p.click("#deckBtn"); await p.click('[data-dpage="ai"]'); },
   "goldfish mulligan": async p => { await deck(p); await p.click("#dkFish"); await p.click("#fMull"); },
