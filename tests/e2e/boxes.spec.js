@@ -206,3 +206,19 @@ test("pressing Enter before the list of sets has loaded still picks the set", as
   await page.keyboard.type("star", { delay: 15 }); await page.keyboard.press("Enter"); await expect(page.locator("#pkSet")).toHaveValue("star");
   await page.evaluate(() => letGo()); await expect(page.locator("#pkSet")).toHaveValue("Star Trek"); await expect(grid(page, "Tribble")).toBeVisible();
 });
+
+test("tokens can be found and added, and a name with its number works as it does in Add a card", async ({ page }) => {
+  const eoe = (name, num, o = {}) => sfCard({ name, num, set: "eoe", set_name: "Edge of Eternities", ...o }), tok = (name, num, set = "teoe") => sfCard({ name, num, set, set_name: set === "teoe" ? "Edge of Eternities Tokens" : "Other Tokens", type: "Token Artifact Creature — Robot", prices: {} });
+  await world(page, { scryfall: new FakeScryfall({ cards: [eoe("Robot Maker", 10), eoe("Robot Maker", 210), eoe("Sothera", 11), tok("Robot", 10), tok("Lander", 4), tok("Robot", 12, "ttmt")], sets: [{ code: "eoe", name: "Edge of Eternities", size: 3, type: "expansion", released: "2025-08-01" }] }) });
+  await openApp(page, { items: [] }); await page.evaluate(() => $("packBtn").click()); await page.click("[data-pknew=pack]"); await page.waitForFunction(() => SETS);
+  await page.keyboard.type("edge", { delay: 15 }); await page.keyboard.press("Enter"); await expect(page.locator("#pkQ")).toBeFocused();
+  const found = page.locator(".pkres button"), look = async q => { await page.locator("#pkQ").fill(""); await page.locator("#pkQ").pressSequentially(q, { delay: 10 }); };
+  await expect(found).toHaveCount(3); // tokens don't crowd the set until you look for one
+  await look("lander"); await expect(found).toHaveCount(1); await expect(found).toContainText("Edge of Eternities Tokens");
+  await look("robot 10"); await expect(found).toHaveCount(2); await expect(found.nth(0)).toContainText("Robot Maker"); await expect(found.nth(1)).toContainText("Tokens");
+  await look("#0010 eoe robot"); await expect(found).toHaveCount(2); await look("210"); await expect(found).toHaveCount(1);
+  await look("robot 12"); await expect(found).toHaveCount(0); await page.click('[data-pkall="1"]'); await expect(found).toHaveCount(1); await expect(found).toContainText("Other Tokens"); // another set's, by name and number
+  await look("robot 10"); await found.nth(1).click(); await expect(page.locator(".pkgot")).toContainText("Robot");
+  await page.click("#pkSave"); await expect(page.locator(".pkrow")).toContainText("1 card");
+  expect(await page.evaluate(() => own().map(i => [i.card.name, i.card.code]))).toEqual([["Robot", "teoe"]]);
+});

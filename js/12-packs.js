@@ -477,6 +477,7 @@ const newPack = box => ({
   q: "",
   list: [], // the set's cards
   promos: null, // its promo cards, once asked for
+  tokens: [], // and its tokens
   more: null, // cards from other sets, when you've searched for one
   loading: false,
   foil: false,
@@ -524,7 +525,9 @@ function keepDraft() {
   if (!p || (!p.code && allPulls(p).length)) return; // between sets: keep the last one
   const rest = packDrafts().filter(x => x.did !== p.did);
   p.kept = setDrafts(
-    allPulls(p).length ? [{ ...p, q: "", list: [], promos: null, more: null, loading: false }, ...rest] : rest
+    allPulls(p).length
+      ? [{ ...p, q: "", list: [], tokens: [], promos: null, more: null, loading: false }, ...rest]
+      : rest
   );
 }
 function loadPackSet(p) {
@@ -541,6 +544,14 @@ function loadPackSet(p) {
       p.list = acc;
       p.loading = false;
       drawPackForm();
+      /* a set's tokens are listed as a set of their own too, with a t in front */
+      fetchSet("t" + code)
+        .then(l => {
+          if (!same()) return;
+          p.tokens = l;
+          if (p.q) drawPackForm();
+        })
+        .catch(() => {});
     })
     .catch(() => {
       if (PN !== p) return;
@@ -559,13 +570,26 @@ async function loadPromos(p) {
   p.promos = l;
   drawPackForm();
 }
+/* Does a card match what's been typed? Every word is in its name, in any order; a number is its collector number, and the
+   set's own code can come along too. So "robot", "10", "robot 10" and "robot 10 eoe" all find it, as in Add a card. */
+function pullHit(q, code) {
+  const w = q.toLowerCase().split(/\s+/).filter(Boolean),
+    i = w.findIndex(t => CN.test(t)),
+    cn = i < 0 ? "" : w[i].replace(/^#?0*(?=.)/, ""), // cards print it as 0010
+    names = w.filter((t, k) => k !== i && t !== code && t !== "t" + code);
+  return c => {
+    const n = c.name.toLowerCase();
+    return n.includes(q) || ((!cn || c.num.toLowerCase() === cn) && names.every(t => n.includes(t)));
+  };
+}
 /* the cards to choose from: this set's, or for the promo, the ones that come in this kind of box */
 function pkChoices(p) {
   const q = p.q.trim().toLowerCase(),
-    hit = c => !q || c.name.toLowerCase().includes(q) || c.num === q,
+    hit = pullHit(q, p.code),
     promo = p.at === "promo",
     want = promo && BOXES[p.box]?.promo,
-    pool = promo ? [...(p.promos || []), ...p.list] : p.list,
+    own = q ? [...p.list, ...p.tokens] : p.list, // tokens turn up once you look for one, after the set's cards
+    pool = promo ? [...(p.promos || []), ...own] : own,
     fits = want ? pool.filter(c => want.test(c.kind)) : [];
   let l = (q ? [...new Set([...fits, ...pool])] : fits.length ? fits : pool).filter(hit);
   if (q && p.more?.q === q) l = l.concat(p.more.list.filter(c => !l.some(x => x.id === c.id)));
@@ -579,10 +603,16 @@ async function searchEverywhere() {
   drawPackForm();
   let list = [];
   try {
-    const j = await api(
-      "/cards/search?unique=prints&order=released&include_extras=true&q=" + encodeURIComponent(`${q} game:paper`)
-    );
-    list = (j.data || []).map(slim).filter(c => c.name.toLowerCase().includes(q));
+    const byNum = await numQuery(q),
+      words = q.replace(/["():!]/g, " "),
+      j = await api(
+        byNum
+          ? byNum.path
+          : "/cards/search?unique=prints&order=released&include_extras=true&q=" +
+              encodeURIComponent(`${words} game:paper`)
+      );
+    list = (j.data || []).map(slim);
+    if (!byNum) list = list.filter(pullHit(words, ""));
   } catch (x) {
     toast(noScryfall());
   }
@@ -628,10 +658,10 @@ function drawPackForm() {
       .join("")}</datalist>
     ${
       p.code
-        ? `${p.box ? `<div class="pkbox"><div class="pkparts" role="group" aria-label="Which pack">${p.packs.map((l, k) => chip(k, `Pack ${k + 1}`, l)).join("")}${chip("promo", "Promo &amp; extras", p.promo)}</div><p class="meta">${promo ? "The special card that comes in the box, plus anything loose, like a bundle's lands." : "Go pack by pack, or if you're not fussed which card came from where, put the lot in Pack 1. The totals come out the same."}</p></div>` : ""}<label>${promo ? "Which promo did you get?" : "What did you pull?"} Tap a card to add it.<input id="pkQ" type="search" value="${esc(p.q)}" placeholder="Find by name or number" autocomplete="off"></label>
+        ? `${p.box ? `<div class="pkbox"><div class="pkparts" role="group" aria-label="Which pack">${p.packs.map((l, k) => chip(k, `Pack ${k + 1}`, l)).join("")}${chip("promo", "Promo &amp; extras", p.promo)}</div><p class="meta">${promo ? "The special card that comes in the box, plus anything loose, like a bundle's lands." : "Go pack by pack, or if you're not fussed which card came from where, put the lot in Pack 1. The totals come out the same."}</p></div>` : ""}<label>${promo ? "Which promo did you get?" : "What did you pull?"} Tap a card to add it.<input id="pkQ" type="search" value="${esc(p.q)}" placeholder="Name or number, e.g. Robot 10" autocomplete="off"></label>
       ${promo ? "" : `<div class="pkkind"><span class="meta" id="pkKindLab">Adding</span><div class="seg" role="group" aria-labelledby="pkKindLab"><button type="button" data-pkind="" aria-pressed="${!p.foil}">Regular</button><button type="button" data-pkind="1" aria-pressed="${p.foil}">✨ Foil</button></div></div>`}
       ${p.loading && !p.list.length ? '<p class="meta">Loading the set…</p>' : `<div class="pkres" data-key="res${p.at === "promo" ? "p" : ""}">${res.map(gridBtn).join("")}</div>`}
-      ${q.length > 2 && !p.loading ? (p.more?.q === q ? `<p class="meta">${p.more.busy ? "Searching every set…" : p.more.list.length ? "Showing every set." : `No card called “${esc(p.q.trim())}” in any set.`}</p>` : `<button type="button" class="slink" data-pkall="1">${res.length ? "Not the one?" : `Nothing in ${esc(p.setName)}.`} Look for “${esc(p.q.trim())}” in every set ›</button>`) : ""}`
+      ${q.length > 2 && !p.loading ? (p.more?.q === q ? `<p class="meta">${p.more.busy ? "Searching every set…" : p.more.list.length ? "Showing every set." : `Nothing matches “${esc(p.q.trim())}” in any set.`}</p>` : `<button type="button" class="slink" data-pkall="1">${res.length ? "Not the one?" : `Nothing in ${esc(p.setName)}.`} Look for “${esc(p.q.trim())}” in every set ›</button>`) : ""}`
         : '<p class="meta">Pick the set first, then add what you pulled.</p>'
     }
     ${now.length ? `<div class="pkgot"><h3>${p.box ? (promo ? "Promo & extras" : `Pack ${p.at + 1}`) : "Pulled"} (${copiesIn(now)})</h3>${now.map((c, i) => `<div class="drow">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${gbp(c.v)} each`)}</span></span><span class="qc">${c.fins.length > 1 ? `<button type="button" class="pkfin" data-pf="${i}" aria-pressed="${c.finish !== "nonfoil"}" aria-label="Foil: ${esc(c.name)}">${c.finish === "nonfoil" ? "Foil" : "✨ Foil"}</button>` : ""}<button type="button" data-pq="${i}" data-d="-1" aria-label="One fewer">−</button><span>${c.n}</span><button type="button" data-pq="${i}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>` : ""}
@@ -648,6 +678,7 @@ function drawPackForm() {
       p.setName = x.name;
       p.list = [];
       p.promos = p.more = null;
+      p.tokens = [];
       p.q = "";
       loadPackSet(p);
       drawPackForm();
@@ -656,6 +687,7 @@ function drawPackForm() {
       p.code = "";
       p.list = [];
       p.promos = p.more = null;
+      p.tokens = [];
       p.q = "";
       drawPackForm();
     }
