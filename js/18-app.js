@@ -381,3 +381,47 @@ function sizeCards() {
     sizeCards();
   });
 }
+
+/* Long lists of cards (a whole set, a friend's collection, a big box) let go of pictures you've scrolled well past, and get
+   them back before you return. A phone holds every picture it's shown unpacked, over a megabyte each, and a set of 600 is
+   more than an iPhone gives a page: it stops the page altogether. The Cards screen has its own way (see sizeCards). */
+const NOPIC = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+function freePics(box) {
+  const pics = box.getElementsByTagName("img");
+  if (pics.length < 80) return;
+  const h = innerHeight,
+    b = box.getBoundingClientRect(),
+    todo = [];
+  for (const i of pics) {
+    const r = i.getBoundingClientRect(),
+      off = Math.max(b.top - r.bottom, r.top - b.bottom); // how far out of sight, above or below
+    if (i.dataset.pic ? off < 2 * h : off > 3 * h && i.complete && i.naturalWidth > 1) todo.push(i);
+  }
+  /* all the measuring first, then all the changes: mixing them makes the browser lay the page out over and over */
+  for (const i of todo)
+    if (i.dataset.pic) {
+      i.src = i.dataset.pic;
+      delete i.dataset.pic;
+    } else {
+      i.dataset.pic = i.src;
+      i.src = NOPIC;
+    }
+}
+{
+  const due = new Map();
+  document.addEventListener(
+    "scroll",
+    e => {
+      const box = e.target;
+      if (box === document || due.has(box)) return;
+      due.set(
+        box,
+        setTimeout(() => {
+          due.delete(box);
+          freePics(box);
+        }, 120)
+      );
+    },
+    { capture: true, passive: true }
+  );
+}

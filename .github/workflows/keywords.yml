@@ -26,7 +26,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TITLE: New Magic keywords to explain
         run: |
-          open=$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
+          open=$(gh issue list --state open --limit 100 --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
           if [ -s note.md ]; then
             if [ -n "$open" ]; then gh issue edit "$open" --body-file note.md; else gh issue create --title "$TITLE" --body-file note.md; fi
           elif [ -n "$open" ]; then

@@ -655,3 +655,18 @@ test("Keywords on a phone: the three tabs and Close fit on one line, and it's ea
     await page.fill("#kwQ", ""); await page.click("#cardsBtn");
   }
 });
+
+test("scrolling right through a huge set doesn't hold on to every picture (an iPhone runs out of memory and stops the page)", async ({ page }) => {
+  const cards = Array.from({ length: 600 }, (_, i) => sfCard({ name: "Moogle " + i, set: "fin", set_name: "Final Fantasy", num: i + 1, eur: 600 - i, img: `https://cards.scryfall.io/normal/front/a/1/${i}.jpg` }));
+  await world(page, { scryfall: new FakeScryfall({ cards, sets: [{ code: "fin", name: "Final Fantasy", size: 600 }] }) }); await openApp(page, { items: [item(cards[0])] });
+  await page.evaluate(() => { lsSet("spellbinder.setSort", "hi"); openSet("fin", "Final Fantasy"); }); await expect(page.locator(".sgrid button")).toHaveCount(600);
+  const v = page.locator("#setView"), tall = await v.evaluate(e => e.scrollHeight);
+  const held = () => page.evaluate(() => [...document.querySelectorAll(".sgrid img")].filter(i => /^https/.test(i.src) && i.complete && i.naturalWidth > 1).length);
+  const shown = () => page.evaluate(() => { const b = $("setView").getBoundingClientRect(); const l = [...document.querySelectorAll(".sgrid img")].filter(i => { const r = i.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom; }); return l.length > 3 && l.every(i => /^https/.test(i.src) && i.complete && i.naturalWidth > 1); });
+  let most = 0;
+  for (let y = 0; y < tall; y += 600) { await v.evaluate((e, y) => (e.scrollTop = y), y); await page.waitForTimeout(40); if (y % 6000 === 0) most = Math.max(most, await held()); }
+  await expect.poll(shown).toBe(true); await page.waitForTimeout(300); most = Math.max(most, await held());
+  expect(most).toBeLessThan(150); expect(await v.evaluate(e => e.scrollHeight)).toBe(tall); // and nothing moves
+  await v.evaluate(e => (e.scrollTop = 0)); await expect.poll(shown).toBe(true); // straight back to the top, pictures and all
+  await expect(page.locator(".sgrid button").first()).toContainText("Moogle 0"); await page.locator(".sgrid button").first().click(); await expect(page.locator("#eTitle")).toHaveText("Moogle 0");
+});
