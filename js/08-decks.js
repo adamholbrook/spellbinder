@@ -124,7 +124,7 @@ function cleanDeck(d) {
     kind: "deck",
     name: String(d.name || "Untitled deck").slice(0, 40),
     cols: (d.cols || []).filter(c => CNAME[c]),
-    theme: String(d.theme || "").slice(0, 30),
+    theme: String(d.theme || "").slice(0, 60),
     size: d.size === 40 ? 40 : d.size === 100 ? 100 : 60,
     lands: L,
     updated: +d.updated || 0,
@@ -301,18 +301,29 @@ function fillTiles() {
     .finally(() => (tilesAsked = false));
 }
 const msym = c => `<img class="msym" src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${CNAME[c]}">`;
-const themeHit = (c, t) => {
-  if (!t) return false;
-  const w = t.toLowerCase().replace(/s$/, "");
-  return (
-    c.type.toLowerCase().includes(w) ||
-    (c.kw || []).some(k => k.toLowerCase() === t.toLowerCase() || k.toLowerCase() === w) ||
-    c.name.toLowerCase().includes(w)
-  );
-};
 function whyOf(c, t) {
-  if (themeHit(c, t))
-    return `${/\bCreature\b/.test(c.type) && c.type.toLowerCase().includes(t.toLowerCase().replace(/s$/, "")) ? t.replace(/s?$/, "")[0].toUpperCase() + t.replace(/s?$/, "").slice(1) : "Fits the " + t + " theme"}${(c.kw || []).length ? " · " + c.kw.slice(0, 2).join(", ").toLowerCase() : ""}`;
+  const kws = (c.kw || []).slice(0, 2).join(", ").toLowerCase();
+  let say = "";
+  for (const k of t ? planOf(t) : []) {
+    const h = half(c, k);
+    if (!h.m && !h.p) continue;
+    if (k[0] === "@") {
+      const T = k.slice(1);
+      if (h.m && /\bCreature\b/.test(c.type))
+        return `${T}${h.p ? ` that helps your ${tribes(T)}` : ""}${(c.roles || []).length && c.job ? " · " + c.job : kws ? " · " + kws : ""}`.slice(
+          0,
+          80
+        );
+      say = h.p ? `Helps your ${tribes(T)}` : `Makes ${tribes(T)}`;
+    } else if (THEMES[k]) say = THEMES[k].tag[h.p ? 1 : 0];
+    else if (k[0] === "~") return `Fits the ${t} theme${kws ? " · " + kws : ""}`;
+    if (say) break;
+  }
+  const what = whatOf(c);
+  return say ? (say.length + what.length < 76 ? `${say} · ${what}` : say) : what;
+}
+/* what a card is for when it isn't there for the theme */
+function whatOf(c) {
   const r = c.roles || [];
   /* cards fetched since the classifier was rewritten carry a plain description of what they do */
   if (c.job) {
@@ -331,111 +342,6 @@ function whyOf(c, t) {
         ? "Big finisher"
         : "Solid creature for the middle of the game";
   return "Useful spell in your colours";
-}
-function buildDeck(cols, theme, size, src = { own: true }) {
-  const SP = sourcePool(src),
-    P = [...SP.values()].filter(x => !isLand(x.it.card)),
-    t = theme.trim();
-  if (!cols.length) {
-    const sc = {};
-    /* with only "cards I don't own" on, there's nothing to judge from but what you already have */
-    for (const x of P.length ? P : [...pool().values()].filter(x => !isLand(x.it.card)))
-      for (const c of x.it.card.colors) sc[c] = (sc[c] || 0) + (themeHit(x.it.card, t) ? 4 : 1) * Math.min(4, x.owned);
-    cols = Object.entries(sc)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 2)
-      .map(([c]) => c)
-      .sort((a, b) => "WUBRG".indexOf(a) - "WUBRG".indexOf(b));
-  }
-  const landN = size === 40 ? 17 : 24,
-    spellN = size - landN,
-    cand = P.filter(x => fits(x.it.card, cols));
-  const score = x => {
-    const c = x.it.card,
-      r = c.roles || [];
-    let s = 0;
-    if (themeHit(c, t)) s += 6;
-    if (r.includes("removal")) s += 3;
-    if (r.includes("draw")) s += 1.5;
-    if (r.includes("ramp")) s += 1;
-    if (r.includes("counter")) s += 0.8;
-    if (/\bCreature\b/.test(c.type)) s += 1.2;
-    s += { mythic: 0.8, rare: 0.6, uncommon: 0.3 }[c.rarity] || 0;
-    s += Math.min(1, (calc(x.it).value || 0) / 10);
-    if (c.cmc > 5) s -= (c.cmc - 5) * 0.8;
-    if (!c.colors.length) s -= 0.3;
-    if (cols.length && c.colors.length && c.colors.every(k => cols.includes(k))) s += 0.3;
-    return s;
-  };
-  cand.sort((a, b) => score(b) - score(a));
-  const cap = size === 40 ? { 0: 2, 1: 4, 2: 6, 3: 5, 4: 4, 5: 2, 6: 2 } : { 0: 2, 1: 6, 2: 9, 3: 8, 4: 6, 5: 3, 6: 3 },
-    bin = c => Math.min(6, Math.round(c.cmc || 0)),
-    used = {},
-    out = [];
-  let n = 0;
-  const per = size === 40 ? 3 : 4,
-    take = (x, relax) => {
-      const c = x.it.card,
-        b = bin(c),
-        have = out.find(o => o.name === x.name);
-      let k = have ? have.n : 0;
-      while (n < spellN && k < Math.min(per, x.owned) && (relax || (used[b] || 0) < cap[b])) {
-        k++;
-        n++;
-        used[b] = (used[b] || 0) + 1;
-      }
-      if (k && !have) out.push({ name: x.name, cid: c.id, n: k, why: whyOf(c, t) });
-      else if (have) have.n = k;
-    };
-  for (const x of cand) {
-    if (n >= spellN) break;
-    take(x, false);
-  }
-  for (const x of cand) {
-    if (n >= spellN) break;
-    take(x, true);
-  }
-  const pips = {};
-  for (const o of out) {
-    const x = P.find(p => p.name === o.name);
-    for (const c of x.it.card.colors) pips[c] = (pips[c] || 0) + o.n;
-  }
-  const lc = cols.length ? cols : Object.keys(pips).slice(0, 2);
-  let nb = 0;
-  if (lc.length > 1)
-    for (const x of [...SP.values()]
-      .filter(x => landFits(x.it.card, lc))
-      .sort((a, b) => b.it.card.pm.length - a.it.card.pm.length)) {
-      const k = Math.min(per, x.owned, Math.floor(landN / 2) - nb);
-      if (k <= 0) break;
-      out.push({ name: x.name, cid: x.it.card.id, n: k, why: landWhy(x.it.card) });
-      nb += k;
-    }
-  const tot = lc.reduce((a, c) => a + (pips[c] || 1), 0) || 1,
-    lands = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-  let left = landN - nb;
-  const basicN = left;
-  lc.forEach((c, i) => {
-    const k = i === lc.length - 1 ? left : Math.round((basicN * (pips[c] || 1)) / tot);
-    lands[c] = k;
-    left -= k;
-  });
-  if (!lc.length) lands.G = landN;
-  const nm = t
-    ? `${lc.map(c => CNAME[c]).join("-")} ${t[0].toUpperCase() + t.slice(1)}`
-    : `${lc.map(c => CNAME[c]).join("-") || "Colourless"} deck`;
-  return {
-    id: "deck:" + uid(),
-    kind: "deck",
-    name: nm.trim().slice(0, 40),
-    cols: lc,
-    theme: t,
-    size,
-    lands,
-    cards: out,
-    updated: 0,
-    fresh: true,
-  };
 }
 function deckInfo(d, P = pool()) {
   const rows = d.cards.map(o => {
@@ -595,13 +501,15 @@ const recordHtml = d => {
 function drawDeck() {
   const v = $("deckView"),
     d = DK;
+  if (!d && DKPAGE) return drawDeckPage();
+  delete v.dataset.page;
   const ph = isPhone();
   $("dkTitle").textContent = d ? "Deck" : "Decks";
   $("deckDlg").classList.toggle("indeck", !!d);
   if (!d) saveBar();
   $("dkBack").hidden = !d; // the way back to all your decks sits in the header, above the title
   $("dkBack").dataset.arm = "";
-  $("dkBack").textContent = "‹ Decks";
+  $("dkBack").textContent = backTo();
   if (!d) {
     v.dataset.deck = ""; // reopening a deck starts fresh: picker shut, search empty
     DKART = false;
@@ -617,19 +525,20 @@ function drawDeck() {
         drawDeck();
       };
     }
-    v.innerHTML = `<div class="dmake"><div class="dbuild"><h3 style="margin:0;font-family:var(--disp)">Build a deck</h3>
-      <div><div class="meta" style="margin-bottom:6px">Colours (leave all off and it picks your best two)</div><div class="pips">${"WUBRG"
+    v.innerHTML = `<div class="dmake">${waysHtml()}<div class="dbuild"><h3 style="margin:0;font-family:var(--disp)">Build a deck</h3>
+      <label>What do you want to play?<input id="dkTheme" maxlength="120" value="${esc(dkForm.theme)}" placeholder="${ph ? "a black vampire deck…" : "a black vampire deck, lifelink, fast red goblins, something around a favourite card…"}" autocomplete="off" enterkeyhint="go"></label>
+      <p class="asksays" id="dkSays" aria-live="polite" hidden></p>
+      <div><div class="meta" style="margin-bottom:6px">Colours (leave all off and it picks your best)</div><div class="pips">${"WUBRG"
         .split("")
         .map(
           c =>
             `<button type="button" class="pip ${c}" data-pc="${c}" aria-pressed="${dkForm.cols.includes(c)}" title="${CNAME[c]}">${c}</button>`
         )
         .join("")}</div></div>
-      <label>Theme (optional)<input id="dkTheme" maxlength="30" value="${esc(dkForm.theme)}" placeholder="angels, elves, flying, lifelink…"></label>
       <div class="row"><select id="dkSize" style="width:auto" aria-label="Deck size"><option value="60"${dkForm.size === 60 ? " selected" : ""}>60 cards (normal)</option><option value="40"${dkForm.size === 40 ? " selected" : ""}>40 cards (quick games)</option></select></div>
       <div><div class="meta" style="margin-bottom:6px">Use cards from (any mix)</div>${srcToggles()}</div>
       <div class="row"><button type="button" class="primary" id="dkGo"${srcOk() ? "" : " disabled"}>Build deck</button></div>
-      <p class="meta" style="margin:0">Your collection and wishlist are picked from together, best cards first, up to the number you own or want. Cards you don't own only fill what's left, cheapest first. Anything you'd need to get is greyed out, and wishlist cards are marked ⭐. Basic lands are added for you. Kitchen-table rules: no format checks.</p></div>
+      <p class="meta" style="margin:0">Say it however you like, or leave it blank for your strongest deck. It looks for cards that work together, then adds removal, card draw and a sensible spread of costs, never more copies than you own or want. Cards you don't own only fill what's left, cheapest first. Anything you'd need to get is greyed out, and wishlist cards are marked ⭐. Basic lands are added for you. Kitchen-table rules: no format checks.</p></div>
       <div class="dbuild dblank"><div><h3 style="margin:0;font-family:var(--disp)">Start from scratch</h3><p class="meta" style="margin:4px 0 0">An empty deck you fill yourself, from your collection or any card. Colours picked above narrow the suggestions; leave them off and it follows whatever you add.</p></div><button type="button" id="dkBlank">Start a blank deck</button></div>
       <details class="dimport"${dkImpOpen ? " open" : ""}><summary>Type in a deck you've built, or import one</summary>
         <p class="meta">Type one card per line, like <b>4 Lightning Bolt</b> (add a set and number for an exact printing: <b>1 Swamp (dmu) 269</b>). Or paste an export: Archidekt and Moxfield (Export → Text) or Arena (Export). A "Sideboard" line, or an Archidekt sideboard or maybeboard, becomes the deck's sideboard.</p>
@@ -637,7 +546,7 @@ function drawDeck() {
         <textarea id="dkImpText" rows="8" aria-label="Deck list" placeholder="4 Lightning Bolt&#10;2 Serra Angel&#10;1 Sol Ring (cmm) 400&#10;10 Mountain&#10;…"></textarea>
         <label style="display:flex;gap:8px;align-items:baseline;margin:8px 0"><input type="checkbox" id="dkImpMine" style="width:auto"><span>These are my cards: add them to my collection too <span class="meta">(only copies you don't already have; basic lands are left out)</span></span></label>
         <div class="row"><button type="button" class="primary" id="dkImpGo">Import deck</button><span class="meta" id="dkImpMsg"></span></div></details></div>
-      <div class="dmine">
+      <div class="dmine">${ph && !making ? waysHtml(true) : ""}
       ${D.err === "setup" ? '<p class="meta">Saving decks to your account needs games.sql (the same one as the game log).</p>' : ""}
       <div class="dmhead"><h3 style="font-family:var(--disp);margin:0">Your decks</h3>${
         D.loaded && D.list.length > 1
@@ -660,6 +569,7 @@ function drawDeck() {
           const c = b.dataset.pc;
           dkForm.cols = dkForm.cols.includes(c) ? dkForm.cols.filter(x => x !== c) : [...dkForm.cols, c];
           b.setAttribute("aria-pressed", dkForm.cols.includes(c));
+          drawSays();
         })
     );
     v.querySelector(".dimport").ontoggle = e => (dkImpOpen = e.target.open);
@@ -697,8 +607,17 @@ function drawDeck() {
         const tiles = new Map([...v.querySelectorAll(".dmine .dcard[data-open]")].map(b => [b.dataset.open, b]));
         for (const d of sortDecks(D.list)) if (tiles.has(d.id)) $("dkNew").parentElement.append(tiles.get(d.id)); // moved, not redrawn
       };
-    $("dkTheme").oninput = e => (dkForm.theme = e.target.value);
-    $("dkSize").onchange = e => (dkForm.size = +e.target.value);
+    $("dkTheme").oninput = heardAsk;
+    $("dkTheme").onkeydown = e => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      e.preventDefault();
+      if (!$("dkGo").disabled) $("dkGo").click();
+    };
+    $("dkSize").onchange = e => {
+      dkForm.size = +e.target.value;
+      drawSays();
+    };
+    drawSays();
     if ($("dkNew"))
       $("dkNew").onclick = () => {
         if (!ph || !D.list.length) return $("dkBlank").click();
@@ -712,7 +631,7 @@ function drawDeck() {
         kind: "deck",
         name: "New deck",
         cols: dkForm.cols.slice(),
-        theme: dkForm.theme.replace(/[^A-Za-z' -]/g, "").trim(),
+        theme: readAsk(dkForm.theme).theme,
         size: dkForm.size,
         lands: { W: 0, U: 0, B: 0, R: 0, G: 0 },
         cards: [],
@@ -733,7 +652,7 @@ function drawDeck() {
       if (!dkForm.cols.length && ![...sourcePool(dkSrc).values(), ...pool().values()].some(x => !isLand(x.it.card)))
         return toast("Pick a colour or two first, so there's something to go on.");
       b.disabled = true;
-      const nd = buildDeck(dkForm.cols, dkForm.theme.replace(/[^A-Za-z' -]/g, "").trim(), dkForm.size, dkSrc);
+      const nd = buildAsk(dkForm, dkSrc);
       nd.dirty = true;
       if (dkSrc.any) {
         b.textContent = "Building…";
@@ -769,12 +688,15 @@ function drawDeck() {
     ch = saved && unsaved(d),
     P = pool(),
     NE = deckNeeds(d);
-  const lrow = r =>
-      dRow(
+  const lrow = r => {
+      const k = "d:" + d.cards.findIndex(c => c.name === r.name);
+      if (DKSWAP && !(r.c && isLand(r.c)) && r.why !== "Commander") return swapRow(d, r, k);
+      return dRow(
         r,
         `<span class="qc"><button type="button" data-dq="${esc(r.name)}" data-d="-1" aria-label="One fewer">−</button><span>${r.n}</span><button type="button" data-dq="${esc(r.name)}" data-d="1" aria-label="One more"${r.n < maxCopies(d, r.c) ? "" : " disabled"}>+</button><button type="button" class="tos" data-dside="${esc(r.name)}" title="Move one copy to the sideboard (it stays in the deck list)" aria-label="Move one ${esc(r.name)} to the sideboard">Sideboard</button></span>`,
-        "d:" + d.cards.findIndex(c => c.name === r.name)
-      ),
+        k
+      );
+    },
     sec = (title, rows) =>
       rows.length
         ? `<div class="dsec"><h3>${title} <span class="meta">(${rows.reduce((a, r) => a + r.n, 0)})</span></h3>${rows.map(lrow).join("")}</div>`
@@ -820,6 +742,8 @@ function drawDeck() {
     DKQ = ""; // a different deck starts with an empty search
     DKART = false;
     DKHIST = false;
+    DKSWAP = "";
+    if (DKUNDO?.id !== d.id) DKUNDO = null;
     HV = null;
     DKT = "cards";
     for (const k in dkScroll) delete dkScroll[k];
@@ -849,8 +773,9 @@ function drawDeck() {
         )}<tr><td>Removal</td><td style="text-align:right">${I.rem}</td></tr><tr><td>Card draw</td><td style="text-align:right">${I.draw}</td></tr><tr><td>Ramp</td><td style="text-align:right">${I.ramp}</td></tr><tr><td>Average mana value</td><td style="text-align:right">${I.avg.toFixed(1)}</td></tr></table></div>
       <div class="dtips"><div class="meta">Tips</div><div id="dkTips">${tipsHtml(d, I)}</div></div></div>
     ${ph ? deckNumbers(d, I, dear, NE) : ""}
+    ${adjustHtml(d, I)}
     <div class="dlistpart dt-cards">${
-      DKV === "curve"
+      DKV === "curve" && !DKSWAP
         ? `${!ph && I.rows.length ? `<div class="dworthbar">${worthTxt}</div>` : ""}${curveView(d, I, P)}` // a phone has it in the banner
         : `${worthBar}${DKSORT === "value" ? sec("Cards by value", byVal) : `${sec("Creatures", cre)}${sec("Spells", sp)}`}
     <div class="dsec dlands"><h3>${DKSORT === "value" ? "Basic lands" : "Lands"} <span class="meta">(${DKSORT === "value" ? Object.values(d.lands).reduce((a, b) => a + b, 0) : I.lands})</span></h3>${DKSORT === "value" ? "" : I.lrows.map(lrow).join("")}${"WUBRG"
@@ -1021,7 +946,7 @@ function drawDeck() {
       setTimeout(() => {
         if (!b.isConnected) return;
         b.dataset.arm = "";
-        b.textContent = "‹ Decks";
+        b.textContent = backTo();
       }, 3000);
       return;
     }
@@ -1291,15 +1216,11 @@ async function loadUpgrades(d) {
      so upgrades never queue up Scryfall calls in front of things you click */
   const ci = (d.cols.join("") || "c").toLowerCase(),
     base = `id<=${ci} -t:land game:paper usd<=4 `,
-    t = d.theme
-      .toLowerCase()
-      .replace(/[^a-z' -]/g, "")
-      .trim(),
-    w = t.replace(/s$/, "");
+    t = planQuery(planOf(d.theme));
   let web = [];
   try {
     const qs = [
-      t ? base + `(t:"${w}" or kw:"${t}" or o:"${w}")` : needRem ? base + "otag:removal" : base + "t:creature",
+      t ? base + `(${t})` : needRem ? base + "otag:removal" : base + "t:creature",
       needEarly ? base + "t:creature cmc<=2" : "",
     ].filter(Boolean);
     for (const q of qs) {
@@ -1373,14 +1294,12 @@ function fillFrom(d, src) {
   if (need <= 0) return 0;
   const per = maxCopies(d, null),
     inD = new Set(d.cards.map(c => fname(c.name)));
-  const cand = [...sourcePool(src).values()]
-    .filter(x => !inD.has(fname(x.name)) && !isLand(x.it.card) && fits(x.it.card, d.cols))
-    .sort(
-      (a, b) =>
-        themeHit(b.it.card, d.theme) - themeHit(a.it.card, d.theme) ||
-        (b.it.card.roles || []).length - (a.it.card.roles || []).length ||
-        (a.it.card.cmc || 0) - (b.it.card.cmc || 0)
-    );
+  const plan = planOf(d.theme),
+    cand = [...sourcePool(src).values()]
+      .filter(x => !inD.has(fname(x.name)) && !isLand(x.it.card) && fits(x.it.card, d.cols))
+      .map(x => [x, fitVal(sizeUp(x, plan))])
+      .sort((a, b) => b[1] - a[1])
+      .map(([x]) => x);
   let added = 0;
   for (const x of cand) {
     if (need <= 0) break;
@@ -1396,15 +1315,9 @@ async function fillAny(d) {
   let need = d.size - I.total;
   if (need <= 0) return 0;
   const ci = (d.cols.join("") || "c").toLowerCase(),
-    t = d.theme
-      .toLowerCase()
-      .replace(/[^a-z' -]/g, "")
-      .trim(),
-    w = t.replace(/s$/, "");
+    t = planQuery(planOf(d.theme));
   const base = `id<=${ci} -t:land game:paper usd<=1 `,
-    { list } = await sfList(
-      t ? [base + `(t:"${w}" or kw:"${t}" or o:"${w}")`, base + "t:creature"] : [base + "t:creature", base]
-    ),
+    { list } = await sfList(t ? [base + `(${t})`, base + "t:creature"] : [base + "t:creature", base]),
     inD = new Set(d.cards.map(c => fname(c.name))),
     ownd = new Set(own().map(i => fname(i.card.name)));
   const per = d.size === 100 ? 1 : 2,
@@ -1473,6 +1386,7 @@ $("deckView").addEventListener("click", async e => {
   const d = DK,
     ds = b.dataset;
   if (ds.dtab) return deckTab(ds.dtab);
+  if (deckHelp(b, ds, d)) return;
   if (b.closest("#dkMenu") && b.id !== "dkDel") $("dkMenu").hidePopover();
   if (ds.addgo) {
     $("deckView").querySelector(".dadd").scrollIntoView({ block: "start" });
@@ -1773,16 +1687,12 @@ async function sfList(qs) {
 async function loadWorth(d) {
   const box = $("dkWorth"),
     ci = (d.cols.join("") || "c").toLowerCase(),
-    t = d.theme
-      .toLowerCase()
-      .replace(/[^a-z' -]/g, "")
-      .trim(),
-    w = t.replace(/s$/, "");
+    t = planQuery(planOf(d.theme));
   const I = deckInfo(d),
     needRem = I.rem < (d.size === 40 ? 3 : 5),
     base = `id<=${ci} -t:land game:paper usd<=4 `;
   const qs = t
-    ? [base + `(t:"${w}" or kw:"${t}" or o:"${w}")`]
+    ? [base + `(${t})`]
     : needRem
       ? [
           base + "otag:removal",
@@ -1849,6 +1759,7 @@ $("deckBtn").onclick = async () => {
   }
   DK = null;
   DKNEW = false;
+  DKPAGE = "";
   $("deckDlg").showModal();
   drawDeck();
   await loadDecks();

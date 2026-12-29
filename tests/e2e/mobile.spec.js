@@ -670,3 +670,15 @@ test("scrolling right through a huge set doesn't hold on to every picture (an iP
   await v.evaluate(e => (e.scrollTop = 0)); await expect.poll(shown).toBe(true); // straight back to the top, pictures and all
   await expect(page.locator(".sgrid button").first()).toContainText("Moogle 0"); await page.locator(".sgrid button").first().click(); await expect(page.locator("#eTitle")).toHaveText("Moogle 0");
 });
+
+test("the deck builder's help fits a phone: ideas, your own AI and the change buttons", async ({ page }) => {
+  const cards = Array.from({ length: 40 }, (_, i) => sfCard({ name: `Lengthy Vampire Nobleman the ${i}th`, type: i % 6 ? "Creature — Vampire" : "Instant", colors: ["B"], cmc: 1 + (i % 5), oracle: i % 6 ? "Lifelink" : "Destroy target creature.", keywords: i % 6 ? ["Lifelink"] : [] }));
+  await world(page, { scryfall: new FakeScryfall({ cards }) }); await openApp(page, { items: cards.map(c => item(c, { qty: 2 })) });
+  const fits = async () => expect(await page.evaluate(() => { const v = $("deckView"); return v.scrollWidth - v.clientWidth; })).toBeLessThanOrEqual(0);
+  const full = () => expect.poll(() => page.evaluate(() => $("deckDlg").getBoundingClientRect().top)).toBeLessThan(5);
+  await page.locator("#deckBtn").tap(); await page.locator('[data-dpage="ideas"]').first().tap(); await expect(page.locator(".idea").first()).toBeVisible(); await fits(); await full();
+  await page.locator(".idea").first().tap(); await expect(page.locator(".dadj")).toBeVisible(); await fits(); await full();
+  await page.locator('[data-adj="rem"]').tap(); await expect(page.locator(".adjnote")).toBeVisible(); await page.locator("[data-swapon]").tap(); await page.locator("[data-swap]").first().tap(); await expect(page.locator(".swo").first()).toBeVisible(); await fits();
+  await page.locator("#dkBack").tap(); await expect(page.locator(".idea").first()).toBeVisible(); await page.locator("#dkBack").tap();
+  await page.locator('[data-dpage="ai"]').tap(); await expect(page.locator("#aiCopy")).toBeEnabled(); await fits(); await full();
+});

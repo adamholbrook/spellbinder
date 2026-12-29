@@ -1,0 +1,144 @@
+// The deck builder's brain: reading what cards do, building a plan with both halves, ideas, your own AI, and tap-to-change.
+const { test, expect } = require("@playwright/test");
+const { world, openApp, FakeScryfall } = require("../helpers/world");
+const { sfCard, item } = require("../helpers/cards");
+
+/* A collection where a lifelink deck exists but isn't obvious: plenty of cards that gain life, a few that reward it, and
+   shinier cards that have nothing to do with it. Real wording, because the wording is what's being read. */
+const many = (n, f) => Array.from({ length: n }, (_, i) => sfCard(f(i)));
+const cards = () => [
+  ...many(8, i => ({ name: `Bloodbond Bat ${i}`, type: "Creature — Vampire Bat", colors: ["B"], cmc: 1 + (i % 4), cost: "{1}{B}", keywords: ["Flying", "Lifelink"], oracle: "Flying, lifelink" })),
+  ...many(3, i => ({ name: `Pridemate ${i}`, type: "Creature — Vampire Soldier", colors: ["B"], cmc: 2, cost: "{1}{B}", oracle: `Whenever you gain life, put a +1/+1 counter on Pridemate ${i}.` })),
+  sfCard({ name: "Blood Lord", type: "Creature — Vampire Knight", colors: ["B"], cmc: 4, cost: "{2}{B}{B}", rarity: "rare", oracle: "Other Vampires you control get +1/+1." }),
+  ...many(4, i => ({ name: `Murder ${i}`, type: "Instant", colors: ["B"], cmc: 3, cost: "{1}{B}{B}", oracle: "Destroy target creature." })),
+  ...many(10, i => ({ name: `Shiny Ogre ${i}`, type: "Creature — Ogre", colors: ["B"], cmc: 2 + (i % 4), cost: "{2}{B}", rarity: "mythic", eur: 20, oracle: "" })),
+  ...many(8, i => ({ name: `Hill Goblin ${i}`, type: "Creature — Goblin", colors: ["R"], cmc: 1 + (i % 4), cost: "{1}{R}", keywords: ["Haste"], oracle: "Haste" })),
+  sfCard({ name: "Goblin Chief", type: "Creature — Goblin", colors: ["R"], cmc: 3, cost: "{2}{R}", oracle: "Other Goblins you control get +1/+1 and have haste." }),
+  ...many(4, i => ({ name: `Bolt ${i}`, type: "Instant", colors: ["R"], cmc: 1, cost: "{R}", oracle: `Bolt ${i} deals 3 damage to any target.` })),
+];
+/* saved before the app knew how to read cards for themes, so opening it also proves they're fetched again */
+const start = async (page, o = {}) => {
+  const c = cards(),
+    items = c.map(x => { const it = item(x, { qty: 2 }); delete it.card.syn; it.card.rv = 5; return it; });
+  const w = await world(page, { scryfall: new FakeScryfall({ cards: [...c, sfCard({ name: "Not Mine", type: "Creature — Vampire", colors: ["B"] }), sfCard({ name: "Swamp", type: "Basic Land — Swamp", colors: [] })] }) });
+  await openApp(page, { items, ...o });
+  await page.waitForFunction(() => S.items.length && S.items.every(i => i.card.rv === ROLE_V && i.card.syn));
+  await page.click("#deckBtn");
+  return w;
+};
+const deck = page => page.evaluate(() => ({ ...DK, n: deckInfo(DK).total, names: DK.cards.flatMap(c => Array(c.n).fill(c.name)) }));
+
+test("reads what a card does from its rules text, not from its name or its reminder text", async ({ page }) => {
+  await world(page, {}); await openApp(page);
+  const syn = (oracle_text, o = {}) => page.evaluate(c => synOf(c), { name: "Some Card", type_line: "Creature — Human", oracle_text, ...o });
+  expect(await syn("Whenever you gain life, draw a card.")).toEqual(["life*"]);
+  expect(await syn("When Some Card enters, you gain 3 life.")).toEqual(expect.arrayContaining(["life+", "blink*"]));
+  expect(await syn("Other Elves you control get +1/+1.")).toEqual(["@Elf*"]);
+  expect(await syn("Create two 1/1 black Rat creature tokens.")).toEqual(expect.arrayContaining(["tokens+", "@Rat+"]));
+  expect(await syn("Destroy target Vampire.")).toEqual([]); // hates them, doesn't help them
+  expect(await syn("Deathtouch (If you gain life, this reminder isn't what it does.)")).toEqual([]);
+  expect(await syn("Whenever another creature dies, you lose 1 life.")).toEqual(["sac*"]);
+  expect(await syn("Return target creature to its owner's hand.")).toEqual([]); // bouncing theirs isn't blinking yours
+  expect(await syn("As Some Card enters, choose a creature type. Creatures of the chosen type get +1/+1.")).toContain("@*");
+  expect(await syn("Vampire Lore gets it wrong: Vampire Lore has flying.", { name: "Vampire Lore" })).toEqual([]); // its own name
+});
+
+test("understands a request in plain words, shows what it heard, and builds it", async ({ page }) => {
+  await start(page);
+  await page.locator("#dkTheme").pressSequentially("from my cards can you help me build a black vampire deck");
+  await expect(page.locator("#dkSays")).toHaveText("I'll build: Black · Vampires · 60 cards");
+  await expect(page.locator('[data-pc="B"]')).toHaveAttribute("aria-pressed", "true");
+  await page.fill("#dkTheme", "a quick 40 card red goblin deck, no blue");
+  await expect(page.locator("#dkSays")).toContainText("Red · Goblins · fast · no blue · 40 cards");
+  await expect(page.locator('[data-pc="B"]')).toHaveAttribute("aria-pressed", "false"); await expect(page.locator("#dkSize")).toHaveValue("40");
+  await page.fill("#dkTheme", "vampires with flumph"); await expect(page.locator("#dkSays")).toContainText("I don't know “flumph”");
+  await page.fill("#dkTheme", "a deck around blood lord"); await expect(page.locator("#dkSays")).toContainText("built around Blood Lord");
+  await page.press("#dkTheme", "Enter"); await expect(page.locator("#dkName")).toBeVisible();
+  const d = await deck(page); expect(d.names).toContain("Blood Lord"); expect(d.cols).toEqual(["B"]);
+});
+
+for (const [say, c, p, k] of [
+  ["white elves", "W", "@Elf", 60], ["something orzhov with lifelink", "WB", "life", 60], ["Hey, could you make me a really good dragon deck please?", "", "@Dragon", 60],
+  ["big green monsters", "G", "ramp", 60], ["+1/+1 counters", "", "counters", 60], ["ub zombies", "UB", "@Zombie", 60], ["blue wizards and spells", "U", "spells,@Wizard", 60], ["fairies or mice", "", "@Faerie,@Mouse", 60],
+]) test(`asking for "${say}"`, async ({ page }) => {
+  await world(page, {}); await openApp(page);
+  const a = await page.evaluate(s => readAsk(s), say); expect([a.cols.join(""), a.plan.join(","), a.odd]).toEqual([c, p, []]);
+});
+
+test("a lifelink deck has cards that gain life and the cards that reward it, ahead of shinier ones", async ({ page }) => {
+  await start(page); await page.fill("#dkTheme", "lifelink"); await page.click('[data-pc="B"]'); await page.selectOption("#dkSize", "40"); await page.click("#dkGo");
+  const d = await deck(page), n = re => d.names.filter(x => re.test(x)).length;
+  expect(d.n).toBe(40); expect(n(/Bat/)).toBeGreaterThan(8); expect(n(/Pridemate/)).toBeGreaterThan(3); expect(n(/Murder/)).toBeGreaterThan(1);
+  expect(n(/Ogre/)).toBeLessThan(n(/Pridemate/)); // worth £20 each, and no use here
+  await expect(page.locator(".drow", { hasText: "Pridemate 0" })).toContainText("Better when you gain life");
+});
+
+test("a fast deck still comes out at exactly the right size", async ({ page }) => {
+  await start(page);
+  for (const [t, n] of [["a fast deck", "40"], ["vampires", "40"]]) {
+    await page.fill("#dkTheme", t); await page.selectOption("#dkSize", n); await page.click("#dkGo"); expect((await deck(page)).n).toBe(+n); await page.click("#dkBack");
+  }
+});
+
+test("What can I build? finds the decks in your cards; open one, come back, and save it", async ({ page }) => {
+  await start(page); await page.click('[data-dpage="ideas"]'); await expect(page.locator("#dkTitle")).toHaveText("What can I build?");
+  await page.click('[data-idsize="40"]'); const ideas = page.locator(".idea"); await expect(ideas.first()).toBeVisible();
+  const black = ideas.filter({ hasText: /Vampires|Life gain/ }).first(); await expect(black).toContainText(/\d+ (Vampires|cards that gain you life),/); await expect(ideas.filter({ hasText: "Goblins" })).toHaveCount(1);
+  const names = await page.locator(".idn").allTextContents(); expect(new Set(names).size).toBe(names.length);
+  await black.click(); await expect(page.locator("#dkBack")).toHaveText("‹ Ideas");
+  const d = await deck(page); expect(d.n).toBe(40); expect(await page.evaluate(() => deckNeeds(DK).n)).toBe(0); // only cards you own
+  await page.click("#dkBack"); await expect(ideas.filter({ hasText: "Goblins" })).toBeVisible(); await black.click();
+  await page.click("#dkSave"); await page.click("#dkBack"); await page.click("#dkBack"); await expect(page.locator(".dcard[data-open]")).toHaveCount(1);
+});
+
+test("too few cards for a deck says so and what to do about it", async ({ page }) => {
+  await world(page, {}); await openApp(page, { items: [item(sfCard({ name: "Lonely" }))] }); await page.click("#deckBtn"); await page.click('[data-dpage="ideas"]');
+  await expect(page.locator(".idnone")).toContainText("Not quite enough cards");
+});
+
+test("your own AI: copies your cards with what they do, and turns its answer back into a deck", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await start(page); await page.fill("#dkTheme", "a black vampire deck"); await page.click('[data-dpage="ai"]');
+  await expect(page.locator("#aiWant")).toHaveValue("a black vampire deck"); await expect(page.locator("#aiInfo")).toContainText("Ready: 26 different cards"); // black ones only
+  await page.click("#aiCopy"); await expect(page.locator("#aiCopy")).toHaveText("✓ Copied");
+  const t = await page.evaluate(() => navigator.clipboard.readText());
+  expect(t).toContain("What I want: a black vampire deck"); expect(t).toContain("2 Blood Lord | {2}{B}{B} | Creature - Vampire Knight | Other Vampires you control get +1/+1."); expect(t).not.toContain("Goblin");
+  await page.fill("#aiBack", "Great choice! Here's your deck:\n\n```\nDeck: Night Shift\n2 Blood Lord\n2x Bloodbond Bat 0\n2 Pridemate 1\n1 Not Mine\n1 Totally Invented Card\n17 Swamp\n```\nWant me to tweak it?");
+  await page.click("#aiGo"); await expect(page.locator("#dkName")).toHaveValue("Night Shift");
+  const d = await deck(page); expect(d.lands.B).toBe(17); expect(d.names.sort()).toEqual(["Blood Lord", "Blood Lord", "Bloodbond Bat 0", "Bloodbond Bat 0", "Not Mine", "Pridemate 1", "Pridemate 1"]);
+  await expect(page.locator("#toast")).toContainText("1 of them not yours yet"); await expect(page.locator("#toast")).toContainText("No such card: Totally Invented Card");
+  await expect(page.locator(".drow.need")).toHaveCount(1);
+});
+
+test("an AI's answer is read however it's laid out", async ({ page }) => {
+  await start(page); const read = t => page.evaluate(t => readAnswer(t).list, t);
+  const want = ["2 Blood Lord", "1 Murder 0", "2 Pridemate 1", "10 Swamp"];
+  expect(await read("**Creatures (4)**\n* 2x **Blood Lord** – boosts the team\n* 2 *Pridemate 1* (2 mana)\n\n**Removal**\n- 1 Murder 0: kills things\n\n**Lands**\n- 10 Swamp\n\nIn 2 turns you'll be ahead.").then(l => l.sort())).toEqual(want.slice().sort());
+  expect(await read("| Qty | Card | Why |\n|---|---|---|\n| 2 | Blood Lord | lord |\n| 1 | Murder 0 | removal |\n| 2 | Pridemate 1 | grows |\n| 10 | Swamp | |")).toEqual(want);
+  expect(await read("1. 2x Blood Lord\n2. 1x Murder 0\n3. 2x Pridemate 1\n4. 10x Swamp\n\nThe 2 Blood Lord copies are your best cards.")).toEqual(want);
+  expect(await read("Blood Lord x2\nMurder 0 x1\nPridemate 1 (2)\nSwamp x10")).toEqual(want);
+  expect(await read("What sort of deck do you like? I have 3 ideas for you.")).toEqual([]);
+});
+
+test("give a deck more of something: the weakest cards make way, the size stays put, and Undo puts it back", async ({ page }) => {
+  await start(page); await page.fill("#dkTheme", "black vampires"); await page.selectOption("#dkSize", "40"); await page.click("#dkGo");
+  await page.evaluate(() => { DK.cards = DK.cards.filter(c => !/Murder [12]/.test(c.name)); const n = 40 - deckInfo(DK).total; DK.lands.B += n; drawDeck(); });
+  const was = await deck(page), rem = d => d.names.filter(x => /Murder/.test(x)).length;
+  await page.click('[data-adj="rem"]'); const now = await deck(page);
+  expect(now.n).toBe(40); expect(rem(now)).toBe(rem(was) + 3); await expect(page.locator(".adjnote")).toContainText("In: "); await expect(page.locator(".adjnote")).toContainText("Out: ");
+  expect(now.names.filter(x => /Bat|Pridemate|Lord/.test(x)).length).toBeGreaterThanOrEqual(was.names.filter(x => /Bat|Pridemate|Lord/.test(x)).length - 3);
+  await page.click("[data-undo]"); expect((await deck(page)).names).toEqual(was.names); await expect(page.locator(".adjnote")).toHaveCount(0);
+  for (let i = 0; i < 4; i++) await page.click('[data-adj="rem"]');
+  await expect(page.locator(".adjnote")).toContainText("no more removal"); const end = await deck(page); expect(end.n).toBe(40);
+  for (const c of end.cards) expect(c.n).toBeLessThanOrEqual(2); // never more than you own
+});
+
+test("swap one card for the nearest thing you own", async ({ page }) => {
+  await start(page); await page.fill("#dkTheme", "black vampires"); await page.selectOption("#dkSize", "40"); await page.click("#dkGo");
+  const was = await deck(page), out = was.cards.find(c => /Murder|Bat/.test(c.name)).name;
+  await page.click("[data-swapon]"); await page.click(`[data-swap="${out}"]`); const first = page.locator(".swo").first(), inn = await first.getAttribute("data-swapin");
+  expect(was.names).not.toContain(inn + "x"); await first.click();
+  const now = await deck(page); expect(now.n).toBe(40); expect(now.names).not.toContain(out); expect(now.names).toContain(inn);
+  await page.click("[data-undo]"); expect((await deck(page)).names.slice().sort()).toEqual(was.names.slice().sort());
+  await page.click("[data-swapon]"); await expect(page.locator("[data-swap]")).toHaveCount(0); await expect(page.locator(".drow [data-dq]").first()).toBeVisible();
+});

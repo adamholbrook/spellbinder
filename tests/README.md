@@ -48,6 +48,7 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 | `keywords.spec.js` | The Keywords tab: every keyword in the official rulebook explained, search, filters, and the ones on your own cards |
 | `shared-games.spec.js` | Picking friends as players, friends' games shown read-only, a game you both logged counted once, strangers' games never shown, and linking old games without changing anything else |
 | `collection-says.spec.js` | The collection summary adapts to size: "can I build a deck yet?" for new players, best decks, tribes and Commander options for big collections |
+| `builder.spec.js` | The builder's brain: what each card does read from its real wording, requests in plain words, decks with both halves of a theme, "What can I build?", taking your cards to your own AI and bringing its answer back, and changing or swapping cards with a tap |
 | `decks.spec.js` | The builder only uses cards you own unless asked, dual lands, suggestions, filling gaps with cards you don't own, the Curve view, and unowned cards surviving a reload |
 | `app.spec.js` | The installed app: opening offline (signed in with an expired sign-in too), saving changes offline and sending them later, plain offline messages, the service worker's install and updates, phones with a notch, and the install prompts |
 | `coach.spec.js` | Deck tips in order of importance, their odds checked against a published figure and a simulation, deck history (merging, going back, results per version), and Goldfish's Test me |
