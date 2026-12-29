@@ -79,3 +79,9 @@ test("opening a logged pack shows every card with its price, best first; cards o
   await tile("Plain Only").locator(".pkfin").click(); await expect(page.locator("#toast")).toContainText("only comes as a regular card");
   await page.click("#pkBack"); await expect(page.locator("#pkTitle")).toHaveText("Packs"); await expect(page.locator(".pkrow")).toHaveCount(1);
 });
+
+test("Packs has its own button along the top, as well as in Add a card", async ({ page }) => {
+  await shop(page); await openApp(page);
+  await expect(page.locator("#packsTop")).toBeHidden(); await page.click("#packsBtn"); await expect(page.locator("#pkTitle")).toHaveText("Packs"); await page.locator("#packDlg [data-close]").click();
+  await page.click("#addBtn"); await page.click("#packBtn"); await expect(page.locator("#pkTitle")).toHaveText("Packs");
+});

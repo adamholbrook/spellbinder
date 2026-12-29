@@ -138,7 +138,14 @@ function drawTabs() {
     if (b.id === on) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   /* what's behind an open tab can't be reached by accident, with a finger or a screen reader */
-  for (const el of [$("portfolio"), $("badgeBtn"), $("accBtn"), $("addBtn"), document.querySelector("footer")])
+  for (const el of [
+    $("portfolio"),
+    $("badgeBtn"),
+    $("packsTop"),
+    $("accBtn"),
+    $("addBtn"),
+    document.querySelector("footer"),
+  ])
     el.inert = !!d;
 }
 for (const id of TABS)

@@ -1120,17 +1120,20 @@ $("packDlg").addEventListener("close", () => {
   PN = PKV = PKG = null;
   queueBadges();
 });
-$("packBtn").onclick = () => {
-  if ($("addDlg").open) $("addDlg").close();
-  PN = PKV = PKG = null;
-  pkMax = 30;
-  $("packDlg").showModal();
-  if (!SETS) loadSets();
-  const had = PK.loaded;
-  drawPacks();
-  /* friends may have opened something since: show what we have, then catch up */
-  if (had && db && user)
-    loadPacks().then(() => {
-      if ($("packDlg").open && !PN && !PKV) drawPacks();
-    });
-};
+$("packBtn").onclick =
+  $("packsBtn").onclick =
+  $("packsTop").onclick =
+    () => {
+      if ($("addDlg").open) $("addDlg").close();
+      PN = PKV = PKG = null;
+      pkMax = 30;
+      $("packDlg").showModal();
+      if (!SETS) loadSets();
+      const had = PK.loaded;
+      drawPacks();
+      /* friends may have opened something since: show what we have, then catch up */
+      if (had && db && user)
+        loadPacks().then(() => {
+          if ($("packDlg").open && !PN && !PKV) drawPacks();
+        });
+    };

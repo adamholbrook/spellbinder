@@ -5139,6 +5139,7 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
   display: contents;
 }
 #cardsBtn,
+#packsTop,
 #fltBtn,
 .panes,
 .vchips {
@@ -5157,14 +5158,14 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
     padding-block: calc(12px + env(safe-area-inset-top)) calc(var(--tabh) + 96px);
   }
   header {
-    gap: 10px;
+    gap: 8px;
     flex-wrap: nowrap;
   }
   header .logo {
     flex: 1 1 auto;
     margin: 0;
     gap: 7px;
-    font-size: clamp(19px, 6.1vw, 25px);
+    font-size: clamp(16px, 5.6vw, 25px);
     white-space: nowrap;
   }
   header button {
@@ -5246,7 +5247,23 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
   #badgeBtn {
     height: 42px;
     border-radius: 21px;
-    padding: 0 14px;
+    padding: 0 12px;
+  }
+  #badgeBtn.nobdg #badgeN {
+    display: none;
+  }
+  /* Packs sits up here: a sixth tab would leave too little room for a thumb on each */
+  #tabs #packsBtn {
+    display: none;
+  }
+  #packsTop {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 18px;
   }
   #addBtn {
     position: fixed;
@@ -6140,4 +6157,26 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
 }
 .dworthbar:not(:has(.seg)) {
   margin-bottom: 12px;
+}
+/* the smallest phones: the top row closes up so everything still fits */
+@media (max-width: 345px) {
+  header {
+    gap: 5px;
+  }
+  header .logo {
+    font-size: 15px;
+    gap: 5px;
+  }
+  #badgeBtn {
+    padding: 0 9px;
+  }
+  #badgeBtn,
+  #packsTop,
+  #accBtn.in {
+    height: 40px;
+  }
+  #packsTop,
+  #accBtn.in {
+    width: 40px;
+  }
 }

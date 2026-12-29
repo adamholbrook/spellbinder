@@ -128,7 +128,8 @@ test("nothing on the computer's main screen is missing on a phone: every button,
   for (const p of ["value", "movers", "says"]) { await page.click(`[data-pane="${p}"]`); await look(); }
   await page.click("#fltBtn"); await look();
   for (const v of ["binder", "sets", "wish", "grid"]) { await page.click(`[data-vc="${v}"]`); await look(); }
-  const swapped = new Set(["mode", "view"]); // these two menus became the Cards / Binder / Sets / Wishlist buttons, tried just above
+  const swapped = new Set(["mode", "view", "packsBtn"]); // these two menus became the Cards / Binder / Sets / Wishlist buttons, tried just above; Packs moved up beside the badges
+  await expect(page.locator("#packsTop")).toBeVisible();
   expect([...full].filter(x => !got.has(x) && !swapped.has(x))).toEqual([]);
 });
 
@@ -609,4 +610,19 @@ test("everyone's pack totals are all on show on a phone, with nothing to swipe a
   await expect(rows.nth(0)).toContainText("No packs logged yet"); await expect(rows.nth(2)).toContainText("−£32.02"); await expect(rows.nth(2)).toContainText("1 pack · paid £38.75 · pulled £6.73 (at opening)"); await expect(rows.nth(2)).toContainText("Best pull: Godless Shrine");
   expect(await page.locator(".pkstats").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   for (const r of await rows.all()) { const b = await r.boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize().width); }
+});
+
+test("Packs opens from the top on a phone, the bar below keeps its five tabs, and the top fits even a small phone", async ({ page }) => {
+  await world(page, { supabase: new FakeSupabase({ profiles: [{ user_id: "u-me", name: "Adam" }] }) }); await openApp(page); await signIn(page);
+  await expect(page.locator("#tabs button:visible")).toHaveText(["Cards", "Decks", "Play", "Game log", "Friends"]);
+  for (const width of [390, 360, 320]) for (const badges of [0, 128]) {
+    await page.evaluate(n => { $("badgeN").textContent = n || "Badges"; $("badgeBtn").classList.toggle("nobdg", !n); }, badges);
+    await page.setViewportSize({ width, height: 700 }); expect(await noSideScroll(page)).toBe(true);
+    const at = await page.evaluate(() => [".logo", "#badgeBtn", "#packsTop", "#accBtn"].map(q => document.querySelector(q).getBoundingClientRect()).map(b => [b.left, b.right]));
+    for (let k = 1; k < at.length; k++) expect(at[k][0]).toBeGreaterThanOrEqual(at[k - 1][1]);
+    expect(at.at(-1)[1]).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => { const l = document.querySelector(".logo"); return l.scrollWidth <= l.clientWidth + 1; })).toBe(true); // the name isn't cut off
+  }
+  await page.click("#packsTop"); await expect(page.locator("#pkTitle")).toHaveText("Packs"); await page.click("#packDlg [data-close]");
+  await page.click("#addBtn"); await page.click("#packBtn"); await expect(page.locator("#pkTitle")).toHaveText("Packs"); // and still from the + button
 });

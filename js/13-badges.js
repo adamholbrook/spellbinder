@@ -593,6 +593,7 @@ function flagOnce(k) {
 function drawBadgeBtn() {
   const n = BG ? Object.keys(BG).length : 0;
   $("badgeN").textContent = n ? `${n}` : "Badges";
+  $("badgeBtn").classList.toggle("nobdg", !n);
   $("badgeBtn").title = `Badges: ${n} of ${BLIST.length}`;
 }
 function showBadgePop(b) {
