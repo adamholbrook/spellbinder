@@ -205,7 +205,7 @@ async function drawPacks() {
     ).sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at),
     draft = packDraft();
   const stat = (who, st, live) =>
-    `<div><div class="meta">${esc(who)}</div><div class="pknet ${st.net >= 0 ? "up" : "down"}">${st.n ? signedG(st.net) : "–"}</div><div class="meta">${plural(st.n, "pack")} · paid ${gbp(st.paid)} · pulled ${gbp(st.val)}${live ? "" : " (at opening)"}</div>${st.best ? `<div class="meta">Best pull: ${esc(st.best.name)} (${gbp(st.best.v)})</div>` : ""}</div>`;
+    `<div><div class="meta">${esc(who)}</div><div class="pknet ${st.net >= 0 ? "up" : "down"}">${st.n ? signedG(st.net) : "–"}</div><div class="meta">${st.n ? `${plural(st.n, "pack")} · paid ${gbp(st.paid)} · pulled ${gbp(st.val)}${live ? "" : " (at opening)"}` : "No packs logged yet"}</div>${st.best ? `<div class="meta">Best pull: ${esc(st.best.name)} (${gbp(st.best.v)})</div>` : ""}</div>`;
   patch(
     v,
     `<div class="pkhead"><p class="meta">Log what you paid and pulled. It adds the cards to your collection and keeps score of whether your packs pay for themselves.${fr.length || (user && FR.in.length) ? " Your friends can see them too." : ""}</p><span class="row"><button type="button" class="primary" data-pknew="pack">📦 Log a pack</button><button type="button" class="primary" data-pknew="box">🎁 Log a box</button></span></div>
@@ -217,7 +217,7 @@ async function drawPacks() {
       .join("")}</div>
     ${D.err === "setup" || G.err === "setup" ? '<p class="meta">Saving packs to your account needs games.sql.</p>' : ""}
     ${pkFrom && pkFrom !== "me" ? "" : mine.filter(e => !e.box).length > 1 ? '<button type="button" class="slink" data-pkgroup="1">🎁 Group packs into a box ›</button>' : ""}
-    <div class="pklist">${all.length ? all.slice(0, pkMax).map(packRow).join("") : '<p class="meta">No packs logged yet.</p>'}</div>
+    <div class="pklist">${all.length ? all.slice(0, pkMax).map(packRow).join("") : '<p class="meta">Nothing here yet.</p>'}</div>
     ${all.length > pkMax ? `<button type="button" data-pkall="1">Show ${Math.min(30, all.length - pkMax)} more</button>` : ""}
     ${all.some(e => !e.who) ? '<p class="meta">Deleting a pack or box only removes it from this log. The cards stay in your collection.</p>' : ""}`
   );

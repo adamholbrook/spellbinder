@@ -598,3 +598,15 @@ test("adding to your collection on a phone doesn't pop the keyboard open, but ke
   await page.evaluate(() => { document.querySelector("#q").focus(); document.querySelector('#prints [data-qa="1"]').dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
   await expect(page.locator("#prints .qadd b")).toHaveText("2"); await expect(page.locator("#q")).toBeFocused();
 });
+
+test("everyone's pack totals are all on show on a phone, with nothing to swipe across", async ({ page }) => {
+  const pals = [["u-c", "Chris"], ["u-s", "SimonChalcraft"]], c = sfCard({ name: "Godless Shrine of the Long Name", set: "trk", set_name: "Star Trek", eur: 6.73 });
+  const pack = (u, paid) => ({ user_id: u, id: "pack:" + u, data: { id: "pack:" + u, kind: "pack", date: "2026-12-20", code: "trk", setName: "Star Trek", type: "Play booster", paid, cards: [{ id: c.id, name: c.name, finish: "nonfoil", n: 1, img: c.image_uris.normal, v: 6.73 }] } });
+  await world(page, { supabase: new FakeSupabase({ profiles: [{ user_id: "u-me", name: "Adam" }, ...pals.map(([user_id, name]) => ({ user_id, name }))], shares: pals.flatMap(([u]) => [{ owner: "u-me", viewer: u }, { owner: u, viewer: "u-me" }]), games: [pack("u-c", 5), pack("u-s", 38.75)] }), scryfall: new FakeScryfall({ cards: [c], sets: [{ code: "trk", name: "Star Trek", size: 1 }] }) });
+  await openApp(page); await signIn(page);
+  await page.evaluate(() => $("packBtn").onclick());
+  const rows = page.locator(".pkstats > div"); await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText("No packs logged yet"); await expect(rows.nth(2)).toContainText("−£32.02"); await expect(rows.nth(2)).toContainText("1 pack · paid £38.75 · pulled £6.73 (at opening)"); await expect(rows.nth(2)).toContainText("Best pull: Godless Shrine");
+  expect(await page.locator(".pkstats").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  for (const r of await rows.all()) { const b = await r.boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize().width); }
+});

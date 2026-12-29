@@ -2227,13 +2227,38 @@ input[type="date"]::-webkit-date-and-time-value {
 .pklv {
   white-space: nowrap;
 }
+/* on a phone, one panel with a row each: name and result on a line, the detail under it */
 @media (max-width: 700px) {
   .pkstats {
-    display: flex;
-    overflow-x: auto;
+    display: block;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 0 14px;
   }
   .pkstats > div {
-    flex: 1 0 min(250px, 84%);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    column-gap: 12px;
+    padding: 11px 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .pkstats > div + div {
+    border-top: 1px solid var(--line);
+  }
+  .pkstats > div > :first-child {
+    color: var(--fg);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .pkstats .pknet {
+    font-size: 18px;
+  }
+  .pkstats > div > :nth-child(n + 3) {
+    grid-column: 1 / -1;
   }
 }
 /* the whole row opens the pack; Delete sits on top */
