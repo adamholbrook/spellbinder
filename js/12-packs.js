@@ -246,7 +246,7 @@ function drawGroup() {
       .map(t => `<option>${t}</option>`)
       .join(
         ""
-      )}</select></label><label>Paid for the lot (£)<input id="pgPaid" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
+      )}</select></label><label>Paid for the lot (£)<input id="pgPaid" type="number" value="${on.length ? paid : ""}" min="0" step="0.01" inputmode="decimal"></label></div>
     <div class="pklist">${shown
       .map(
         e =>
@@ -264,7 +264,6 @@ function drawGroup() {
     .querySelectorAll("[data-pgid]")
     .forEach(x => (x.checked = PKG.ids.has(x.dataset.pgid)));
   $("pgType").value = PKG.type;
-  if (document.activeElement !== $("pgPaid")) $("pgPaid").value = on.length ? paid : "";
   $("pgType").onchange = x => {
     PKG.type = x.target.value;
     drawGroup();
@@ -622,14 +621,14 @@ function drawPackForm() {
   patch(
     v,
     `<div class="pkform">${p.into ? `<p class="meta"><b>${esc(p.setName)}</b> ${esc(p.box.toLowerCase())}</p><div hidden>` : "<div>"}<div class="seg pkwho" role="group" aria-label="What are you logging?"><button type="button" data-pkmode="" aria-pressed="${!p.box}">📦 One pack</button><button type="button" data-pkmode="1" aria-pressed="${!!p.box}">🎁 A whole box</button></div>
-    <div class="top"><label>Set<input id="pkSet" list="pkSets" placeholder="Start typing the set name" autocomplete="off"></label>
-      <label>${p.box ? "Kind of box" : "Pack type"}<select id="pkType">${(p.box ? Object.keys(BOXES) : PTYPES).map(t => `<option>${t}</option>`).join("")}</select></label>${p.box ? '<label class="pkn">Packs in it<input id="pkN" type="number" min="1" max="36" inputmode="numeric"></label>' : '<span hidden id="pkN"></span>'}<label>You paid (£)<input id="pkPaid" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${p.box ? "for the lot" : "e.g. 4.50"}"></label></div>
+    <div class="top"><label>Set<input id="pkSet" list="pkSets" value="${esc(p.setName)}" placeholder="Start typing the set name" autocomplete="off"></label>
+      <label>${p.box ? "Kind of box" : "Pack type"}<select id="pkType">${(p.box ? Object.keys(BOXES) : PTYPES).map(t => `<option${t === (p.box || p.type) ? " selected" : ""}>${t}</option>`).join("")}</select></label>${p.box ? `<label class="pkn">Packs in it<input id="pkN" type="number" value="${p.packs.length}" min="1" max="36" inputmode="numeric"></label>` : '<span hidden id="pkN"></span>'}<label>You paid (£)<input id="pkPaid" type="number" value="${esc(String(p.paid))}" min="0" step="0.01" inputmode="decimal" placeholder="${p.box ? "for the lot" : "e.g. 4.50"}"></label></div>
     </div><datalist id="pkSets">${packSets()
       .map(x => `<option value="${esc(x.name)}">`)
       .join("")}</datalist>
     ${
       p.code
-        ? `${p.box ? `<div class="pkbox"><div class="pkparts" role="group" aria-label="Which pack">${p.packs.map((l, k) => chip(k, `Pack ${k + 1}`, l)).join("")}${chip("promo", "Promo &amp; extras", p.promo)}</div><p class="meta">${promo ? "The special card that comes in the box, plus anything loose, like a bundle's lands." : "Go pack by pack, or if you're not fussed which card came from where, put the lot in Pack 1. The totals come out the same."}</p></div>` : ""}<label>${promo ? "Which promo did you get?" : "What did you pull?"} Tap a card to add it.<input id="pkQ" type="search" placeholder="Find by name or number" autocomplete="off"></label>
+        ? `${p.box ? `<div class="pkbox"><div class="pkparts" role="group" aria-label="Which pack">${p.packs.map((l, k) => chip(k, `Pack ${k + 1}`, l)).join("")}${chip("promo", "Promo &amp; extras", p.promo)}</div><p class="meta">${promo ? "The special card that comes in the box, plus anything loose, like a bundle's lands." : "Go pack by pack, or if you're not fussed which card came from where, put the lot in Pack 1. The totals come out the same."}</p></div>` : ""}<label>${promo ? "Which promo did you get?" : "What did you pull?"} Tap a card to add it.<input id="pkQ" type="search" value="${esc(p.q)}" placeholder="Find by name or number" autocomplete="off"></label>
       ${promo ? "" : `<div class="pkkind"><span class="meta" id="pkKindLab">Adding</span><div class="seg" role="group" aria-labelledby="pkKindLab"><button type="button" data-pkind="" aria-pressed="${!p.foil}">Regular</button><button type="button" data-pkind="1" aria-pressed="${p.foil}">✨ Foil</button></div></div>`}
       ${p.loading && !p.list.length ? '<p class="meta">Loading the set…</p>' : `<div class="pkres" data-key="res${p.at === "promo" ? "p" : ""}">${res.map(gridBtn).join("")}</div>`}
       ${q.length > 2 && !p.loading ? (p.more?.q === q ? `<p class="meta">${p.more.busy ? "Searching every set…" : p.more.list.length ? "Showing every set." : `No card called “${esc(p.q.trim())}” in any set.`}</p>` : `<button type="button" class="slink" data-pkall="1">${res.length ? "Not the one?" : `Nothing in ${esc(p.setName)}.`} Look for “${esc(p.q.trim())}” in every set ›</button>`) : ""}`
@@ -641,16 +640,6 @@ function drawPackForm() {
     <div class="pkfoot"><div><div class="meta">Pulled ${gbp(tot)}${paid ? ` · paid ${gbp(paid)}` : ""}${p.box && all.length ? ` · ${plural(copiesIn(all), "card")}` : ""}</div>${paid && all.length ? `<div class="pknet ${tot - paid >= 0 ? "up" : "down"}">${signedG(tot - paid)} ${tot - paid >= 0 ? "– it paid for itself!" : ""}</div>` : ""}</div>
       <span class="row"><button type="button" id="pkCancel">${all.length ? "Discard" : "Cancel"}</button>${all.length && p.code ? '<button type="button" id="pkLater">Save for later</button>' : ""}<button type="button" class="primary" id="pkSave"${p.code && all.length ? "" : " disabled"}>${p.into ? "Add to the box" : `Save ${esc(what)} &amp; add cards`}</button></span></div></div>`
   );
-  /* what's in the boxes is set by hand: the page is updated in place, and a box you've typed in ignores its HTML */
-  const put = (id, val) => {
-    const el = $(id);
-    if (el && el.value !== String(val) && document.activeElement !== el) el.value = val;
-  };
-  put("pkSet", p.setName);
-  put("pkType", p.box || p.type);
-  put("pkN", p.packs.length);
-  put("pkPaid", p.paid);
-  put("pkQ", p.q);
   const pick = name => {
     const x = packSets().find(z => z.name.toLowerCase() === name.trim().toLowerCase());
     p.setName = name;
@@ -672,7 +661,26 @@ function drawPackForm() {
     }
   };
   $("pkSet").onchange = $("pkSet").oninput = e => pick(e.target.value);
+  /* Enter on part of a name takes the set it most likely means. After a moment, so a choice from the list goes first. */
+  const enter = () => {
+    if (PN !== p) return;
+    p.enter = !SETS; // the list of sets is still loading: as soon as it's here
+    const q = p.setName.trim().toLowerCase(),
+      l = q
+        ? packSets()
+            .map(x => x.name)
+            .filter(n => n.toLowerCase().includes(q))
+        : [],
+      starts = l.filter(n => n.toLowerCase().startsWith(q)),
+      best = (starts.length ? starts : l).sort((a, b) => a.length - b.length)[0];
+    if (!p.code && best) pick(best);
+    if (p.code && matchMedia("(hover: hover)").matches) $("pkQ")?.focus();
+  };
+  $("pkSet").onkeydown = e => {
+    if (e.key === "Enter") setTimeout(enter, 0);
+  };
   if (!p.code && p.setName) pick(p.setName); // typed before the list of sets had loaded
+  if (p.enter && SETS) enter();
   $("pkType").onchange = e => {
     if (p.box) {
       p.box = e.target.value;

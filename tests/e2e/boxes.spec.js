@@ -175,3 +175,34 @@ test("an entry half-logged before there could be more than one is still there", 
   await page.click("[data-pkresume]"); await grid(page, "Captain Kirk").click(); await page.click("#pkLater"); await expect(page.locator(".pkdraft")).toHaveCount(1); await expect(page.locator(".pkdraft")).toContainText("2 cards so far");
   await page.click("[data-pkresume]"); await page.click("#pkSave"); await expect(page.locator(".pkrow")).toContainText("2 cards"); await expect(page.locator(".pkdraft")).toHaveCount(0);
 });
+
+// Typed key by key, as people do. fill() sets a box in one go, which hid a redraw wiping whatever was being typed.
+for (const [kind, typed] of [["pack", "star trek"], ["pack", "star"], ["box", "Star Trek"], ["box", "trek"]])
+  test(`typing "${typed}" and pressing Enter picks the set for a ${kind}, and every box keeps what's typed in it`, async ({ page }) => {
+    await world(page, { scryfall: new FakeScryfall({ cards: [kirk, tribble], sets: [{ code: "trc", name: "Star Trek Commander", size: 1, type: "commander", released: "2026-11-13" }, { code: "trk", name: "Star Trek", size: 2, type: "expansion", released: "2026-11-13" }] }) });
+    await openApp(page, { items: [] }); await page.evaluate(() => $("packBtn").click()); await page.click(`[data-pknew=${kind}]`);
+    const set = page.locator("#pkSet"), q = page.locator("#pkQ"); await expect(set).toBeFocused(); await page.waitForFunction(() => SETS);
+    await page.keyboard.type(typed, { delay: 15 }); await page.keyboard.press("Enter");
+    await expect(set).toHaveValue("Star Trek"); await expect(page.locator(".pkres button")).toHaveCount(2); await expect(q).toBeFocused(); // straight on to the cards
+    await page.keyboard.type("trib", { delay: 15 }); await expect(q).toHaveValue("trib"); await expect(page.locator(".pkres button")).toHaveCount(1);
+    await grid(page, "Tribble").click(); await expect(q).toBeFocused(); await page.keyboard.type("kirk", { delay: 15 }); await expect(q).toHaveValue("kirk"); await grid(page, "Captain Kirk").click();
+    await page.click("#pkPaid"); await page.keyboard.type("4.50", { delay: 15 }); await page.evaluate(() => drawPackForm()); // as when something finishes loading
+    await expect(page.locator("#pkPaid")).toHaveValue("4.50"); await expect(page.locator("#pkPaid")).toBeFocused(); await page.keyboard.press("Tab");
+    await expect(set).toHaveValue("Star Trek"); await expect(page.locator("#pkType")).toHaveValue(kind === "box" ? "Prerelease pack" : "Play booster");
+    await page.click("#pkSave"); await expect(page.locator(".pkrow")).toContainText("Star Trek"); await expect(page.locator(".pkrow")).toContainText("2 cards"); await expect(page.locator(".pkrow")).toContainText("Paid £4.50");
+  });
+
+test("a set's name still being typed survives the page redrawing underneath", async ({ page }) => {
+  await world(page, { scryfall: scryfall() }); await openApp(page, { items: [] });
+  await page.evaluate(() => $("packBtn").click()); await page.click("[data-pknew=box]");
+  await page.keyboard.type("Star", { delay: 15 }); await page.evaluate(() => drawPackForm()); await page.keyboard.type(" Trek", { delay: 15 });
+  await expect(page.locator("#pkSet")).toHaveValue("Star Trek"); await expect(grid(page, "Tribble")).toBeVisible();
+});
+
+test("pressing Enter before the list of sets has loaded still picks the set", async ({ page }) => {
+  await world(page, { scryfall: scryfall() }); await openApp(page, { items: [] });
+  await page.evaluate(() => { SETS = null; const real = loadSets; loadSets = () => new Promise(ok => (window.letGo = () => real().then(ok))); }); // a slow connection
+  await page.evaluate(() => { localStorage.removeItem(SETS_KEY); $("packBtn").onclick(); }); await page.click("[data-pknew=pack]");
+  await page.keyboard.type("star", { delay: 15 }); await page.keyboard.press("Enter"); await expect(page.locator("#pkSet")).toHaveValue("star");
+  await page.evaluate(() => letGo()); await expect(page.locator("#pkSet")).toHaveValue("Star Trek"); await expect(grid(page, "Tribble")).toBeVisible();
+});
