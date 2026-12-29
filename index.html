@@ -89,7 +89,7 @@
 </footer>
 </div>
 
-<dialog id="addDlg"><div class="dh"><h2>Add a card</h2><span class="row dhmore"><button type="button" id="preBtn">🎁 Pre-made deck</button><button type="button" id="packBtn">📦 Log a pack</button></span><button data-close>Close</button></div>
+<dialog id="addDlg"><div class="dh"><h2>Add a card</h2><span class="row dhmore"><button type="button" id="preBtn">🎁 Pre-made deck</button><button type="button" id="packBtn">📦 Packs &amp; boxes</button></span><button data-close>Close</button></div>
   <input id="q" type="search" placeholder="Name, or e.g. Swamp 269" aria-label="Card name or collector number" autocomplete="off">
   <div class="row" style="margin-top:10px"><button type="button" id="bulkBtn" aria-expanded="false">🎙 Add lots of cards at once</button></div>
   <div id="bulk" hidden></div>
@@ -125,6 +125,7 @@
     <p class="meta">Sending a request lets them see your collection straight away (they can't change anything). When they accept, you're friends: you can see each other's collections, and games you log together show up for both of you.</p>
     <div id="reqWrap" hidden><h3>Friend requests</h3><div class="flist" id="reqList"></div></div>
     <h3>Friends</h3><div class="flist" id="frList"></div>
+    <div id="fPacks" hidden></div>
     <div id="sentWrap" hidden><h3>Waiting for them to accept</h3><div class="flist" id="sentList"></div></div>
   </div>
 </dialog>

@@ -44,6 +44,7 @@ These use **Playwright** to drive the real `index.html` in Chromium the way a pe
 | `sets.spec.js` | Set completion, upcoming sets, the set browser and its sorting |
 | `friends.spec.js` | Friend requests and accepting, unfriending, Compare, and that a friend's data can never run as code |
 | `game-night.spec.js` | Pod mode logging a game by itself with friends and decks, commander damage, who goes first, matchups, the monthly table, night MVP, Wrapped and their badges |
+| `boxes.spec.js` | Logging a whole box as its packs plus a promo, half-logged boxes surviving a reload, staying under the database's size limit, and seeing what friends opened |
 | `shared-games.spec.js` | Picking friends as players, friends' games shown read-only, a game you both logged counted once, strangers' games never shown, and linking old games without changing anything else |
 | `collection-says.spec.js` | The collection summary adapts to size: "can I build a deck yet?" for new players, best decks, tribes and Commander options for big collections |
 | `decks.spec.js` | The builder only uses cards you own unless asked, dual lands, suggestions, filling gaps with cards you don't own, the Curve view, and unowned cards surviving a reload |

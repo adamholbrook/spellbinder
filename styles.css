@@ -2055,6 +2055,142 @@ input[type="date"]::-webkit-date-and-time-value {
   padding: 4px 10px;
   border-radius: 99px;
 }
+.pkhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.pkhead p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.pkdraft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.seg.pkwho {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  align-self: flex-start;
+}
+.seg.pkwho button {
+  padding: 8px 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.pkby {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pkby .av {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+}
+.pkbox {
+  min-width: 0;
+}
+.pkbox p {
+  margin: 8px 0 0;
+}
+.pkparts {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 5px 4px 7px;
+}
+.pkparts button {
+  flex: none;
+  padding: 8px 12px;
+  border-radius: 99px;
+  font-size: 14px;
+}
+.pkparts button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #11121d;
+  font-weight: 700;
+}
+.pkparts small {
+  margin-left: 6px;
+  opacity: 0.75;
+}
+.pkgot h3 {
+  font: 700 16px var(--disp);
+  margin: 6px 0;
+}
+.pknext {
+  align-self: flex-start;
+}
+.pkfoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pkgh {
+  font: 700 18px var(--disp);
+  margin: 22px 0 10px;
+}
+.pksum + .seg {
+  margin-bottom: 16px;
+}
+.pklines {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+.pkline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  font-weight: 400;
+}
+.pkline img {
+  width: 32px;
+  aspect-ratio: 488/680;
+  border-radius: 4px;
+}
+.pkline > span {
+  flex: 1;
+  min-width: 0;
+}
+.pkline .meta {
+  display: block;
+}
+.pkrow b.up,
+.pkrow b.down,
+.pklv {
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  .pkstats {
+    display: flex;
+    overflow-x: auto;
+  }
+  .pkstats > div {
+    flex: 1 0 min(250px, 84%);
+  }
+}
 /* the whole row opens the pack; Delete sits on top */
 .pkrow {
   position: relative;

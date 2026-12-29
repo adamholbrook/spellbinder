@@ -116,7 +116,8 @@ function switchUser(u) {
   G = { mine: [], friends: [], loaded: false, err: "" };
   GF = null;
   PK = { list: [], friends: [], loaded: false };
-  PN = null;
+  PN = PKV = null;
+  pkFrom = "";
   PRE = { idx: null, idxErr: "", added: [], loaded: false };
   PV = null;
   BG = null;

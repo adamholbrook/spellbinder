@@ -95,6 +95,7 @@ async function openFriends() {
     await loadFriends();
     drawFriends();
     $("fBody").hidden = false;
+    drawFriendPacks();
     fmsg(FR.me ? "" : "Start by saving a name so your friend can find you.");
   } catch (e) {
     fmsg(
@@ -285,23 +286,26 @@ async function openNewCards(fid) {
   });
   const yday = new Date(Date.now() - 864e5).toLocaleDateString("en-CA"),
     dayName = d => (d === today() ? "Today" : d === yday ? "Yesterday" : longDate(d));
-  box.innerHTML = l.length
-    ? `<p class="nwsum">${fresh.length ? `<b>${plural(copies(fresh), "card")}</b> since you were last here · ${gbp(worth(fresh))}` : from ? "Nothing new since you were last here." : `<b>${plural(copies(l), "card")}</b> · ${gbp(worth(l))}`}</p><p class="meta">${from >= month ? `${plural(copies(l), "card")} worth ${gbp(worth(l))} in the last 30 days. ` : ""}Tap a card to see it large, or ☆ to put it on your wishlist.</p>` +
-      [...days]
-        .map(
-          ([d, xs]) =>
-            `<h3>${esc(dayName(d))} <span class="meta">${plural(copies(xs.map(x => x[0])), "card")}</span></h3><div class="mini nwgrid">${xs
-              .map(([it, k]) =>
-                tile(
-                  it,
-                  "nw:" + k,
-                  `${gbp(calc(it).value)}${from && it.added > from ? ' <span class="nwnew">New</span>' : ""}${mine.has(fname(it.card.name)) ? ' <span class="up">✓ you own it</span>' : ""}`
+  const pk = recentPacks([fid]).slice(0, 3);
+  box.innerHTML = `${pk.length ? `<div class="pklines">${pk.map(packLine).join("")}</div>` : ""}${
+    l.length
+      ? `<p class="nwsum">${fresh.length ? `<b>${plural(copies(fresh), "card")}</b> since you were last here · ${gbp(worth(fresh))}` : from ? "Nothing new since you were last here." : `<b>${plural(copies(l), "card")}</b> · ${gbp(worth(l))}`}</p><p class="meta">${from >= month ? `${plural(copies(l), "card")} worth ${gbp(worth(l))} in the last 30 days. ` : ""}Tap a card to see it large, or ☆ to put it on your wishlist.</p>` +
+        [...days]
+          .map(
+            ([d, xs]) =>
+              `<h3>${esc(dayName(d))} <span class="meta">${plural(copies(xs.map(x => x[0])), "card")}</span></h3><div class="mini nwgrid">${xs
+                .map(([it, k]) =>
+                  tile(
+                    it,
+                    "nw:" + k,
+                    `${gbp(calc(it).value)}${from && it.added > from ? ' <span class="nwnew">New</span>' : ""}${mine.has(fname(it.card.name)) ? ' <span class="up">✓ you own it</span>' : ""}`
+                  )
                 )
-              )
-              .join("")}</div>`
-        )
-        .join("")
-    : `<p class="meta">${esc(who)} hasn't added any cards in the last 30 days.</p>`;
+                .join("")}</div>`
+          )
+          .join("")
+      : `<p class="meta">${esc(who)} hasn't added any cards in the last 30 days.</p>`
+  }`;
 }
 let zWhoNew = "";
 $("nwBack").onclick = () => $("newDlg").close();

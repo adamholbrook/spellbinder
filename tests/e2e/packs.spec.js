@@ -9,7 +9,7 @@ test("logging a pack adds the pulls and shows whether it paid for itself", async
   await openApp(page);
   await page.click("#addBtn");
   await page.click("#packBtn");
-  await page.click("#pkNew");
+  await page.click("[data-pknew=pack]");
   await page.fill("#pkSet", "Foundations");
   await page.dispatchEvent("#pkSet", "change");
   await expect(page.locator(".pkres button")).toHaveCount(12);
@@ -32,7 +32,7 @@ const mine = page => page.evaluate(() => own().map(i => [i.card.name, i.finish, 
 
 test("a foil pull is logged as a foil, at the foil price, and two of a card can be one of each", async ({ page }) => {
   await shop(page); await openApp(page);
-  await page.evaluate(() => $("packBtn").click()); await page.click("#pkNew");
+  await page.evaluate(() => $("packBtn").click()); await page.click("[data-pknew=pack]");
   await page.fill("#pkSet", "Foundations"); await page.dispatchEvent("#pkSet", "change");
   const card = n => page.locator(".pkres button", { hasText: n }), row = n => page.locator(".pkform .drow", { hasText: n });
   await expect(card("Common Bear")).toContainText("£0.30");

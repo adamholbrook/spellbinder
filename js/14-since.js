@@ -52,6 +52,12 @@ async function sinceCheck() {
     if (db && user)
       for (const f of FR.in) {
         const n = copies(await friendAdds(f, prev.at).catch(() => []));
+        for (const e of friendPacks(f)
+          .filter(x => x.at > prev.at)
+          .slice(0, 3))
+          L.push(
+            `<button type="button" class="slink" data-pkgo="${esc(e.id)}">${e.box ? "🎁" : "📦"} ${esc(nameOf(f))} opened a ${esc(packTitle(e))} ${esc(e.type.toLowerCase())} worth ${gbp(packVal(e, false))} ›</button>`
+          );
         if (n)
           L.push(
             `<button type="button" class="slink" data-snew="${esc(f)}">${esc(nameOf(f))} added ${plural(n, "card")} ›</button>`
@@ -72,7 +78,7 @@ async function sinceCheck() {
       el.hidden = false;
       el.onclick = e => {
         const b = e.target.closest("button");
-        if (!b) return;
+        if (!b || b.dataset.pkgo) return;
         if (b.dataset.snew) openNewCards(b.dataset.snew);
         else if (b.dataset.sbdg) {
           bdgNew = prev.at;

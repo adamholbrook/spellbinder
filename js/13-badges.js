@@ -402,8 +402,7 @@ function badgeCtx() {
       big: +F.big || 0,
     };
   const pk = PK.list,
-    profits = pk
-      .slice()
+    profits = packEntries(pk) // a box is one buy, however many packs are in it
       .sort((a, b) => a.date.localeCompare(b.date))
       .map(p => p.paid > 0 && packVal(p, true) > p.paid);
   let pr = 0,
@@ -469,7 +468,7 @@ function badgeCtx() {
     monoDeck: D.list.filter(d => d.cols.length === 1).length,
     triDeck: D.list.filter(d => d.cols.length >= 3).length,
     quickDeck: D.list.filter(d => d.size === 40).length,
-    packs: pk.length,
+    packs: packCount(pk),
     profit: profits.filter(Boolean).length,
     profitRun: prBest,
     packTop: Math.max(0, ...pk.flatMap(p => p.cards.map(c => c.v))),

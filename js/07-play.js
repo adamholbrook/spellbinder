@@ -1417,7 +1417,7 @@ function openWrapped(allG) {
   const nemDeck = [...killers.values()].sort((a, b) => b.n - a.n)[0];
   const pulls = PK.list.filter(p => p.date.startsWith(yr)).flatMap(p => p.cards),
     pull = pulls.sort((a, b) => b.v - a.v)[0],
-    packs = PK.list.filter(p => p.date.startsWith(yr)).length;
+    packs = packCount(PK.list.filter(p => p.date.startsWith(yr)));
   const jump = own()
       .map(i => ({ i, c: calc(i) }))
       .filter(x => x.c.gain != null)
