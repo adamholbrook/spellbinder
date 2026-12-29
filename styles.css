@@ -5165,7 +5165,8 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
     flex: 1 1 auto;
     margin: 0;
     gap: 7px;
-    font-size: clamp(16px, 5.6vw, 25px);
+    /* what's left beside the three buttons, shared between the letters of the name */
+    font-size: clamp(14px, (100vw - 268px) / 6, 25px);
     white-space: nowrap;
   }
   header button {
@@ -6159,12 +6160,12 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
   margin-bottom: 12px;
 }
 /* the smallest phones: the top row closes up so everything still fits */
-@media (max-width: 345px) {
+@media (max-width: 372px) {
   header {
     gap: 5px;
   }
   header .logo {
-    font-size: 15px;
+    font-size: clamp(13px, (100vw - 247px) / 6, 19px);
     gap: 5px;
   }
   #badgeBtn {

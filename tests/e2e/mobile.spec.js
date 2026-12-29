@@ -113,7 +113,7 @@ test("nothing on the computer's main screen is missing on a phone: every button,
   const cs = Array.from({ length: 6 }, (_, i) => sfCard({ name: `Card ${i}`, eur: i + 1 }));
   await world(page, { supabase: new FakeSupabase({ profiles: [{ user_id: "u-me", name: "Adam" }], cards: cs.map(c => item(c, { tags: ["deck"], base: { eur: "0.5" } })).map(i => ({ user_id: "u-me", id: i.id, data: i })) }), scryfall: new FakeScryfall({ cards: cs, sets: [{ code: "tst", name: "Test Set", size: 10 }] }) });
   await openApp(page); await signIn(page);
-  await page.waitForFunction(() => badgesReady && own().length);
+  await page.waitForFunction(() => badgesReady && own().length && !$("badgeBtn").classList.contains("nobdg")); // the count is there once a badge is
   const seen = () => page.evaluate(() => [...document.querySelectorAll(".wrap [id], .wrap button, .wrap select, .wrap input, .wrap a, .wrap h2")].filter(e => e.checkVisibility() && e.getBoundingClientRect().width).map(e => e.id || e.getAttribute("data-r") || e.getAttribute("data-b") || e.textContent.trim()));
   const phone = page.viewportSize();
   await page.setViewportSize({ width: 1280, height: 900 });
