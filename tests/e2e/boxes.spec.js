@@ -150,3 +150,28 @@ test("clearing the set's name stops showing its cards, without losing what you'v
   await page.fill("#pkSet", ""); await expect(page.locator(".pkres")).toHaveCount(0); await expect(page.locator("#pkSave")).toBeDisabled(); await expect(page.locator(".pkgot")).toContainText("Tribble");
   await page.fill("#pkSet", "star trek"); await expect(grid(page, "Tribble")).toBeVisible(); await expect(page.locator("#pkSave")).toBeEnabled();
 });
+
+test("save for later keeps several half-logged entries apart, adds nothing to the collection, and says if it can't save", async ({ page }) => {
+  await world(page, { scryfall: scryfall() }); await openApp(page, { items: [] });
+  await openBox(page); await expect(page.locator("#pkLater")).toHaveCount(0); await page.click('.pkparts [data-pkat="3"]'); await grid(page, "Tribble").click();
+  await expect(page.locator(".pkkept")).toContainText("Saved on this device"); await page.click("#pkLater");
+  await expect(page.locator(".pkdraft")).toContainText("1 card so far, up to Pack 4"); await expect(page.locator(".pkrow")).toHaveCount(0);
+  // a single pack started in between doesn't touch it
+  await page.click("[data-pknew=pack]"); await page.fill("#pkSet", "Star Trek"); await grid(page, "Captain Kirk").click(); await page.click("#pkLater");
+  await expect(page.locator(".pkdraft")).toHaveCount(2); expect(await page.evaluate(() => own().length)).toBe(0);
+  await page.locator(".pkdraft", { hasText: "play booster" }).locator("[data-pkresume]").click(); await page.click("#pkSave");
+  await expect(page.locator(".pkdraft")).toHaveCount(1); await expect(page.locator(".pkdraft")).toContainText("prerelease pack");
+  await page.click("[data-pkresume]"); await expect(page.locator('.pkparts [data-pkat="3"]')).toHaveAttribute("aria-pressed", "true"); await expect(page.locator(".pkgot")).toContainText("Tribble");
+  // storage full: it says so, and stays put rather than pretending
+  await page.evaluate(() => (Storage.prototype.setItem = () => { throw new Error("full"); }));
+  await grid(page, "Tribble").click(); await expect(page.locator(".pkkept")).toContainText("finish this in one sitting"); await page.click("#pkLater"); await expect(page.locator(".pkgot")).toContainText("Tribble");
+});
+
+test("an entry half-logged before there could be more than one is still there", async ({ page }) => {
+  await world(page, { scryfall: scryfall() }); await openApp(page, { items: [] });
+  await openBox(page); await grid(page, "Tribble").click(); await page.click("#pkLater");
+  await page.evaluate(() => { const k = "spellbinder.packDraft.guest", [p] = JSON.parse(localStorage[k]); delete p.did; delete p.kept; localStorage[k] = JSON.stringify(p); }); // as it was saved then
+  await page.reload(); await page.waitForFunction(() => typeof S !== "undefined" && $("packBtn").onclick); await page.evaluate(() => $("packBtn").click());
+  await page.click("[data-pkresume]"); await grid(page, "Captain Kirk").click(); await page.click("#pkLater"); await expect(page.locator(".pkdraft")).toHaveCount(1); await expect(page.locator(".pkdraft")).toContainText("2 cards so far");
+  await page.click("[data-pkresume]"); await page.click("#pkSave"); await expect(page.locator(".pkrow")).toContainText("2 cards"); await expect(page.locator(".pkdraft")).toHaveCount(0);
+});

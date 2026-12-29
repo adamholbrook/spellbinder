@@ -203,13 +203,13 @@ async function drawPacks() {
     all = (
       pkFrom === "me" ? mine : pkFrom ? friendPacks(pkFrom) : [...mine, ...fr.flatMap(f => packEntries(f.packs, f.id))]
     ).sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at),
-    draft = packDraft();
+    drafts = packDrafts();
   const stat = (who, st, live) =>
     `<div><div class="meta">${esc(who)}</div><div class="pknet ${st.net >= 0 ? "up" : "down"}">${st.n ? signedG(st.net) : "–"}</div><div class="meta">${st.n ? `${plural(st.n, "pack")} · paid ${gbp(st.paid)} · pulled ${gbp(st.val)}${live ? "" : " (at opening)"}` : "No packs logged yet"}</div>${st.best ? `<div class="meta">Best pull: ${esc(st.best.name)} (${gbp(st.best.v)})</div>` : ""}</div>`;
   patch(
     v,
     `<div class="pkhead"><p class="meta">Log what you paid and pulled. It adds the cards to your collection and keeps score of whether your packs pay for themselves.${fr.length || (user && FR.in.length) ? " Your friends can see them too." : ""}</p><span class="row"><button type="button" class="primary" data-pknew="pack">📦 Log a pack</button><button type="button" class="primary" data-pknew="box">🎁 Log a box</button></span></div>
-    ${draft ? `<div class="pkdraft"><span><b>Half-logged:</b> ${esc(draft.setName)} ${esc(draft.box ? draft.box.toLowerCase() : draft.type.toLowerCase())}, ${plural(copiesIn(allPulls(draft)), "card")} so far</span><span class="row"><button type="button" class="primary" data-pkresume="1">Carry on</button><button type="button" data-pkdrop="1">Discard</button></span></div>` : ""}
+    ${drafts.map(p => `<div class="pkdraft" data-key="${esc(p.did)}"><span><b>Half-logged:</b> ${esc(p.setName)} ${esc((p.box || p.type).toLowerCase())}, ${plural(copiesIn(allPulls(p)), "card")} so far${p.box && p.at !== "promo" ? `, up to Pack ${p.at + 1}` : ""}</span><span class="row"><button type="button" class="primary" data-pkresume="${esc(p.did)}">Carry on</button><button type="button" data-pkdrop="${esc(p.did)}">Discard</button></span></div>`).join("")}
     ${fr.length ? `<div class="seg pkwho" role="group" aria-label="Whose packs">${[["", "Everyone"], ["me", "You"], ...fr.map(f => [f.id, nameOf(f.id)])].map(([k, n]) => `<button type="button" data-pkwho="${esc(k)}" aria-pressed="${k === pkFrom}">${esc(n)}</button>`).join("")}</div>` : ""}
     <div class="gstats pkstats">${pkFrom && pkFrom !== "me" ? "" : stat("You", packStats(PK.list, true), true)}${fr
       .filter(f => !pkFrom || f.id === pkFrom)
@@ -470,6 +470,8 @@ const newPack = box => ({
   paid: "",
   packs: Array.from({ length: box ? 6 : 1 }, () => []), // what came out of each one
   promo: [],
+  did: uid(), // which half-logged entry this is
+  kept: true, // whether what you've added so far has been kept on this device
   into: "", // the box these cards are being added to, if it's already logged
   date: "",
   at: 0, // the pack you're filling in, or "promo"
@@ -497,27 +499,34 @@ function addPull(to, c, n = 1) {
 }
 /* What you've added so far is kept on this device until it's saved: a box is a lot of tapping to lose to a stray Close */
 const draftKey = () => "spellbinder.packDraft." + (user ? user.id : "guest");
+/* newest first; one entry each, so starting another pack never replaces the one you've half done */
+function packDrafts() {
+  try {
+    const l = JSON.parse(lsGet(draftKey()) || "[]");
+    return (Array.isArray(l) ? l : [l]) // it used to be just the one
+      .filter(p => p && p.code && Array.isArray(p.packs) && p.packs.length && allPulls({ promo: [], ...p }).length)
+      .map(p => ({ ...newPack(!!p.box), did: "first", ...p }));
+  } catch (e) {
+    return [];
+  }
+}
+function setDrafts(l) {
+  try {
+    if (l.length) localStorage.setItem(draftKey(), JSON.stringify(l));
+    else localStorage.removeItem(draftKey());
+    return true;
+  } catch (e) {
+    return false; // storage is full or switched off
+  }
+}
+const dropDraft = did => setDrafts(packDrafts().filter(x => x.did !== did));
 function keepDraft() {
   const p = PN;
-  if (p && !p.code && allPulls(p).length) return; // between sets: keep the last one
-  if (p && allPulls(p).length)
-    lsSet(draftKey(), JSON.stringify({ ...p, q: "", list: [], promos: null, more: null, loading: false }));
-  else dropDraft();
-}
-const dropDraft = () => {
-  try {
-    localStorage.removeItem(draftKey());
-  } catch (e) {}
-};
-function packDraft() {
-  try {
-    const p = JSON.parse(lsGet(draftKey()) || "null");
-    return p && p.code && Array.isArray(p.packs) && p.packs.length && allPulls(p).length
-      ? { ...newPack(!!p.box), ...p }
-      : null;
-  } catch (e) {
-    return null;
-  }
+  if (!p || (!p.code && allPulls(p).length)) return; // between sets: keep the last one
+  const rest = packDrafts().filter(x => x.did !== p.did);
+  p.kept = setDrafts(
+    allPulls(p).length ? [{ ...p, q: "", list: [], promos: null, more: null, loading: false }, ...rest] : rest
+  );
 }
 function loadPackSet(p) {
   const code = p.code,
@@ -628,8 +637,9 @@ function drawPackForm() {
     }
     ${now.length ? `<div class="pkgot"><h3>${p.box ? (promo ? "Promo & extras" : `Pack ${p.at + 1}`) : "Pulled"} (${copiesIn(now)})</h3>${now.map((c, i) => `<div class="drow">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${gbp(c.v)} each`)}</span></span><span class="qc">${c.fins.length > 1 ? `<button type="button" class="pkfin" data-pf="${i}" aria-pressed="${c.finish !== "nonfoil"}" aria-label="Foil: ${esc(c.name)}">${c.finish === "nonfoil" ? "Foil" : "✨ Foil"}</button>` : ""}<button type="button" data-pq="${i}" data-d="-1" aria-label="One fewer">−</button><span>${c.n}</span><button type="button" data-pq="${i}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>` : ""}
     ${p.box && p.code && !promo ? `<button type="button" class="pknext" data-pkat="${p.at + 1 < p.packs.length ? p.at + 1 : "promo"}">${p.at + 1 < p.packs.length ? `Next: Pack ${p.at + 2}` : "Next: the promo"} ›</button>` : ""}
+    ${all.length && p.code ? `<p class="meta pkkept">${p.kept ? `✓ Saved on this device as you go, so you can stop any time. Nothing joins your collection until you press ${p.into ? "Add to the box" : `Save ${esc(what)} &amp; add cards`}.` : "⚠️ This browser won't let Spellbinder save as you go (its storage is full or switched off), so finish this in one sitting."}</p>` : ""}
     <div class="pkfoot"><div><div class="meta">Pulled ${gbp(tot)}${paid ? ` · paid ${gbp(paid)}` : ""}${p.box && all.length ? ` · ${plural(copiesIn(all), "card")}` : ""}</div>${paid && all.length ? `<div class="pknet ${tot - paid >= 0 ? "up" : "down"}">${signedG(tot - paid)} ${tot - paid >= 0 ? "– it paid for itself!" : ""}</div>` : ""}</div>
-      <span class="row"><button type="button" id="pkCancel">Cancel</button><button type="button" class="primary" id="pkSave"${p.code && all.length ? "" : " disabled"}>${p.into ? "Add to the box" : `Save ${esc(what)} &amp; add cards`}</button></span></div></div>`
+      <span class="row"><button type="button" id="pkCancel">${all.length ? "Discard" : "Cancel"}</button>${all.length && p.code ? '<button type="button" id="pkLater">Save for later</button>' : ""}<button type="button" class="primary" id="pkSave"${p.code && all.length ? "" : " disabled"}>${p.into ? "Add to the box" : `Save ${esc(what)} &amp; add cards`}</button></span></div></div>`
   );
   /* what's in the boxes is set by hand: the page is updated in place, and a box you've typed in ignores its HTML */
   const put = (id, val) => {
@@ -680,6 +690,7 @@ function drawPackForm() {
   };
   $("pkPaid").oninput = e => {
     p.paid = e.target.value;
+    keepDraft();
   };
   $("pkPaid").onchange = () => {
     keepDraft();
@@ -691,11 +702,19 @@ function drawPackForm() {
       drawPackForm();
     };
   $("pkCancel").onclick = e => {
-    if (copiesIn(allPulls(p)) > 5 && !armed(e.currentTarget, "Tap again to lose it", "Cancel")) return;
-    dropDraft();
+    if (copiesIn(allPulls(p)) > 5 && !armed(e.currentTarget, "Tap again to lose it", "Discard")) return;
+    dropDraft(p.did);
     PN = null;
     drawPacks();
   };
+  if ($("pkLater"))
+    $("pkLater").onclick = () => {
+      keepDraft();
+      if (!p.kept) return drawPackForm();
+      PN = null;
+      toast("Saved for later. Nothing's in your collection yet.");
+      drawPacks();
+    };
   $("pkSave").onclick = savePack;
 }
 /* A button that has to be tapped twice */
@@ -731,10 +750,10 @@ $("packView").addEventListener("click", async e => {
     d = b.dataset,
     seen = PKV && !p && findPack(PKV);
   if (d.pknew) return startPack(newPack(d.pknew === "box"));
-  if (d.pkresume) return startPack(packDraft() || newPack(false));
+  if (d.pkresume) return startPack(packDrafts().find(x => x.did === d.pkresume) || newPack(false));
   if (d.pkdrop) {
     if (!armed(b, "Tap again", "Discard")) return;
-    dropDraft();
+    dropDraft(d.pkdrop);
     return drawPacks();
   }
   if (d.pkwho != null) {
@@ -911,7 +930,7 @@ async function savePack() {
   }
   const [e] = packEntries(rows);
   if (e.paid >= 20 && !flags().big) flag("big");
-  dropDraft();
+  dropDraft(p.did);
   dedupe();
   changed();
   PN = null;
