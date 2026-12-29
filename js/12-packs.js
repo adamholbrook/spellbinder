@@ -209,7 +209,7 @@ async function drawPacks() {
   patch(
     v,
     `<div class="pkhead"><p class="meta">Log what you paid and pulled. It adds the cards to your collection and keeps score of whether your packs pay for themselves.${fr.length || (user && FR.in.length) ? " Your friends can see them too." : ""}</p><span class="row"><button type="button" class="primary" data-pknew="pack">📦 Log a pack</button><button type="button" class="primary" data-pknew="box">🎁 Log a box</button></span></div>
-    ${drafts.map(p => `<div class="pkdraft" data-key="${esc(p.did)}"><span><b>Half-logged:</b> ${esc(p.setName)} ${esc((p.box || p.type).toLowerCase())}, ${plural(copiesIn(allPulls(p)), "card")} so far${p.box && p.at !== "promo" ? `, up to Pack ${p.at + 1}` : ""}</span><span class="row"><button type="button" class="primary" data-pkresume="${esc(p.did)}">Carry on</button><button type="button" data-pkdrop="${esc(p.did)}">Discard</button></span></div>`).join("")}
+    ${drafts.map(p => `<div class="pkdraft" data-key="${esc(p.did)}"><span><b>${p.edit ? "Changes not saved yet:" : "Half-logged:"}</b> ${esc(p.setName)} ${esc((p.box || p.type).toLowerCase())}, ${plural(copiesIn(allPulls(p)), "card")}${p.edit ? "" : " so far"}${!p.edit && p.box && p.at !== "promo" ? `, up to Pack ${p.at + 1}` : ""}</span><span class="row"><button type="button" class="primary" data-pkresume="${esc(p.did)}">Carry on</button><button type="button" data-pkdrop="${esc(p.did)}">Discard</button></span></div>`).join("")}
     ${fr.length ? `<div class="seg pkwho" role="group" aria-label="Whose packs">${[["", "Everyone"], ["me", "You"], ...fr.map(f => [f.id, nameOf(f.id)])].map(([k, n]) => `<button type="button" data-pkwho="${esc(k)}" aria-pressed="${k === pkFrom}">${esc(n)}</button>`).join("")}</div>` : ""}
     <div class="gstats pkstats">${pkFrom && pkFrom !== "me" ? "" : stat("You", packStats(PK.list, true), true)}${fr
       .filter(f => !pkFrom || f.id === pkFrom)
@@ -307,7 +307,7 @@ function packRow(e) {
     top = e.cards.slice().sort((a, b) => each(b) - each(a)),
     many = copiesIn(top.slice(8));
   return `<div class="pkrow" data-key="${esc(e.id)}"><span class="sym">${x && safeIcon(x.icon) ? `<img src="${esc(x.icon)}" alt="">` : "📦"}</span><div>${e.who ? `<span class="pkby"><span class="av">${initial(nameOf(e.who))}</span>${esc(nameOf(e.who))} opened</span>` : ""}<button type="button" class="pkopen" data-pko="${esc(e.id)}">${esc(packTitle(e))}</button> <span class="meta">${esc(e.type)} · ${esc(e.date === today() ? "Today" : longDate(e.date))} · ${packSize(e)}</span><div class="meta">${e.paid ? `Paid ${gbp(e.paid)} · ` : ""}worth ${gbp(val)} ${live ? "now" : "when opened"}${e.paid ? ` · <b class="${val - e.paid >= 0 ? "up" : "down"}">${signedG(val - e.paid)}</b>` : ""}</div></div>
-        ${e.who ? "" : `<button type="button" data-pkdel="${esc(e.id)}">Delete</button>`}<div class="thumbs">${top
+        ${e.who ? "" : `<span class="pkacts"><button type="button" data-pkedit="${esc(e.id)}" aria-label="Edit ${esc(packTitle(e))}">Edit</button><button type="button" data-pkdel="${esc(e.id)}">Delete</button></span>`}<div class="thumbs">${top
           .slice(0, 8)
           .map(c =>
             c.img
@@ -403,10 +403,10 @@ function drawPackCards(e) {
   };
   patch(
     v,
-    `<div class="pksum">${e.who ? `<span class="pkby"><span class="av">${initial(nameOf(e.who))}</span>${esc(nameOf(e.who))} opened this</span>` : ""}<p class="meta">${dots(`${esc(e.type)} · ${esc(longDate(e.date))} · ${packSize(e)}${foils ? ` · ${foils} foil` : ""}`)}</p><div class="pknet ${val - e.paid >= 0 ? "up" : "down"}">${gbp(val)}</div><p class="meta">${dots(`${e.paid ? `${e.who ? "They" : "You"} paid ${gbp(e.paid)} · <b class="${val - e.paid >= 0 ? "up" : "down"}">${signedG(val - e.paid)}</b>` : "Worth now"}${Math.abs(val - then) >= 0.01 ? ` · ${gbp(then)} when ${e.who ? "opened" : "logged"}` : ""}`)}</p></div>
+    `<div class="pksum">${e.who ? `<span class="pkby"><span class="av">${initial(nameOf(e.who))}</span>${esc(nameOf(e.who))} opened this</span>` : ""}<p class="meta">${dots(`${esc(e.type)} · ${esc(longDate(e.date))} · ${packSize(e)}${foils ? ` · ${foils} foil` : ""}`)}</p><div class="pknet ${val - e.paid >= 0 ? "up" : "down"}">${gbp(val)}</div><p class="meta">${dots(`${e.paid ? `${e.who ? "They" : "You"} paid ${gbp(e.paid)} · <b class="${val - e.paid >= 0 ? "up" : "down"}">${signedG(val - e.paid)}</b>` : "Worth now"}${Math.abs(val - then) >= 0.01 ? ` · ${gbp(then)} when ${e.who ? "opened" : "logged"}` : ""}`)}</p>${e.who ? "" : `<button type="button" class="pkeditb" data-pkedit="${esc(e.id)}">✏️ Edit this ${e.box ? "box" : "pack"}</button>`}</div>
     ${parts > 1 ? `<div class="seg pkwho" role="group" aria-label="Show cards"><button type="button" data-pkby="" aria-pressed="${!pkBy}">Best first</button><button type="button" data-pkby="1" aria-pressed="${pkBy}">Pack by pack</button></div>` : ""}
     ${groups.map(([k, rows]) => `<section data-key="g${k}">${k == null ? "" : `<h3 class="pkgh">${boxPart(e.n, k)} <span class="meta">${gbp(rows.reduce((a, r) => a + r.each * r.n, 0))}</span></h3>`}<div class="pkcards">${rows.map(tile).join("")}</div></section>`).join("")}
-    ${e.box && !e.who ? `<div class="row pkmend"><button type="button" data-pkadd="1">${e.rows.some(p => p.box.k >= e.n) ? "+ Add cards to this box" : "+ Add the promo"}</button>${e.rows.every(p => p.box.was != null) ? '<button type="button" class="quiet" data-pksplit="1">Split back into packs</button>' : ""}</div>` : ""}
+    ${e.box && !e.who ? `<div class="row pkmend">${e.rows.some(p => p.box.k >= e.n) ? "" : '<button type="button" data-pkadd="1">+ Add the promo</button>'}${e.rows.every(p => p.box.was != null) ? '<button type="button" class="quiet" data-pksplit="1">Split back into packs</button>' : ""}</div>` : ""}
     ${e.who ? '<p class="meta">Tap a card to see it large, or to put it on your wishlist.</p>' : '<p class="meta">Logged one as the wrong kind? Tap its Foil button to switch it, here and in your collection.</p>'}`
   );
   pkPrices(e);
@@ -469,6 +469,9 @@ const newPack = box => ({
   paid: "",
   packs: Array.from({ length: box ? 6 : 1 }, () => []), // what came out of each one
   promo: [],
+  edit: "", // the pack or box of yours being changed, if it's already logged
+  when: 0, // and when it was logged, so changing it doesn't make it news again
+  sync: true, // whether your collection changes to match
   did: uid(), // which half-logged entry this is
   kept: true, // whether what you've added so far has been kept on this device
   into: "", // the box these cards are being added to, if it's already logged
@@ -638,7 +641,13 @@ function drawPackForm() {
     q = p.q.trim().toLowerCase(),
     res = pkChoices(p),
     what = p.box ? p.box.toLowerCase() : "pack";
-  $("pkTitle").textContent = p.into ? "Add to the box" : p.box ? "Log a box" : "Log a pack";
+  $("pkTitle").textContent = p.edit
+    ? `Edit ${p.box ? "box" : "pack"}`
+    : p.into
+      ? "Add to the box"
+      : p.box
+        ? "Log a box"
+        : "Log a pack";
   if (!SETS)
     loadSets()?.then(() => {
       if (PN === p) drawPackForm();
@@ -650,7 +659,7 @@ function drawPackForm() {
     `<button type="button" data-pa="${esc(c.id)}" data-key="${esc(c.id)}" title="${esc(c.name)}">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span>${esc(c.name)}</span>${promo && c.kind !== "Regular" ? `<span class="meta">${esc(c.kind.split(" · ")[0])}</span>` : !promo && c.code !== p.code ? `<span class="meta">${esc(c.set)}</span>` : ""}<span class="meta">${p.foil && tapFin(c) === "nonfoil" ? "No foil · " : ""}${gbp(unit(c, tapFin(c))?.v)}</span></button>`;
   patch(
     v,
-    `<div class="pkform">${p.into ? `<p class="meta"><b>${esc(p.setName)}</b> ${esc(p.box.toLowerCase())}</p><div hidden>` : "<div>"}<div class="seg pkwho" role="group" aria-label="What are you logging?"><button type="button" data-pkmode="" aria-pressed="${!p.box}">📦 One pack</button><button type="button" data-pkmode="1" aria-pressed="${!!p.box}">🎁 A whole box</button></div>
+    `<div class="pkform">${p.into ? `<p class="meta"><b>${esc(p.setName)}</b> ${esc(p.box.toLowerCase())}</p><div hidden>` : "<div>"}<div class="seg pkwho" role="group" aria-label="What are you logging?"${p.edit ? " hidden" : ""}><button type="button" data-pkmode="" aria-pressed="${!p.box}">📦 One pack</button><button type="button" data-pkmode="1" aria-pressed="${!!p.box}">🎁 A whole box</button></div>
     <div class="top"><label>Set<input id="pkSet" list="pkSets" value="${esc(p.setName)}" placeholder="Start typing the set name" autocomplete="off"></label>
       <label>${p.box ? "Kind of box" : "Pack type"}<select id="pkType">${(p.box ? Object.keys(BOXES) : PTYPES).map(t => `<option${t === (p.box || p.type) ? " selected" : ""}>${t}</option>`).join("")}</select></label>${p.box ? `<label class="pkn">Packs in it<input id="pkN" type="number" value="${p.packs.length}" min="1" max="36" inputmode="numeric"></label>` : '<span hidden id="pkN"></span>'}<label>You paid (£)<input id="pkPaid" type="number" value="${esc(String(p.paid))}" min="0" step="0.01" inputmode="decimal" placeholder="${p.box ? "for the lot" : "e.g. 4.50"}"></label></div>
     </div><datalist id="pkSets">${packSets()
@@ -666,9 +675,9 @@ function drawPackForm() {
     }
     ${now.length ? `<div class="pkgot"><h3>${p.box ? (promo ? "Promo & extras" : `Pack ${p.at + 1}`) : "Pulled"} (${copiesIn(now)})</h3>${now.map((c, i) => `<div class="drow">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${gbp(c.v)} each`)}</span></span><span class="qc">${c.fins.length > 1 ? `<button type="button" class="pkfin" data-pf="${i}" aria-pressed="${c.finish !== "nonfoil"}" aria-label="Foil: ${esc(c.name)}">${c.finish === "nonfoil" ? "Foil" : "✨ Foil"}</button>` : ""}<button type="button" data-pq="${i}" data-d="-1" aria-label="One fewer">−</button><span>${c.n}</span><button type="button" data-pq="${i}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>` : ""}
     ${p.box && p.code && !promo ? `<button type="button" class="pknext" data-pkat="${p.at + 1 < p.packs.length ? p.at + 1 : "promo"}">${p.at + 1 < p.packs.length ? `Next: Pack ${p.at + 2}` : "Next: the promo"} ›</button>` : ""}
-    ${all.length && p.code ? `<p class="meta pkkept">${p.kept ? `✓ Saved on this device as you go, so you can stop any time. Nothing joins your collection until you press ${p.into ? "Add to the box" : `Save ${esc(what)} &amp; add cards`}.` : "⚠️ This browser won't let Spellbinder save as you go (its storage is full or switched off), so finish this in one sitting."}</p>` : ""}
+    ${p.edit ? editNote(p) : all.length && p.code ? `<p class="meta pkkept">${p.kept ? `✓ Saved on this device as you go, so you can stop any time. Nothing joins your collection until you press ${p.into ? "Add to the box" : `Save ${esc(what)} &amp; add cards`}.` : "⚠️ This browser won't let Spellbinder save as you go (its storage is full or switched off), so finish this in one sitting."}</p>` : ""}
     <div class="pkfoot"><div><div class="meta">Pulled ${gbp(tot)}${paid ? ` · paid ${gbp(paid)}` : ""}${p.box && all.length ? ` · ${plural(copiesIn(all), "card")}` : ""}</div>${paid && all.length ? `<div class="pknet ${tot - paid >= 0 ? "up" : "down"}">${signedG(tot - paid)} ${tot - paid >= 0 ? "– it paid for itself!" : ""}</div>` : ""}</div>
-      <span class="row"><button type="button" id="pkCancel">${all.length ? "Discard" : "Cancel"}</button>${all.length && p.code ? '<button type="button" id="pkLater">Save for later</button>' : ""}<button type="button" class="primary" id="pkSave"${p.code && all.length ? "" : " disabled"}>${p.into ? "Add to the box" : `Save ${esc(what)} &amp; add cards`}</button></span></div></div>`
+      <span class="row"><button type="button" id="pkCancel">${all.length && !p.edit ? "Discard" : "Cancel"}</button>${all.length && p.code && !p.edit ? '<button type="button" id="pkLater">Save for later</button>' : ""}<button type="button" class="primary" id="pkSave"${p.code && all.length ? "" : " disabled"}>${p.edit ? "Save changes" : p.into ? "Add to the box" : `Save ${esc(what)} &amp; add cards`}</button></span></div></div>`
   );
   const pick = name => {
     const x = packSets().find(z => z.name.toLowerCase() === name.trim().toLowerCase());
@@ -742,11 +751,18 @@ function drawPackForm() {
       drawPackForm();
     };
   $("pkCancel").onclick = e => {
-    if (copiesIn(allPulls(p)) > 5 && !armed(e.currentTarget, "Tap again to lose it", "Discard")) return;
+    const lose = p.edit ? editDiff(p).length : copiesIn(allPulls(p)) > 5;
+    if (lose && !armed(e.currentTarget, "Tap again to lose it", p.edit ? "Cancel" : "Discard")) return;
     dropDraft(p.did);
     PN = null;
+    if (p.edit) return openPack(p.edit);
     drawPacks();
   };
+  if ($("pkSync"))
+    $("pkSync").onchange = e => {
+      p.sync = e.target.checked;
+      keepDraft();
+    };
   if ($("pkLater"))
     $("pkLater").onclick = () => {
       keepDraft();
@@ -756,6 +772,116 @@ function drawPackForm() {
       drawPacks();
     };
   $("pkSave").onclick = savePack;
+}
+/* ---------- Changing one you've already logged ---------- */
+/* what's different from the saved one, by printing and finish: [card, how many more (or fewer)] */
+function editDiff(p) {
+  const m = new Map(),
+    add = (c, n) => {
+      const k = c.id + c.finish,
+        x = m.get(k) || [c, 0];
+      m.set(k, [c.card ? c : x[0], x[1] + n]);
+    };
+  for (const c of allPulls(p)) add(c, c.n);
+  for (const c of packEntries(PK.list).find(e => e.id === p.edit)?.cards || []) add(c, -c.n);
+  return [...m.values()].filter(x => x[1]);
+}
+function editNote(p) {
+  const d = editDiff(p),
+    more = d.reduce((a, x) => a + Math.max(0, x[1]), 0),
+    fewer = d.reduce((a, x) => a + Math.max(0, -x[1]), 0),
+    says = [more ? `add ${plural(more, "card")} to` : "", fewer ? `take ${plural(fewer, "card")} out of` : ""];
+  return more + fewer
+    ? `<label class="pksync"><input type="checkbox" id="pkSync"${p.sync ? " checked" : ""}><span>Also ${says.filter(Boolean).join(" and ")} my collection to match</span></label>`
+    : '<p class="meta pkkept">Change the set, price, cards or foils, then save. Nothing changes until you do.</p>';
+}
+async function startEdit(id) {
+  const e = packEntries(PK.list).find(x => x.id === id);
+  if (!e) return;
+  const did = "edit:" + id,
+    kept = packDrafts().find(x => x.did === did);
+  if (kept) return startPack(kept); // you'd started changing it already
+  const need = [...new Set(e.cards.filter(c => !pkCard(c) && !PKC.get(c.id)).map(c => c.id))];
+  if (need.length) {
+    if (offline()) return toast(needNet("Editing this one"));
+    for (const c of await fetchCards(need.map(x => ({ id: x })))) PKC.set(c.id, c);
+  }
+  const p = { ...newPack(e.box), did, edit: e.id, when: e.at, date: e.date, code: e.code, setName: e.setName, paid: e.paid || "" }; // prettier-ignore
+  if (e.box) {
+    p.box = e.type;
+    p.packs = Array.from({ length: e.n }, () => []);
+  } else p.type = e.type;
+  for (const row of e.rows)
+    for (const c of row.cards) {
+      const card = pkCard(c)?.card || PKC.get(c.id);
+      addPull(row.box && row.box.k >= e.n ? p.promo : p.packs[row.box?.k || 0], { ...c, card, fins: card?.finishes || [c.finish] }, c.n); // prettier-ignore
+    }
+  startPack(p);
+}
+/* The rows keep their ids, so it's the same pack to everyone; any it no longer needs go afterwards */
+async function saveEdit(p) {
+  const old = packEntries(PK.list).find(e => e.id === p.edit);
+  if (!old) {
+    dropDraft(p.did);
+    PN = null;
+    toast("That one's been deleted, so there's nothing to change");
+    return drawPacks();
+  }
+  const diff = editDiff(p),
+    ids = old.rows.map(r => r.id),
+    rows = packRows(p).map((r, i) => ({ ...r, id: ids[i] || r.id }));
+  await storePacks(rows);
+  await removePackRows(ids.slice(rows.length));
+  if (p.sync) {
+    for (const [c, n] of diff)
+      if (n > 0 && c.card) addPulled(c, n);
+      else if (n < 0) takeBack(c, -n);
+    pkIdx = null;
+    dedupe();
+    changed();
+  }
+  dropDraft(p.did);
+  toast("Changes saved");
+  openPack(p.edit);
+}
+async function removePackRows(ids) {
+  if (!ids.length) return;
+  if (db && user) for (const id of ids) ok(await db.from("games").delete().eq("user_id", user.id).eq("id", id));
+  pkRev++;
+  PK.list = PK.list.filter(x => !ids.includes(x.id));
+  if (!db || !user) lsSet(PKEY, JSON.stringify(PK.list));
+}
+function addPulled(c, n) {
+  const it = {
+    id: uid(),
+    added: Date.now(),
+    card: c.card,
+    finish: c.finish,
+    cond: "Near Mint",
+    qty: n,
+    tags: [],
+    base: { ...c.card.prices },
+  };
+  S.items.push(it);
+  queue(it.id, "put");
+}
+/* take copies out of the collection: the Near Mint ones first, as that's how a pack adds them, and never more than you have */
+function takeBack(c, n) {
+  const l = own()
+    .filter(i => i.card.id === c.id && i.finish === c.finish)
+    .sort((a, b) => (b.cond === "Near Mint") - (a.cond === "Near Mint"));
+  for (const it of l) {
+    if (n <= 0) return;
+    const k = Math.min(n, +it.qty || 1);
+    n -= k;
+    if ((+it.qty || 1) > k) {
+      it.qty -= k;
+      queue(it.id, "put");
+    } else {
+      S.items = S.items.filter(x => x !== it);
+      queue(it.id, "del");
+    }
+  }
 }
 /* A button that has to be tapped twice */
 function armed(b, ask, was) {
@@ -816,6 +942,17 @@ $("packView").addEventListener("click", async e => {
     }
     return;
   }
+  if (d.pkedit) {
+    pkY = PKV ? pkY : $("packView").scrollTop;
+    b.disabled = true;
+    try {
+      await startEdit(d.pkedit);
+    } catch (x) {
+      toast(noScryfall());
+    }
+    b.disabled = false;
+    return;
+  }
   if (d.pkadd && seen) {
     const n = newPack(true);
     return startPack({ ...n, box: seen.type, code: seen.code, setName: seen.setName, packs: Array.from({ length: seen.n }, () => []), at: seen.rows.some(r => r.box.k >= seen.n) ? 0 : "promo", into: seen.id, date: seen.date }); // prettier-ignore
@@ -863,12 +1000,8 @@ $("packView").addEventListener("click", async e => {
   }
   if (d.pkdel) {
     if (!armed(b, "Tap again", "Delete")) return;
-    const gone = new Set((packEntries(PK.list).find(x => x.id === d.pkdel)?.rows || []).map(r => r.id));
     try {
-      if (db && user) for (const id of gone) ok(await db.from("games").delete().eq("user_id", user.id).eq("id", id));
-      pkRev++;
-      PK.list = PK.list.filter(x => !gone.has(x.id));
-      if (!db || !user) lsSet(PKEY, JSON.stringify(PK.list));
+      await removePackRows((packEntries(PK.list).find(x => x.id === d.pkdel)?.rows || []).map(r => r.id));
       toast("Removed from the log");
       drawPacks();
     } catch (x) {
@@ -918,12 +1051,12 @@ $("packView").addEventListener("click", async e => {
 });
 /* the rows to save: a pack each, and no row with more different cards than the database will take */
 function packRows(p) {
-  const at = Date.now(),
+  const at = p.edit ? p.when : Date.now(),
     base = { kind: "pack", date: p.date || today(), at, code: p.code, setName: p.setName };
   if (!p.box) return [cleanPack({ ...base, id: "pack:" + uid(), type: p.type, paid: +p.paid || 0, cards: p.packs[0] })];
   const B = BOXES[p.box],
     n = p.packs.length,
-    box = { id: p.into || "box:" + uid(), type: p.box, n },
+    box = { id: p.edit || p.into || "box:" + uid(), type: p.box, n },
     rows = [];
   [...p.packs, p.promo].forEach((l, k) => {
     for (let i = 0; i < l.length; i += 45)
@@ -946,6 +1079,13 @@ async function savePack() {
   if (!p || !p.code || !allPulls(p).length) return;
   const b = $("pkSave");
   b.disabled = true;
+  if (p.edit)
+    try {
+      return await saveEdit(p);
+    } catch (x) {
+      b.disabled = false;
+      return toast(x.message || "Couldn't save your changes.");
+    }
   const rows = packRows(p);
   try {
     await storePacks(rows);
@@ -954,20 +1094,7 @@ async function savePack() {
     toast(x.message || "Couldn't save the pack.");
     return;
   }
-  for (const c of allPulls(p)) {
-    const it = {
-      id: uid(),
-      added: Date.now(),
-      card: c.card,
-      finish: c.finish,
-      cond: "Near Mint",
-      qty: c.n,
-      tags: [],
-      base: { ...c.card.prices },
-    };
-    S.items.push(it);
-    queue(it.id, "put");
-  }
+  for (const c of allPulls(p)) addPulled(c, c.n);
   const [e] = packEntries(rows);
   if (e.paid >= 20 && !flags().big) flag("big");
   dropDraft(p.did);

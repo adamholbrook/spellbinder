@@ -2138,6 +2138,32 @@ input[type="date"]::-webkit-date-and-time-value {
 .pknext {
   align-self: flex-start;
 }
+.pkacts {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 8px;
+}
+.pkeditb {
+  margin-top: 10px;
+}
+.pksync {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pksync input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+@media (max-width: 700px) {
+  .pkacts {
+    flex-direction: column;
+  }
+}
 .pkkept {
   margin: 0;
 }

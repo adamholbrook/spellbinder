@@ -97,11 +97,11 @@ test("friends' packs and boxes show up in Packs, Friends, New cards and since yo
   await since.click(); await expect(page.locator(".pksum")).toContainText("Chris opened this"); await page.click("#pkBack");
   const rows = page.locator(".pkrow"); await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("Chris opened"); await expect(rows.first()).toContainText("6 packs · 4 cards"); await expect(rows.first()).toContainText("Paid £30.00 · worth £25.40 when opened");
-  await expect(rows.first().locator("[data-pkdel]")).toHaveCount(0); // theirs isn't yours to delete
+  await expect(rows.first().locator("[data-pkdel], [data-pkedit]")).toHaveCount(0); await expect(rows.nth(1).locator("[data-pkedit]")).toHaveCount(1); // theirs isn't yours to change
   await page.click('[data-pkwho="me"]'); await expect(rows).toHaveCount(1); await page.click(`[data-pkwho="${CHRIS}"]`); await expect(rows).toHaveCount(1);
   await page.click(".pkopen");
   await expect(page.locator(".pksum")).toContainText("Chris opened this"); await expect(page.locator(".pksum")).toContainText("£27.40"); await expect(page.locator(".pksum")).toContainText("£25.40 when opened"); // today's prices, fetched
-  await expect(page.locator(".pkc", { hasText: "£12.00" })).toContainText("£10.00 when opened"); await expect(page.locator(".pkc .pkfin")).toHaveCount(0);
+  await expect(page.locator(".pkc", { hasText: "£12.00" })).toContainText("£10.00 when opened"); await expect(page.locator(".pkc .pkfin, #packView [data-pkedit]")).toHaveCount(0);
   await page.locator("[data-pkc]").first().click(); await expect(page.locator("#zTitle")).toHaveText("Captain Kirk · Chris"); await expect(page.locator("#zWish [data-star]")).toBeVisible();
   await page.evaluate(() => $("zoomDlg").close()); await page.locator("#packDlg [data-close]").click();
   // the Friends screen, and that friend's new cards
@@ -221,4 +221,41 @@ test("tokens can be found and added, and a name with its number works as it does
   await look("robot 10"); await found.nth(1).click(); await expect(page.locator(".pkgot")).toContainText("Robot");
   await page.click("#pkSave"); await expect(page.locator(".pkrow")).toContainText("1 card");
   expect(await page.evaluate(() => own().map(i => [i.card.name, i.card.code]))).toEqual([["Robot", "teoe"]]);
+});
+
+const saved = page => page.evaluate(() => JSON.parse(localStorage["spellbinder.packs"]));
+const haveCards = page => page.evaluate(() => own().map(i => [i.card.name, i.finish, i.qty]).sort());
+
+test("a pack you've logged can be edited: cards, foils, set and price, with the collection following", async ({ page }) => {
+  await world(page, { scryfall: scryfall() });
+  const pack = { id: "pack:a", kind: "pack", date: "2026-12-20", at: 77, code: "trk", setName: "Star Trek", type: "Play booster", paid: 5, cards: [pulled(tribble, { n: 14, v: 0.1 }), pulled(stardate)] };
+  await openApp(page, { items: [item(tribble, { qty: 16, cond: "Near Mint" })], extra: { "spellbinder.packs": [pack] } }); // two of the Tribbles came from elsewhere; the Stardate has gone
+  await page.evaluate(() => $("packBtn").click()); await page.click(".pkopen"); await page.click(".pkeditb");
+  await expect(page.locator("#pkTitle")).toHaveText("Edit pack"); await expect(page.locator("#pkSet")).toHaveValue("Star Trek"); await expect(page.locator("#pkPaid")).toHaveValue("5"); await expect(page.locator(".pkgot")).toContainText("Tribble"); await expect(page.locator(".pksync")).toHaveCount(0);
+  const row = n => page.locator(".pkform .drow", { hasText: n });
+  for (let k = 0; k < 13; k++) await row("Tribble").locator('[data-d="-1"]').click();
+  await grid(page, "Captain Kirk").click(); await expect(page.locator(".pksync")).toContainText("Also add 1 card to and take 13 cards out of my collection");
+  await page.fill("#pkPaid", "4"); await page.click("#pkSave");
+  await expect(page.locator("#pkTitle")).toHaveText("Star Trek"); await expect(page.locator(".pksum")).toContainText("3 cards"); await expect(page.locator(".pksum")).toContainText("You paid £4.00");
+  expect(await haveCards(page)).toEqual([["Captain Kirk", "nonfoil", 1], ["Tribble", "nonfoil", 3]]);
+  const [s, ...rest] = await saved(page); expect(rest).toEqual([]); expect([s.id, s.date, s.at, s.cards.map(c => [c.name, c.n, c.v])]).toEqual(["pack:a", "2026-12-20", 77, [["Tribble", 1, 0.1], ["Stardate Bolt", 1, 7], ["Captain Kirk", 1, 12]]]); // same pack, same day, and what was there keeps its price from then
+  // leaving the collection alone, if that's already been put right by hand
+  await page.click(".pkeditb"); await row("Captain Kirk").locator('[data-d="-1"]').click(); await page.uncheck("#pkSync"); await page.click("#pkSave");
+  await expect(page.locator(".pksum")).toContainText("2 cards"); expect(await haveCards(page)).toEqual([["Captain Kirk", "nonfoil", 1], ["Tribble", "nonfoil", 3]]);
+});
+
+test("a box can be edited pack by pack; cancelling changes nothing, and unsaved changes wait for you", async ({ page }) => {
+  await world(page, { scryfall: scryfall() }); const b = { id: "box:z", type: "Prerelease pack", n: 3 }, base = { kind: "pack", date: dayAgo(2), at: 5, code: "trk", setName: "Star Trek", type: "Play booster" };
+  const list = [{ id: "pack:1", ...base, paid: 30, box: { ...b, k: 0 }, cards: [pulled(tribble)] }, { id: "pack:2", ...base, paid: 0, box: { ...b, k: 1 }, cards: [pulled(kirk)] }];
+  await openApp(page, { items: [item(tribble), item(kirk)], extra: { "spellbinder.packs": list } });
+  await page.evaluate(() => $("packBtn").click()); await page.click(".pkrow [data-pkedit]");
+  await expect(page.locator(".pkparts button")).toHaveText(["Pack 11", "Pack 21", "Pack 3", "Promo & extras"]);
+  await page.click('.pkparts [data-pkat="1"]'); await page.click('.pkgot [data-d="-1"]');
+  await page.click("#pkCancel"); await page.click("#pkCancel"); await expect(page.locator(".pksum")).toContainText("2 cards"); expect(await saved(page)).toEqual(list); expect(await haveCards(page)).toHaveLength(2);
+  // closed halfway through, then carried on
+  await page.click(".pkeditb"); await page.click('.pkparts [data-pkat="1"]'); await page.click('.pkgot [data-d="-1"]'); await page.locator("#packDlg [data-close]").click();
+  await page.evaluate(() => $("packBtn").click()); await expect(page.locator(".pkdraft")).toContainText("Changes not saved yet"); await page.click("[data-pkresume]"); await page.click("#pkSave");
+  await expect(page.locator(".pksum")).toContainText("3 packs · 1 card"); await expect(page.locator(".pksum")).toContainText("You paid £30.00");
+  expect((await saved(page)).map(r => [r.id, r.box.id])).toEqual([["pack:1", "box:z"]]); expect(await haveCards(page)).toEqual([["Tribble", "nonfoil", 1]]);
+  await page.click("#pkBack"); await expect(page.locator(".pkdraft")).toHaveCount(0);
 });
