@@ -6,7 +6,7 @@ import vm from "node:vm";
 
 /* only exist in Arena's digital-only cards, or are jokes: nothing to look up at the table */
 const SKIP = new Set(
-  "conjure,seek,intensity,intensify,heist,specialize,spellbook,perpetual,boon,double team,draft,incorporate,unlock".split(",")
+  "conjure,seek,intensity,intensify,heist,specialize,spellbook,perpetual,boon,double team,draft,incorporate,unlock,actualize,covercast,draft from a spellbook".split(",")
 );
 const src = readFileSync(new URL("../js/02-keywords.js", import.meta.url), "utf8");
 const kwFor = vm.runInNewContext(src.slice(0, src.indexOf("/* ---------- The Keywords tab")) + "\n;kwFor");

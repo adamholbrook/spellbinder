@@ -9,7 +9,7 @@ const names = page => page.locator(".kwc h3").allTextContents();
 test("every keyword in the rulebook is there once, with an explanation", async ({ page }) => {
   await open(page);
   const r = await page.evaluate(() => ({ n: KEYWORDS.length, ab: KEYWORDS.filter(k => "ea".includes(k.kind)).length, act: KEYWORDS.filter(k => k.kind === "x").length, names: KEYWORDS.flatMap(k => [k.name, ...k.also]).map(n => n.toLowerCase()), bad: KEYWORDS.filter(k => !k.name || !k.text || k.text.length < 10 || !KWKIND[k.kind]).map(k => k.name) }));
-  expect(r.ab).toBe(195); expect(r.act).toBe(71); // rules 702.2 to 702.196, and 701.2 to 701.72
+  expect(r.ab).toBe(195 + 1); expect(r.act).toBe(71); // rules 702.2 to 702.196 (and Augment, from Unstable), and 701.2 to 701.72
   expect(new Set(r.names).size).toBe(r.names.length); expect(r.bad).toEqual([]);
   await expect(page.locator(".kwc")).toHaveCount(r.n); await expect(page.locator("#kwN")).toHaveText(`${r.n} keywords`);
   await expect(page.locator(".kwsec").first()).toHaveText("A"); expect(await page.locator("#kwAZ button").count()).toBeGreaterThan(20);

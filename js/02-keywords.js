@@ -1,7 +1,7 @@
 /* Every keyword in Magic, in plain English: the ones on the card pop-up, and the Keywords tab in Play.
    Plain scripts loaded in order by index.html (no build step); they share one global scope. */
 /* From the official rulebook of 6 November 2026 (Star Trek): all of rules 701 (keyword actions) and 702 (keyword abilities),
-   the ability words in 207.2c, and the tokens and terms people ask about. The explanations are our own.
+   the ability words in 207.2c, and the tokens and terms people ask about, plus a few Scryfall lists from joke and playtest cards. The explanations are our own.
    One line each: kind|name|other names it goes by|what it means. Kinds: e everyday ability, a other ability, x something
    you do, w ability word, t token or term. When a set brings new ones, add a line anywhere under its kind. */
 const KEYWORDS = `
@@ -33,6 +33,7 @@ a|Amplify||As it enters, reveal creature cards from your hand that share a type 
 a|Annihilator||Whenever it attacks, the defending player sacrifices that many permanents.
 a|Ascend||If you control ten or more permanents, you get the city's blessing for the rest of the game.
 a|Assist||Another player can help you pay the generic part of this spell's cost.
+a|Augment||Attach this half of a creature to one with "host" to make one bigger creature. Only on cards from the joke set Unstable.
 a|Aura swap||Pay the cost to swap this Aura with an Aura card in your hand.
 a|Awaken||Pay the awaken cost instead, and it also turns a land you control into a 0/0 creature with haste and that many +1/+1 counters. It's still a land.
 a|Backup||When it enters, put that many +1/+1 counters on target creature. If that's another creature, it also gains this creature's abilities this turn.
@@ -301,13 +302,17 @@ w|Flurry||Triggers whenever you cast your second spell each turn.
 w|Formidable||Works if your creatures have 8 or more power between them.
 w|Grandeur||Discard another card with this same name for an effect.
 w|Hellbent||Works if you have no cards in your hand.
+w|Hero's Reward||A bonus when you beat one of the enemy cards in the old Theros challenge decks.
 w|Heroic||Triggers whenever you cast a spell that targets this creature.
 w|Imprint||Exiles a card with this one, then uses it for something.
 w|Infusion||You get a bonus if you gained life this turn.
 w|Inspired||Triggers whenever this creature untaps.
 w|Join forces||Every player can chip in mana, and the total decides how big the effect is.
+w|Kinfall||Triggers whenever a creature that shares a type with this enters under your control. Only on playtest cards.
 w|Kinship||On your upkeep, look at your top card. If it shares a creature type with this, you can show it for a bonus.
 w|Landfall||Triggers whenever a land enters the battlefield under your control.
+w|Landship||On your upkeep, if the top card of your library is a land, you can show it to get a token. Only on playtest cards.
+w|Legacy||As you build your deck, circle the extra abilities you want. Each one makes the card cost more. Only on playtest cards.
 w|Lieutenant||Works while you control your commander.
 w|Magecraft||Triggers whenever you cast or copy an instant or sorcery.
 w|Metalcraft||Works if you control three or more artifacts.
@@ -332,6 +337,7 @@ w|Survival||Triggers at your second main phase, if this creature is tapped.
 w|Sweep||Return any number of one kind of basic land to your hand. The more you return, the bigger the effect.
 w|Tempting offer||You get an effect, then each opponent can take it too. You get it again for each one who does.
 w|Threshold||Works if you have seven or more cards in your graveyard.
+w|Underdog||You get a bonus if you've already lost a game in this match. Only on playtest cards.
 w|Undergrowth||Counts the creature cards in your graveyard.
 w|Valiant||Triggers the first time each turn you target this creature with a spell or ability.
 w|Vivid||Counts the different colours among your permanents.
@@ -358,6 +364,7 @@ t|Party||Up to one each of a Cleric, Rogue, Warrior and Wizard you control. A fu
 t|Permanent||Anything on the battlefield: creatures, lands, artifacts, enchantments, planeswalkers and battles.
 t|Powerstone||A token that taps for {C}, which you can't spend on nonartifact spells.
 t|Prepared|prepare|While a creature is prepared, you can cast a copy of the spell printed on it. Doing that unprepares it.
+t|Role|role token|A token Aura attached to a creature, like Royal (+1/+1 and ward {1}) or Cursed (it becomes a 1/1). A creature can only have one Role from each player.
 t|Speed||Goes from 1 to 4 on cards with "start your engines!". Hitting 4 switches on max speed abilities.
 t|The initiative|initiative|Whoever has it ventures into the Undercity each upkeep. Deal combat damage to them and you take it.
 t|Treasure||A Treasure is a token you can sacrifice to add one mana of any colour.
