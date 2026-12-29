@@ -3480,6 +3480,7 @@ summary,
    content with padding instead of a max-width column. The negative margin cancels the dialog's side padding. */
 #logView,
 #combatView,
+#kwView,
 #deckView,
 #fdView,
 #setView,
@@ -5304,7 +5305,7 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
     padding-bottom: 0 !important;
   }
   /* room to scroll the last row clear of the bar */
-  .tabbed > :is(#deckView, #logView, #combatView) {
+  .tabbed > :is(#deckView, #logView, #combatView, #kwView) {
     padding-bottom: 24px;
   }
   html:has(dialog.tabbed[open]) {
@@ -6181,5 +6182,158 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
   #packsTop,
   #accBtn.in {
     width: 40px;
+  }
+}
+/* ---------- Keywords ---------- */
+#kwView {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+#kwView[hidden] {
+  display: none;
+}
+.kwtop {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 4px 0 10px;
+  background: var(--panel);
+}
+.kwtop input {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: 17px;
+}
+.kwchips {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.kwchips button {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 99px;
+  font-size: 14px;
+}
+.kwchips button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #11121d;
+  font-weight: 700;
+}
+#kwN {
+  margin: 2px 0 8px;
+}
+.kwaz {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.kwaz[hidden] {
+  display: none;
+}
+.kwaz button {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--dim);
+  font: 700 14px var(--body);
+}
+.kwsec {
+  margin: 22px 0 10px;
+  font: 800 22px var(--disp);
+  color: var(--accent);
+}
+.kwgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+.kwc {
+  --k: #9aa0c0;
+  position: relative;
+  padding: 14px 16px 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--k) 9%, var(--panel)), var(--panel) 60%);
+  overflow: hidden;
+}
+.kwc::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--k);
+}
+.k-e {
+  --k: #ffd479;
+}
+.k-a {
+  --k: #a79bff;
+}
+.k-x {
+  --k: #6fd3ff;
+}
+.k-w {
+  --k: #7fe0a8;
+}
+.k-t {
+  --k: #ff9fb6;
+}
+.kwh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kwh h3 {
+  margin: 0;
+  font: 700 18px var(--disp);
+  overflow-wrap: anywhere;
+}
+.kwt {
+  flex: none;
+  color: var(--k);
+  font-size: 12px;
+  font-weight: 700;
+}
+.kwc p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+.kwc .meta {
+  margin-top: 6px;
+}
+.kwc mark {
+  background: color-mix(in srgb, var(--k) 38%, transparent);
+  color: inherit;
+  border-radius: 3px;
+}
+.kwown {
+  margin-top: 8px;
+  color: var(--up);
+  font-size: 13px;
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  /* three tabs and Close on one line */
+  #playTabs .ptw {
+    display: none;
+  }
+  .kwaz {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .kwgrid {
+    gap: 10px;
   }
 }

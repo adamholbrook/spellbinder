@@ -1,76 +1,6 @@
 /* Card explanations: rules text, keywords in plain English, official rulings.
    Plain scripts loaded in order by index.html (no build step); they share one global scope. */
-/* Card explanations: rules text, keywords in plain English, official rulings */
-const GLOSS = {
-  flying: "Can only be blocked by creatures with flying or reach.",
-  reach: "Can block creatures with flying.",
-  vigilance: "Attacking doesn't tap this creature, so it can still block on your opponent's turn.",
-  haste: "Can attack (and use tap abilities) the turn it comes into play, instead of waiting a turn.",
-  trample: "If it deals more damage than needed to kill its blockers, the extra goes through to the player.",
-  deathtouch: "Any amount of damage it deals to a creature is enough to destroy that creature.",
-  lifelink: "Damage it deals also gains you that much life.",
-  "first strike":
-    "Deals its combat damage before creatures without first strike, so it can kill a blocker before being hit back.",
-  "double strike": "Deals combat damage twice: once in the first-strike step, then again normally.",
-  menace: "Can't be blocked except by two or more creatures.",
-  defender: "Can't attack.",
-  hexproof: "Your opponents can't target it with spells or abilities. You still can.",
-  shroud: "Nobody can target it, not even you.",
-  indestructible:
-    "Damage and 'destroy' effects don't kill it. It can still be exiled, sacrificed or shrunk to 0 toughness.",
-  flash: "You can cast it at any time you could cast an instant, even on your opponent's turn.",
-  ward: "Whenever an opponent targets it, they must pay the ward cost or their spell or ability is countered.",
-  protection: "Can't be blocked, targeted, damaged or enchanted by anything with the named quality.",
-  prowess: "Gets +1/+1 until end of turn whenever you cast a spell that isn't a creature.",
-  equip: "Pay the cost to attach this Equipment to a creature you control. Only when you could cast a sorcery.",
-  enchant: "Says what this Aura can be attached to.",
-  scry: "Look at that many cards from the top of your library, then put any of them on the bottom and the rest back on top in any order.",
-  surveil:
-    "Look at that many cards from the top of your library, then put any into your graveyard and the rest back on top in any order.",
-  mill: "Put that many cards from the top of a library into its owner's graveyard.",
-  fight: "Each creature deals damage equal to its power to the other.",
-  flashback: "You can cast it again from your graveyard by paying the flashback cost, then it's exiled.",
-  kicker: "An optional extra cost you can pay when casting for a bonus effect.",
-  cycling: "Pay the cycling cost and discard this card to draw a card.",
-  landfall: "Triggers whenever a land enters the battlefield under your control.",
-  convoke: "Your creatures can help cast this: tap one to pay for {1} or one mana of its colour.",
-  cascade:
-    "When you cast it, reveal cards from the top of your library until you hit a cheaper nonland card. You may cast that card for free.",
-  adapt: "If it has no +1/+1 counters, put that many +1/+1 counters on it.",
-  explore:
-    "Reveal the top card of your library. If it's a land, put it in your hand. Otherwise put a +1/+1 counter on this creature, and you may put the card in your graveyard.",
-  treasure: "A Treasure is a token you can sacrifice to add one mana of any colour.",
-  food: "A Food is a token you can pay {2}, tap and sacrifice to gain 3 life.",
-  investigate: "Create a Clue token. You can pay {2} and sacrifice it to draw a card.",
-  proliferate: "Choose any number of things that have counters, and give each one more of a counter it already has.",
-  transform: "Turn this double-faced card over to its other side.",
-  partner: "In Commander, you can have two commanders if both have partner.",
-  escape: "You can cast it from your graveyard by paying the escape cost and exiling other cards from your graveyard.",
-  affinity: "Costs {1} less for each of the named thing you control.",
-  delve: "Each card you exile from your graveyard while casting it pays for {1}.",
-  crew: "Tap creatures with that much total power to turn this Vehicle into a creature until end of turn.",
-  "mana value": "The total amount of mana in a card's cost. {2}{G} has mana value 3.",
-  storm: "When you cast it, copy it for each other spell cast before it this turn.",
-  infect:
-    "Deals damage to creatures as -1/-1 counters and to players as poison counters. Ten poison counters and a player loses.",
-  toxic:
-    "Players dealt combat damage by it also get that many poison counters. Ten poison counters and a player loses.",
-  "split second": "While it's on the stack, nobody can cast spells or use most abilities.",
-  ninjutsu:
-    "Return an unblocked attacker you control to your hand and put this onto the battlefield tapped and attacking.",
-  teamwork: "An extra cost: tap creatures you control with the listed total power for a bonus.",
-  "power-up": "An ability you can only activate once. It costs less on the turn this creature entered.",
-  backup:
-    "When it enters, put that many +1/+1 counters on target creature. If that's another creature, it also gains this creature's abilities this turn.",
-  ascend: "If you control ten or more permanents, you get the city's blessing for the rest of the game.",
-  bargain: "You may sacrifice an artifact, enchantment or token as you cast this for a bonus.",
-  "living weapon": "When this Equipment enters, create a 0/0 Germ token and attach this to it.",
-  "start your engines!":
-    "You get a speed of 1 if you have none. Once each turn, when an opponent loses life, your speed goes up, to a maximum of 4.",
-  offspring: "Pay the offspring cost as you cast it to also get a 1/1 token copy.",
-  exhaust: "An ability you can activate only once.",
-  gift: "You may promise an opponent a gift as you cast this. If you do, they get it and you get a bonus.",
-};
+/* Card explanations: rules text, keywords in plain English (02-keywords.js), official rulings */
 const sym = t =>
   esc(t).replace(/\{([^}]{1,6})\}/g, (m, x) => {
     const f = x.replace(/\//g, "").toUpperCase();
@@ -174,5 +104,5 @@ $("eRules").onclick = e => {
     queueBadges();
   } catch (e) {}
   x.hidden = false;
-  x.innerHTML = `<b>${esc(k[0].toUpperCase() + k.slice(1))}:</b> ${sym(GLOSS[k] || "No simple explanation for this one yet. The rulings below, or the card's own text, explain how it works.")}`;
+  x.innerHTML = `<b>${esc(k[0].toUpperCase() + k.slice(1))}:</b> ${sym(kwFor(k)?.text || "No simple explanation for this one yet. The rulings below, or the card's own text, explain how it works.")}`;
 };

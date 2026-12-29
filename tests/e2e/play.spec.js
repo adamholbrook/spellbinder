@@ -35,7 +35,7 @@ test("the game log opens from the main page as its own screen, and Play goes bac
   await page.keyboard.press("Escape");
   await expect(page.locator("#playDlg")).toBeHidden();
   await page.click("#playBtn");
-  await expect(page.locator("#playTabs button")).toHaveText(["Life counter", "Combat simulator"]);
+  await expect(page.locator("#playTabs button")).toHaveText(["Life counter", "Combat simulator", "Keywords"]);
   await expect(page.locator("#lifeView")).toBeVisible();
 });
 

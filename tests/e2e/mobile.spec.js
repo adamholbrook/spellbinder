@@ -642,3 +642,16 @@ test("a logged pack opens wherever you put your finger on it, while Edit and Del
   await press(page.locator(".pkrow [data-pkdel]")); await expect(page.locator(".pkrow [data-pkdel]")).toHaveText("Tap again"); await expect(title).toHaveText("Packs");
   await press(page.locator(".pkrow [data-pkedit]")); await expect(title).toHaveText("Edit pack");
 });
+
+test("Keywords on a phone: the three tabs and Close fit on one line, and it's easy to search and scroll", async ({ page }) => {
+  await world(page); await openApp(page);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 700 }); await page.click("#playBtn");
+    const [tabs, close] = [await page.locator("#playTabs").boundingBox(), await page.locator("#playDlg [data-close]").boundingBox()];
+    expect(tabs.x + tabs.width).toBeLessThanOrEqual(close.x); expect(close.x + close.width).toBeLessThanOrEqual(width); expect(tabs.height).toBeLessThan(50);
+    await page.click('[data-pt="keywords"]'); expect(await noSideScroll(page)).toBe(true);
+    await page.evaluate(() => ($("kwView").scrollTop = 3000)); await expect(page.locator("#kwQ")).toBeInViewport(); // the search stays in reach
+    await page.fill("#kwQ", "menace"); await expect(page.locator(".kwc h3").first()).toHaveText("Menace"); await expect(page.locator(".kwc").first()).toBeInViewport();
+    await page.fill("#kwQ", ""); await page.click("#cardsBtn");
+  }
+});

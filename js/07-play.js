@@ -1105,18 +1105,19 @@ $("logView").addEventListener("click", async e => {
   }
 });
 function setPT(t, fromLife) {
-  if (!["life", "log", "combat"].includes(t)) t = "life";
+  if (!["life", "log", "combat", "keywords"].includes(t)) t = "life";
   document.querySelectorAll("#playTabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.pt === t));
   $("lifeView").hidden = t !== "life";
   $("logView").hidden = t !== "log";
   $("combatView").hidden = t !== "combat";
+  $("kwView").hidden = t !== "keywords";
   /* the log is its own screen, opened from the main page; it only has a way back if a game just sent you here */
   $("playTabs").hidden = t === "log";
   $("logHead").hidden = t !== "log";
   $("logBack").hidden = t !== "log" || !fromLife;
   $("playDlg").setAttribute("aria-label", t === "log" ? "Game log" : "Play");
-  if (t !== "log") lsSet("spellbinder.playTab", t);
-  t === "life" ? drawLife() : t === "log" ? drawLog() : drawCombat();
+  if (t === "life" || t === "combat") lsSet("spellbinder.playTab", t); // not Keywords: you look one up, then go back to your game
+  t === "life" ? drawLife() : t === "log" ? drawLog() : t === "keywords" ? drawKeywords() : drawCombat();
 }
 $("playTabs").onclick = e => {
   const b = e.target.closest("[data-pt]");

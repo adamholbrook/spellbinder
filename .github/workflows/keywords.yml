@@ -1,0 +1,34 @@
+# Once a week, checks whether Magic has keywords the Keywords page doesn't explain yet (usually because a new set is out),
+# and keeps one issue up to date with them. The explanations are written by hand, so this only says what's needed.
+name: Check for new keywords
+on:
+  schedule:
+    - cron: "23 6 * * 3"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare Scryfall's lists with ours
+        run: |
+          node scripts/keywords-check.mjs > note.md
+          if [ -s note.md ]; then cat note.md | tee -a "$GITHUB_STEP_SUMMARY"; else echo "Every keyword is explained." | tee -a "$GITHUB_STEP_SUMMARY"; fi
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: New Magic keywords to explain
+        run: |
+          open=$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title --jq '[.[] | select(.title == env.TITLE)][0].number // empty')
+          if [ -s note.md ]; then
+            if [ -n "$open" ]; then gh issue edit "$open" --body-file note.md; else gh issue create --title "$TITLE" --body-file note.md; fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "All explained now."
+          fi
