@@ -910,7 +910,8 @@ function startPack(p) {
 let pkqFocus = false;
 $("packView").addEventListener("click", () => (pkqFocus = document.activeElement?.id === "pkQ"), true);
 $("packView").addEventListener("click", async e => {
-  const b = e.target.closest("button");
+  /* anywhere on a pack's row opens it */
+  const b = e.target.closest("button") || e.target.closest(".pkrow")?.querySelector("[data-pko]");
   if (!b) return;
   const p = PN,
     d = b.dataset,

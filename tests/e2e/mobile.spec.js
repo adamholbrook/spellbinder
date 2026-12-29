@@ -626,3 +626,19 @@ test("Packs opens from the top on a phone, the bar below keeps its five tabs, an
   await page.click("#packsTop"); await expect(page.locator("#pkTitle")).toHaveText("Packs"); await page.click("#packDlg [data-close]");
   await page.click("#addBtn"); await page.click("#packBtn"); await expect(page.locator("#pkTitle")).toHaveText("Packs"); // and still from the + button
 });
+
+test("a logged pack opens wherever you put your finger on it, while Edit and Delete stay their own buttons", async ({ page }) => {
+  const c = sfCard({ name: "Cosmogoyf", set: "eoe", set_name: "Edge of Eternities", eur: 1 });
+  const pack = { id: "pack:a", kind: "pack", date: "2026-12-20", code: "eoe", setName: "Edge of Eternities", type: "Play booster", paid: 5, cards: Array.from({ length: 15 }, (_, i) => ({ id: c.id + i, name: "Card " + i, finish: "nonfoil", n: 1, img: c.image_uris.normal, v: i })) };
+  await world(page, { scryfall: new FakeScryfall({ cards: [c] }) }); await openApp(page, { items: [item(c)], extra: { "spellbinder.packs": [pack] } });
+  await page.click("#packsTop");
+  // press, hold a moment, lift: buttons shrink while pressed on a touch screen, and that once moved the row out from under the finger
+  const press = async spot => { const b = await spot.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(120); await page.mouse.up(); };
+  const title = page.locator("#pkTitle");
+  for (const spot of [".pkmore", ".thumbs img >> nth=2", ".sym", ".pkopen", ".meta >> nth=0"]) {
+    await press(page.locator(".pkrow").locator(spot)); await expect(title, spot).toHaveText("Edge of Eternities"); await page.click("#pkBack"); await expect(title).toHaveText("Packs");
+  }
+  const m = await page.locator(".pkmore").boundingBox(); await page.touchscreen.tap(m.x + m.width / 2, m.y + m.height / 2); await expect(title).toHaveText("Edge of Eternities"); await page.click("#pkBack"); // and a quick tap
+  await press(page.locator(".pkrow [data-pkdel]")); await expect(page.locator(".pkrow [data-pkdel]")).toHaveText("Tap again"); await expect(title).toHaveText("Packs");
+  await press(page.locator(".pkrow [data-pkedit]")); await expect(title).toHaveText("Edit pack");
+});

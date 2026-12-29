@@ -2319,9 +2319,10 @@ input[type="date"]::-webkit-date-and-time-value {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.pkrow [data-pkdel] {
-  position: relative;
-  z-index: 1;
+@media (pointer: coarse) {
+  .pkrow:has(.pkopen:active) {
+    filter: brightness(1.15);
+  }
 }
 @media (hover: hover) {
   .pkrow:hover {
@@ -3078,7 +3079,8 @@ summary,
   textarea {
     font-size: max(16px, 1em);
   }
-  button:active:not(.card, .dcard, .cv),
+  /* not .pkopen: its tappable area is the whole row, and a transform would shrink that to the title mid-press */
+  button:active:not(.card, .dcard, .cv, .pkopen),
   [role="button"]:active:not(.mov) {
     transform: scale(0.97);
     filter: brightness(1.15);
