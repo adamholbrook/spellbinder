@@ -7,6 +7,7 @@ let PK = { list: [], friends: [], loaded: false },
   pkY = 0, // how far down the list you were when you opened it
   pkFrom = "", // whose packs the list shows: "" for everyone, "me", or a friend
   pkMax = 30,
+  PKG = null, // joining packs into a box: { ids, type, paid (null: what the packs add up to) }
   pkBy = false, // looking at a box pack by pack, rather than best first
   pkRev = 0; // goes up with every change, so a slow load can't put back an old list
 const PKEY = "spellbinder.packs";
@@ -22,7 +23,8 @@ const BOXES = {
   "Other box": { n: 3, promo: null },
 };
 /* A saved row is one pack. The database limits how big a row can be, and a box is far over it, so a box is saved as its packs,
-   each carrying the same `box`: { id, type, n: how many packs, k: which one (n is the promo) }. What you paid is on the first. */
+   each carrying the same `box`: { id, type, n: how many packs, k: which one (n is the promo) }. What you paid is on the first.
+   A box made by joining packs you'd already logged also keeps what each cost, `was`, so it can be split up again. */
 function cleanPack(p) {
   if (!p || p.kind !== "pack" || !Array.isArray(p.cards)) return null;
   const b = p.box && typeof p.box === "object" && p.box.id ? p.box : null,
@@ -42,6 +44,7 @@ function cleanPack(p) {
         type: Object.hasOwn(BOXES, b.type) ? b.type : "Other box",
         n: int(b.n, 1, 60),
         k: int(b.k, 0, 60),
+        ...(b.was != null && { was: Math.max(0, Math.min(5000, +b.was || 0)) }),
       },
     }),
     cards: p.cards
@@ -170,16 +173,25 @@ const packSize = e => `${e.box ? `${plural(e.n, "pack")} · ` : ""}${plural(copi
 async function drawPacks() {
   const v = $("packView"),
     seen = PKV && findPack(PKV);
-  $("pkTitle").textContent = PN ? (PN.box ? "Log a box" : "Log a pack") : seen ? packTitle(seen) : "Packs";
-  $("pkBack").hidden = !PN && !seen;
+  $("pkTitle").textContent = PN
+    ? PN.box
+      ? "Log a box"
+      : "Log a pack"
+    : seen
+      ? packTitle(seen)
+      : PKG
+        ? "Group into a box"
+        : "Packs";
+  $("pkBack").hidden = !PN && !seen && !PKG;
   $("pkBack").onclick = async () => {
     const y = PKV ? pkY : 0;
-    PN = PKV = null;
+    PN = PKV = PKG = null;
     await drawPacks();
     v.scrollTop = y;
   };
   if (PN) return drawPackForm();
   if (seen) return drawPackCards(seen);
+  if (PKG) return drawGroup();
   if (!PK.loaded) {
     v.innerHTML = '<p class="meta">Loading your packs…</p>';
     await loadPacks();
@@ -204,10 +216,88 @@ async function drawPacks() {
       .map(f => stat(nameOf(f.id), packStats(f.packs, false), false))
       .join("")}</div>
     ${D.err === "setup" || G.err === "setup" ? '<p class="meta">Saving packs to your account needs games.sql.</p>' : ""}
+    ${pkFrom && pkFrom !== "me" ? "" : mine.filter(e => !e.box).length > 1 ? '<button type="button" class="slink" data-pkgroup="1">🎁 Group packs into a box ›</button>' : ""}
     <div class="pklist">${all.length ? all.slice(0, pkMax).map(packRow).join("") : '<p class="meta">No packs logged yet.</p>'}</div>
     ${all.length > pkMax ? `<button type="button" data-pkall="1">Show ${Math.min(30, all.length - pkMax)} more</button>` : ""}
     ${all.some(e => !e.who) ? '<p class="meta">Deleting a pack or box only removes it from this log. The cards stay in your collection.</p>' : ""}`
   );
+}
+/* ---------- Joining packs you've already logged into the box they came in ---------- */
+/* A "pack" of one or two cards isn't a booster: it's the box's promo, logged on its own */
+const isPromo = e => copiesIn(e.cards) < 3;
+function groupPicked() {
+  const singles = packEntries(PK.list).filter(e => !e.box),
+    on = singles.filter(e => PKG.ids.has(e.id));
+  return {
+    on,
+    shown: on.length ? singles.filter(e => e.code === on[0].code) : singles, // a box is all one set
+    packs: on.filter(e => !isPromo(e)),
+    promos: on.filter(isPromo),
+    paid: PKG.paid ?? Math.round(on.reduce((a, e) => a + e.paid, 0) * 100) / 100,
+  };
+}
+function drawGroup() {
+  const { on, shown, packs, promos, paid } = groupPicked(),
+    usual = BOXES[PKG.type].n;
+  patch(
+    $("packView"),
+    `<p class="meta">Tick the packs that came in the same box. They'll show as one box, for you and your friends. Nothing is added to your collection again.</p>
+    <div class="pkgrp"><label>Kind of box<select id="pgType">${Object.keys(BOXES)
+      .map(t => `<option>${t}</option>`)
+      .join(
+        ""
+      )}</select></label><label>Paid for the lot (£)<input id="pgPaid" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
+    <div class="pklist">${shown
+      .map(
+        e =>
+          `<label class="pkrow pkpick" data-key="${esc(e.id)}"><input type="checkbox" data-pgid="${esc(e.id)}"><span><b>${esc(packTitle(e))}</b> <span class="meta">${esc(e.type)} · ${esc(e.date === today() ? "Today" : longDate(e.date))} · ${packSize(e)}${isPromo(e) ? " · counts as the promo" : ""}</span><span class="meta pkpv">${e.paid ? `Paid ${gbp(e.paid)} · ` : ""}worth ${gbp(packVal(e, true))} now</span><span class="thumbs">${e.cards
+            .slice()
+            .sort((a, b) => b.v - a.v)
+            .slice(0, 5)
+            .map(c => (c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : ""))
+            .join("")}</span></span></label>`
+      )
+      .join("")}</div>
+    <div class="pkgrpbar"><span class="meta">${on.length ? `${plural(packs.length, "pack")}${promos.length ? " and the promo" : ""} ticked${PKG.type !== "Other box" && packs.length !== usual ? ` · a ${esc(PKG.type.toLowerCase())} usually has ${usual}` : ""}` : "Nothing ticked yet"}</span><button type="button" class="primary" data-pgok="1"${on.length > 1 && packs.length ? "" : " disabled"}>Make it a box</button></div>`
+  );
+  $("packView")
+    .querySelectorAll("[data-pgid]")
+    .forEach(x => (x.checked = PKG.ids.has(x.dataset.pgid)));
+  $("pgType").value = PKG.type;
+  if (document.activeElement !== $("pgPaid")) $("pgPaid").value = on.length ? paid : "";
+  $("pgType").onchange = x => {
+    PKG.type = x.target.value;
+    drawGroup();
+  };
+  $("pgPaid").oninput = x => (PKG.paid = x.target.value === "" ? null : Math.max(0, +x.target.value || 0));
+}
+$("packView").addEventListener("change", e => {
+  const id = PKG && e.target.dataset.pgid;
+  if (!id) return;
+  PKG.ids[e.target.checked ? "add" : "delete"](id);
+  drawGroup();
+});
+/* The packs keep their own rows; they just all get the same box. The price goes on the first, as for any box. */
+async function makeBox() {
+  const { packs, promos, paid } = groupPicked(),
+    old = e => [e.date, e.at, e.id],
+    inOrder = l => l.sort((a, b) => (old(a) < old(b) ? -1 : 1)),
+    all = [...inOrder(packs), ...promos],
+    box = { id: "box:" + uid(), type: PKG.type, n: packs.length },
+    date = all.map(e => e.date).sort().at(-1); // prettier-ignore
+  const rows = all.map((e, i) =>
+    cleanPack({ ...e.rows[0], date, paid: i ? 0 : paid, box: { ...box, k: Math.min(i, packs.length), was: e.paid } })
+  );
+  await storePacks(rows);
+  toast(`${plural(packs.length, "pack")} grouped into one ${PKG.type.toLowerCase()}`);
+  PKG = null;
+  openPack(box.id);
+}
+async function splitBox(e) {
+  await storePacks(e.rows.map(({ box, ...p }) => cleanPack({ ...p, paid: box.was })));
+  toast("Split back into separate packs");
+  PKV = null;
+  drawPacks();
 }
 /* One line of the list. Yours are valued at today's prices; a friend's at the prices when they opened it, until you look inside. */
 function packRow(e) {
@@ -229,7 +319,7 @@ function packRow(e) {
 }
 /* Straight to one pack from another screen */
 function openPack(id) {
-  PN = null;
+  PN = PKG = null;
   PKV = id;
   pkY = 0;
   pkBy = false;
@@ -317,6 +407,7 @@ function drawPackCards(e) {
     `<div class="pksum">${e.who ? `<span class="pkby"><span class="av">${initial(nameOf(e.who))}</span>${esc(nameOf(e.who))} opened this</span>` : ""}<p class="meta">${dots(`${esc(e.type)} · ${esc(longDate(e.date))} · ${packSize(e)}${foils ? ` · ${foils} foil` : ""}`)}</p><div class="pknet ${val - e.paid >= 0 ? "up" : "down"}">${gbp(val)}</div><p class="meta">${dots(`${e.paid ? `${e.who ? "They" : "You"} paid ${gbp(e.paid)} · <b class="${val - e.paid >= 0 ? "up" : "down"}">${signedG(val - e.paid)}</b>` : "Worth now"}${Math.abs(val - then) >= 0.01 ? ` · ${gbp(then)} when ${e.who ? "opened" : "logged"}` : ""}`)}</p></div>
     ${parts > 1 ? `<div class="seg pkwho" role="group" aria-label="Show cards"><button type="button" data-pkby="" aria-pressed="${!pkBy}">Best first</button><button type="button" data-pkby="1" aria-pressed="${pkBy}">Pack by pack</button></div>` : ""}
     ${groups.map(([k, rows]) => `<section data-key="g${k}">${k == null ? "" : `<h3 class="pkgh">${boxPart(e.n, k)} <span class="meta">${gbp(rows.reduce((a, r) => a + r.each * r.n, 0))}</span></h3>`}<div class="pkcards">${rows.map(tile).join("")}</div></section>`).join("")}
+    ${e.box && !e.who ? `<div class="row pkmend"><button type="button" data-pkadd="1">${e.rows.some(p => p.box.k >= e.n) ? "+ Add cards to this box" : "+ Add the promo"}</button>${e.rows.every(p => p.box.was != null) ? '<button type="button" class="quiet" data-pksplit="1">Split back into packs</button>' : ""}</div>` : ""}
     ${e.who ? '<p class="meta">Tap a card to see it large, or to put it on your wishlist.</p>' : '<p class="meta">Logged one as the wrong kind? Tap its Foil button to switch it, here and in your collection.</p>'}`
   );
   pkPrices(e);
@@ -379,6 +470,8 @@ const newPack = box => ({
   paid: "",
   packs: Array.from({ length: box ? 6 : 1 }, () => []), // what came out of each one
   promo: [],
+  into: "", // the box these cards are being added to, if it's already logged
+  date: "",
   at: 0, // the pack you're filling in, or "promo"
   q: "",
   list: [], // the set's cards
@@ -406,7 +499,8 @@ function addPull(to, c, n = 1) {
 const draftKey = () => "spellbinder.packDraft." + (user ? user.id : "guest");
 function keepDraft() {
   const p = PN;
-  if (p && p.code && allPulls(p).length)
+  if (p && !p.code && allPulls(p).length) return; // between sets: keep the last one
+  if (p && allPulls(p).length)
     lsSet(draftKey(), JSON.stringify({ ...p, q: "", list: [], promos: null, more: null, loading: false }));
   else dropDraft();
 }
@@ -506,7 +600,7 @@ function drawPackForm() {
     q = p.q.trim().toLowerCase(),
     res = pkChoices(p),
     what = p.box ? p.box.toLowerCase() : "pack";
-  $("pkTitle").textContent = p.box ? "Log a box" : "Log a pack";
+  $("pkTitle").textContent = p.into ? "Add to the box" : p.box ? "Log a box" : "Log a pack";
   if (!SETS)
     loadSets()?.then(() => {
       if (PN === p) drawPackForm();
@@ -518,10 +612,10 @@ function drawPackForm() {
     `<button type="button" data-pa="${esc(c.id)}" data-key="${esc(c.id)}" title="${esc(c.name)}">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span>${esc(c.name)}</span>${promo && c.kind !== "Regular" ? `<span class="meta">${esc(c.kind.split(" · ")[0])}</span>` : !promo && c.code !== p.code ? `<span class="meta">${esc(c.set)}</span>` : ""}<span class="meta">${p.foil && tapFin(c) === "nonfoil" ? "No foil · " : ""}${gbp(unit(c, tapFin(c))?.v)}</span></button>`;
   patch(
     v,
-    `<div class="pkform"><div class="seg pkwho" role="group" aria-label="What are you logging?"><button type="button" data-pkmode="" aria-pressed="${!p.box}">📦 One pack</button><button type="button" data-pkmode="1" aria-pressed="${!!p.box}">🎁 A whole box</button></div>
+    `<div class="pkform">${p.into ? `<p class="meta"><b>${esc(p.setName)}</b> ${esc(p.box.toLowerCase())}</p><div hidden>` : "<div>"}<div class="seg pkwho" role="group" aria-label="What are you logging?"><button type="button" data-pkmode="" aria-pressed="${!p.box}">📦 One pack</button><button type="button" data-pkmode="1" aria-pressed="${!!p.box}">🎁 A whole box</button></div>
     <div class="top"><label>Set<input id="pkSet" list="pkSets" placeholder="Start typing the set name" autocomplete="off"></label>
       <label>${p.box ? "Kind of box" : "Pack type"}<select id="pkType">${(p.box ? Object.keys(BOXES) : PTYPES).map(t => `<option>${t}</option>`).join("")}</select></label>${p.box ? '<label class="pkn">Packs in it<input id="pkN" type="number" min="1" max="36" inputmode="numeric"></label>' : '<span hidden id="pkN"></span>'}<label>You paid (£)<input id="pkPaid" type="number" min="0" step="0.01" inputmode="decimal" placeholder="${p.box ? "for the lot" : "e.g. 4.50"}"></label></div>
-    <datalist id="pkSets">${packSets()
+    </div><datalist id="pkSets">${packSets()
       .map(x => `<option value="${esc(x.name)}">`)
       .join("")}</datalist>
     ${
@@ -535,7 +629,7 @@ function drawPackForm() {
     ${now.length ? `<div class="pkgot"><h3>${p.box ? (promo ? "Promo & extras" : `Pack ${p.at + 1}`) : "Pulled"} (${copiesIn(now)})</h3>${now.map((c, i) => `<div class="drow">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<span class="t"><b>${esc(c.name)}</b><span class="why">${dots(`${gbp(c.v)} each`)}</span></span><span class="qc">${c.fins.length > 1 ? `<button type="button" class="pkfin" data-pf="${i}" aria-pressed="${c.finish !== "nonfoil"}" aria-label="Foil: ${esc(c.name)}">${c.finish === "nonfoil" ? "Foil" : "✨ Foil"}</button>` : ""}<button type="button" data-pq="${i}" data-d="-1" aria-label="One fewer">−</button><span>${c.n}</span><button type="button" data-pq="${i}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}</div>` : ""}
     ${p.box && p.code && !promo ? `<button type="button" class="pknext" data-pkat="${p.at + 1 < p.packs.length ? p.at + 1 : "promo"}">${p.at + 1 < p.packs.length ? `Next: Pack ${p.at + 2}` : "Next: the promo"} ›</button>` : ""}
     <div class="pkfoot"><div><div class="meta">Pulled ${gbp(tot)}${paid ? ` · paid ${gbp(paid)}` : ""}${p.box && all.length ? ` · ${plural(copiesIn(all), "card")}` : ""}</div>${paid && all.length ? `<div class="pknet ${tot - paid >= 0 ? "up" : "down"}">${signedG(tot - paid)} ${tot - paid >= 0 ? "– it paid for itself!" : ""}</div>` : ""}</div>
-      <span class="row"><button type="button" id="pkCancel">Cancel</button><button type="button" class="primary" id="pkSave"${p.code && all.length ? "" : " disabled"}>Save ${esc(what)} &amp; add cards</button></span></div></div>`
+      <span class="row"><button type="button" id="pkCancel">Cancel</button><button type="button" class="primary" id="pkSave"${p.code && all.length ? "" : " disabled"}>${p.into ? "Add to the box" : `Save ${esc(what)} &amp; add cards`}</button></span></div></div>`
   );
   /* what's in the boxes is set by hand: the page is updated in place, and a box you've typed in ignores its HTML */
   const put = (id, val) => {
@@ -557,6 +651,13 @@ function drawPackForm() {
       p.promos = p.more = null;
       p.q = "";
       loadPackSet(p);
+      drawPackForm();
+    } else if (!x && p.code) {
+      /* the name's been cleared or changed: don't go on showing, or saving under, the old set */
+      p.code = "";
+      p.list = [];
+      p.promos = p.more = null;
+      p.q = "";
       drawPackForm();
     }
   };
@@ -608,6 +709,8 @@ function armed(b, ask, was) {
   }, 3000);
   return false;
 }
+const showPart = () =>
+  $("packView").querySelector(".pkparts [aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "center" });
 function startPack(p) {
   PN = p;
   PKV = null;
@@ -616,6 +719,7 @@ function startPack(p) {
   if (p.code) {
     loadPackSet(p);
     drawPackForm();
+    showPart();
   } else $("pkSet").focus();
 }
 let pkqFocus = false;
@@ -637,6 +741,25 @@ $("packView").addEventListener("click", async e => {
     pkFrom = d.pkwho;
     pkMax = 30;
     return drawPacks();
+  }
+  if (d.pkgroup) {
+    PKG = { ids: new Set(), type: "Prerelease pack", paid: null };
+    $("packView").scrollTop = 0;
+    return drawPacks();
+  }
+  if (d.pgok || (d.pksplit && seen)) {
+    b.disabled = true;
+    try {
+      await (d.pgok ? makeBox() : splitBox(seen));
+    } catch (x) {
+      b.disabled = false;
+      toast(x.message || "Couldn't save that.");
+    }
+    return;
+  }
+  if (d.pkadd && seen) {
+    const n = newPack(true);
+    return startPack({ ...n, box: seen.type, code: seen.code, setName: seen.setName, packs: Array.from({ length: seen.n }, () => []), at: seen.rows.some(r => r.box.k >= seen.n) ? 0 : "promo", into: seen.id, date: seen.date }); // prettier-ignore
   }
   if (d.pkall && !p) {
     pkMax += 30;
@@ -727,7 +850,7 @@ $("packView").addEventListener("click", async e => {
   } else return;
   keepDraft();
   drawPackForm();
-  if (d.pkat != null) $("packView").querySelector(".pkparts [aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "center" }); // prettier-ignore
+  if (d.pkat != null) showPart();
   /* found by typing: ready for the next name, as when adding to your collection or a deck */
   if (d.pa && p.q && e.detail && (pkqFocus || matchMedia("(hover: hover)").matches)) {
     $("pkQ").focus({ preventScroll: true });
@@ -737,11 +860,11 @@ $("packView").addEventListener("click", async e => {
 /* the rows to save: a pack each, and no row with more different cards than the database will take */
 function packRows(p) {
   const at = Date.now(),
-    base = { kind: "pack", date: today(), at, code: p.code, setName: p.setName };
+    base = { kind: "pack", date: p.date || today(), at, code: p.code, setName: p.setName };
   if (!p.box) return [cleanPack({ ...base, id: "pack:" + uid(), type: p.type, paid: +p.paid || 0, cards: p.packs[0] })];
   const B = BOXES[p.box],
     n = p.packs.length,
-    box = { id: "box:" + uid(), type: p.box, n },
+    box = { id: p.into || "box:" + uid(), type: p.box, n },
     rows = [];
   [...p.packs, p.promo].forEach((l, k) => {
     for (let i = 0; i < l.length; i += 45)
@@ -793,6 +916,10 @@ async function savePack() {
   changed();
   PN = null;
   pkFrom = pkFrom === "me" ? "me" : "";
+  if (p.into) {
+    toast(`Added ${plural(copiesIn(e.cards), "card")} to the box`);
+    return openPack(p.into);
+  }
   const net = packVal(e, false) - e.paid;
   toast(
     `Added ${plural(copiesIn(e.cards), "card")}${e.paid ? ` · ${net >= 0 ? "paid for itself" : "down " + gbp(-net)}` : ""}`
@@ -804,12 +931,12 @@ $("editDlg").addEventListener("close", () => {
   if ($("packDlg").open && PKV) drawPacks();
 });
 $("packDlg").addEventListener("close", () => {
-  PN = PKV = null;
+  PN = PKV = PKG = null;
   queueBadges();
 });
 $("packBtn").onclick = () => {
   if ($("addDlg").open) $("addDlg").close();
-  PN = PKV = null;
+  PN = PKV = PKG = null;
   pkMax = 30;
   $("packDlg").showModal();
   if (!SETS) loadSets();

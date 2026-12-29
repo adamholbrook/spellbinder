@@ -109,3 +109,44 @@ test("friends' packs and boxes show up in Packs, Friends, New cards and since yo
   await page.click(`[data-newc="${CHRIS}"]`); await page.click("#nwBody [data-pkgo]");
   await expect(page.locator("#pkTitle")).toHaveText("Star Trek"); await expect(page.locator(".pksum")).toContainText("Chris opened this");
 });
+
+test("packs logged one by one can be grouped into the box they came in, given their promo, and split up again", async ({ page }) => {
+  await world(page, { scryfall: scryfall() });
+  const one = (id, o = {}) => ({ id: "pack:" + id, kind: "pack", date: dayAgo(0), code: "trk", setName: "Star Trek", type: "Play booster", paid: 5, cards: [pulled(tribble, { n: 13 }), pulled(kirk)], ...o });
+  await openApp(page, { items: [item(tribble, { qty: 26 }), item(kirk, { qty: 2 })], extra: { "spellbinder.packs": [one("a"), one("b", { paid: 5.5 }), one("c", { code: "std", setName: "Stardates" })] } });
+  await page.evaluate(() => $("packBtn").click());
+  await page.click("[data-pkgroup]"); await expect(page.locator(".pkpick")).toHaveCount(3); await expect(page.locator("[data-pgok]")).toBeDisabled();
+  await page.locator(".pkpick", { hasText: "Star Trek" }).first().click(); await expect(page.locator(".pkpick")).toHaveCount(2); // a box is all one set
+  await page.locator(".pkpick").nth(1).click();
+  await expect(page.locator("#pgPaid")).toHaveValue("10.5"); await expect(page.locator(".pkgrpbar")).toContainText("2 packs ticked · a prerelease pack usually has 6");
+  await page.fill("#pgPaid", "30"); await page.click("[data-pgok]");
+  await expect(page.locator(".pksum")).toContainText("Prerelease pack"); await expect(page.locator(".pksum")).toContainText("2 packs · 28 cards"); await expect(page.locator(".pksum")).toContainText("You paid £30.00");
+  const have = () => page.evaluate(() => own().map(i => [i.card.name, i.finish, i.qty]).sort());
+  expect(await have()).toEqual([["Captain Kirk", "nonfoil", 2], ["Tribble", "nonfoil", 26]]); // nothing added twice
+  // the promo, added afterwards
+  await page.click("[data-pkadd]"); await expect(page.locator("#pkSet")).toBeHidden(); await expect(page.locator(".pkres button")).toHaveCount(1);
+  await grid(page, "Captain Kirk").click(); await page.click("#pkSave");
+  await expect(page.locator(".pksum")).toContainText("2 packs · 29 cards · 1 foil"); await expect(page.locator(".pksum")).toContainText("You paid £30.00");
+  expect(await have()).toEqual([["Captain Kirk", "foil", 1], ["Captain Kirk", "nonfoil", 2], ["Tribble", "nonfoil", 26]]);
+  await expect(page.locator("[data-pksplit]")).toHaveCount(0); // it has cards now that were never a pack of their own
+  await page.click("#pkBack"); await expect(page.locator(".pkrow")).toHaveCount(2);
+});
+
+test("a promo logged on its own joins the box as its promo, and splitting puts everything back as it was", async ({ page }) => {
+  await world(page, { scryfall: scryfall() });
+  const base = { kind: "pack", date: dayAgo(0), at: 0, code: "trk", setName: "Star Trek" };
+  const list = [{ id: "pack:a", ...base, type: "Play booster", paid: 5, cards: [pulled(tribble, { n: 14 })] }, { id: "pack:p", ...base, type: "Other", paid: 1, cards: [pulled(promo, { finish: "foil", v: 15 })] }];
+  await openApp(page, { items: [], extra: { "spellbinder.packs": list } });
+  await page.evaluate(() => $("packBtn").click()); await page.click("[data-pkgroup]");
+  await page.locator(".pkpick").first().click(); await page.locator(".pkpick").nth(1).click(); await expect(page.locator(".pkgrpbar")).toContainText("1 pack and the promo ticked");
+  await page.click("[data-pgok]"); await page.click('[data-pkby="1"]'); await expect(page.locator(".pkgh")).toHaveText([/Pack 1/, /Promo & extras/]);
+  await page.click("[data-pksplit]"); await expect(page.locator(".pkrow")).toHaveCount(2);
+  expect((await page.evaluate(() => JSON.parse(localStorage["spellbinder.packs"]))).sort((a, b) => a.id.localeCompare(b.id))).toEqual(list);
+});
+
+test("clearing the set's name stops showing its cards, without losing what you've added", async ({ page }) => {
+  await world(page, { scryfall: scryfall() }); await openApp(page, { items: [] });
+  await openBox(page); await grid(page, "Tribble").click();
+  await page.fill("#pkSet", ""); await expect(page.locator(".pkres")).toHaveCount(0); await expect(page.locator("#pkSave")).toBeDisabled(); await expect(page.locator(".pkgot")).toContainText("Tribble");
+  await page.fill("#pkSet", "star trek"); await expect(grid(page, "Tribble")).toBeVisible(); await expect(page.locator("#pkSave")).toBeEnabled();
+});
