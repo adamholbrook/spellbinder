@@ -393,36 +393,39 @@ function cardJob(c) {
 const roleOf = c => cardJob(c).roles;
 /* bump when cardJob or synOf (08-synergy.js) changes: saved cards older than this get their details fetched again (see freshen) */
 const ROLE_V = 8;
-const slim = c => ({
-  id: c.id,
-  name: c.name,
-  kind: kindOf(c),
-  cmc: c.cmc ?? 0,
-  mc: c.mana_cost || c.card_faces?.[0]?.mana_cost || "",
-  kw: (c.keywords || []).slice(0, 12),
-  ...(({ roles, job }) => ({ roles, job }))(cardJob(c)),
-  pt:
-    c.power != null
-      ? `${c.power}/${c.toughness}`
-      : c.card_faces?.[0]?.power != null
-        ? `${c.card_faces[0].power}/${c.card_faces[0].toughness}`
-        : "",
-  syn: synOf(c),
-  rv: ROLE_V,
-  pm: (c.produced_mana || []).filter(x => /^[WUBRGC]$/.test(x)),
-  set: c.set_name,
-  code: c.set,
-  num: c.collector_number,
-  rarity: c.rarity,
-  type: c.type_line || "",
-  colors: c.colors || c.card_faces?.[0]?.colors || [],
-  img: (c.image_uris || c.card_faces?.[0]?.image_uris || {}).normal || "",
-  back: c.image_uris ? "" : c.card_faces?.[1]?.image_uris?.normal || "",
-  finishes: c.finishes || ["nonfoil"],
-  released: c.released_at,
-  prices: c.prices || {},
-  at: Date.now(),
-});
+const slim = c => (
+  noteText(c),
+  {
+    id: c.id,
+    name: c.name,
+    kind: kindOf(c),
+    cmc: c.cmc ?? 0,
+    mc: c.mana_cost || c.card_faces?.[0]?.mana_cost || "",
+    kw: (c.keywords || []).slice(0, 12),
+    ...(({ roles, job }) => ({ roles, job }))(cardJob(c)),
+    pt:
+      c.power != null
+        ? `${c.power}/${c.toughness}`
+        : c.card_faces?.[0]?.power != null
+          ? `${c.card_faces[0].power}/${c.card_faces[0].toughness}`
+          : "",
+    syn: synOf(c),
+    rv: ROLE_V,
+    pm: (c.produced_mana || []).filter(x => /^[WUBRGC]$/.test(x)),
+    set: c.set_name,
+    code: c.set,
+    num: c.collector_number,
+    rarity: c.rarity,
+    type: c.type_line || "",
+    colors: c.colors || c.card_faces?.[0]?.colors || [],
+    img: (c.image_uris || c.card_faces?.[0]?.image_uris || {}).normal || "",
+    back: c.image_uris ? "" : c.card_faces?.[1]?.image_uris?.normal || "",
+    finishes: c.finishes || ["nonfoil"],
+    released: c.released_at,
+    prices: c.prices || {},
+    at: Date.now(),
+  }
+);
 const SUF = { nonfoil: "", foil: "_foil", etched: "_etched" };
 /* Market prices are for Near Mint; other conditions are valued at a set fraction of that */
 const COND = { "Near Mint": 1, "Lightly Played": 0.85, "Moderately Played": 0.7, "Heavily Played": 0.55, Damaged: 0.4 };

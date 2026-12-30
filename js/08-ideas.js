@@ -4,8 +4,7 @@ let DKPAGE = "", // "ideas" or "ai": a page of its own in the Decks window
   IDEAS = null, // {sig, list}: what "What can I build?" found, kept until your cards change
   DKSWAP = "", // "on" while choosing a card to swap, then that card's name
   DKUNDO = null, // {id, cards, side, text}: the last tap's change, so it can be taken back
-  AIQ = { want: "", cols: [], size: 60, play: "bal", answer: "" },
-  aiTok = 0;
+  AIQ = { want: "", cols: [], size: 60, play: "bal", answer: "" };
 const backTo = () => (DK && DKPAGE === "ideas" ? "‹ Ideas" : "‹ Decks");
 
 /* ---------- The ways in ---------- */
@@ -70,6 +69,7 @@ function drawSays() {
 /* ---------- Pages ---------- */
 function openDeckPage(k) {
   DKPAGE = k;
+  aiFail = false;
   DK = null;
   if (k === "ai" && !AIQ.want && dkForm.theme)
     AIQ = { ...AIQ, want: dkForm.theme, cols: dkForm.cols.slice(), size: dkForm.size, play: dkForm.play };
@@ -90,7 +90,6 @@ function drawDeckPage() {
   $("dkBack").textContent = "‹ Decks";
   $("dkBack").onclick = () => {
     DKPAGE = "";
-    aiTok++;
     drawDeck();
     v.scrollTop = 0;
   };
@@ -165,14 +164,14 @@ function ideaHtml(o, i) {
 
 /* ---------- Your own AI ---------- */
 function drawAI() {
-  const v = $("deckView"),
-    n = aiCards(AIQ.cols).length;
+  const v = $("deckView");
   patch(
     v,
     `<div class="aisteps">
     <p class="meta" style="margin:0">Your AI doesn't know what you own. This writes it a message with your cards, what each one does and what you're after. Chat with it for as long as you like, then bring the deck back here.</p>
+    <div class="aiload" id="aiLoad" data-own><b role="status"></b><div class="idbar" role="progressbar" aria-label="Reading your cards" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="meta"></span></div>
     <section class="dbuild"><h3><span class="stepn">1</span> Say what you're after</h3>
-      <textarea id="aiWant" rows="2" maxlength="600" aria-label="What you're after" placeholder="A black vampire deck that's quick to get going. Leave it blank and it'll suggest a few.">${esc(AIQ.want)}</textarea>
+      <textarea id="aiWant" rows="2" maxlength="600" aria-label="What you're after" placeholder="A quick black vampire deck. Leave it blank for a few ideas.">${esc(AIQ.want)}</textarea>
       <div><div class="meta" style="margin-bottom:6px">Send only these colours (all off sends everything)</div><div class="pips">${COLKEY.split(
         ""
       )
@@ -184,7 +183,6 @@ function drawAI() {
       <div><div class="meta" style="margin-bottom:6px">How do you want to play?</div>${playsHtml(AIQ.play, "aiplay")}</div>
       <div class="seg" role="group" aria-label="Deck size">${[60, 40].map(k => `<button type="button" data-aisize="${k}" data-key="${k}" aria-pressed="${k === AIQ.size}">${k} cards</button>`).join("")}</div></section>
     <section class="dbuild"><h3><span class="stepn">2</span> Take it to your AI</h3>
-      <p class="meta" id="aiInfo" data-own style="margin:0">${plural(n, "card")}</p>
       <div class="row"><button type="button" class="primary" id="aiCopy" disabled>Copy the message</button><button type="button" id="aiFile" disabled>${canShareFile() ? "Send it as a file" : "Save it as a file"}</button></div>
       <p class="meta" style="margin:0">Paste it into a new chat in Gemini, ChatGPT or Claude. If it says that's too long, use the file and attach that instead, or pick a colour or two above.</p></section>
     <section class="dbuild"><h3><span class="stepn">3</span> Bring the deck back</h3>
@@ -208,25 +206,55 @@ const canShareFile = () => {
     return false;
   }
 };
-/* The rules text is fetched as soon as the page opens, not when you press Copy: an iPhone only lets a page copy in the
-   same moment as the tap */
+/* The words on your cards are fetched as soon as the page opens, not when you press Copy: an iPhone only lets a page copy in
+   the same moment as the tap. One lookup runs at a time and asks, before each batch, what's still missing for the colours
+   chosen now. So nothing you change starts it again, and picking a colour or two gets you there sooner. */
+let aiBusy = false,
+  aiFail = false;
+const aiNow = () => aiCards(AIQ.cols).map(x => x.it.card);
 async function readyAI() {
-  const tok = ++aiTok,
-    l = aiCards(AIQ.cols).map(x => x.it.card),
-    info = t => tok === aiTok && $("aiInfo") && ($("aiInfo").textContent = t);
-  if (!l.length) return info("None of your cards are those colours.");
-  let short = false;
+  if (aiBusy) return drawReady();
+  aiBusy = true;
+  drawReady();
   try {
-    await rulesFor(l, f => info(`Looking up what your ${l.length} cards do… ${Math.round(f * 100)}%`));
+    await textsBack();
+    for (let l; DKPAGE === "ai" && $("deckDlg").open && (l = noText(aiNow())).length; drawReady())
+      await fetchTexts(l.slice(0, 75));
   } catch (e) {
-    short = true;
+    aiFail = true;
   }
-  if (tok !== aiTok || !$("aiCopy")) return;
-  const k = Math.max(1, Math.round(aiText("", AIQ.cols, AIQ.size).length / 1000));
-  info(
-    `Ready: ${plural(l.length, "different card")}, about ${k},000 characters.${short ? ` ${offline() ? "You're offline" : "Scryfall isn't answering"}, so some cards have a short description in place of their full text.` : ""}`
-  );
-  $("aiCopy").disabled = $("aiFile").disabled = false;
+  aiBusy = false;
+  drawReady();
+}
+function drawReady() {
+  const box = $("aiLoad");
+  if (!box) return;
+  const all = aiNow(),
+    left = aiFail ? 0 : noText(all).length,
+    busy = aiBusy && (left > 0 || !rtxtBack),
+    pc = all.length ? Math.floor((100 * (all.length - left)) / all.length) : 0,
+    n = `${all.length.toLocaleString("en-GB")} card${all.length === 1 ? "" : "s"}`;
+  box.classList.toggle("busy", busy);
+  box.querySelector("b").textContent = busy
+    ? `Reading your ${n}… ${pc}%`
+    : !all.length
+      ? "None of your cards are those colours"
+      : aiFail
+        ? "Ready, with a few gaps"
+        : `✓ Your ${n} are ready`.replace("1 card are", "1 card is");
+  box.querySelector("span").textContent = busy
+    ? "Change what you like, it won't start again."
+    : aiFail
+      ? `${offline() ? "You're offline" : "Scryfall isn't answering"}, so some cards have a short description instead of their full text.`
+      : all.length
+        ? `About ${Math.max(1, Math.round(aiText("", AIQ.cols, AIQ.size).length / 1000)).toLocaleString("en-GB")},000 characters to send.`
+        : "Pick another, or turn them all off to send everything.";
+  const bar = box.querySelector(".idbar");
+  bar.setAttribute("aria-valuenow", busy ? pc : 100);
+  bar.firstElementChild.style.width = (busy ? Math.max(3, pc) : all.length ? 100 : 0) + "%";
+  $("aiCopy").disabled = $("aiFile").disabled = busy || !all.length;
+  if (busy) $("aiCopy").textContent = `Getting ready… ${pc}%`;
+  else if (/^Getting/.test($("aiCopy").textContent)) $("aiCopy").textContent = "Copy the message";
 }
 async function copyAI() {
   const t = aiText(AIQ.want, AIQ.cols, AIQ.size, AIQ.play),

@@ -712,28 +712,55 @@ function swapsFor(d, name) {
 }
 
 /* ---------- Ask your own AI ---------- */
-/* Rules text for the cards about to be sent; fetched when asked for, since the collection only keeps what cards are for */
+/* What your cards say, word for word, for the message to your AI. The collection itself only keeps what cards are for, so
+   the words are kept apart: noted whenever a card comes from Scryfall anyway (the daily price refresh brings all of yours),
+   and stored on the device, so the message is usually ready at once. */
 const RTXT = new Map();
-async function rulesFor(cards, tick = () => {}) {
-  const want = cards.filter(c => !RTXT.has(c.id) && /^[0-9a-f-]{36}$/i.test(c.id));
-  for (let i = 0; i < want.length; i += 75) {
-    tick(i / want.length);
-    const j = await api("/cards/collection", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifiers: want.slice(i, i + 75).map(c => ({ id: c.id })) }),
-    });
-    for (const c of j.data || [])
-      RTXT.set(
-        c.id,
-        [c.oracle_text, ...(c.card_faces || []).map(f => f.oracle_text)]
-          .filter(Boolean)
-          .join(" // ")
-          .replace(/ ?\([^)]*\)/g, "")
-          .replace(/\s*\n+\s*/g, " / ")
-          .trim()
-      );
-  }
+let rtxtTimer = 0,
+  rtxtKept = "",
+  rtxtBack = null;
+function noteText(c) {
+  if (!c?.id || (c.oracle_text === undefined && !c.card_faces)) return;
+  RTXT.set(
+    c.id,
+    [c.oracle_text, ...(c.card_faces || []).map(f => f.oracle_text)]
+      .filter(Boolean)
+      .join(" // ")
+      .replace(/ ?\([^)]*\)/g, "")
+      .replace(/\s*\n+\s*/g, " / ")
+      .trim()
+  );
+  clearTimeout(rtxtTimer);
+  rtxtTimer = setTimeout(keepTexts, 3000);
+}
+function keepTexts() {
+  const l = [...new Set(own().map(i => i.card.id))].filter(id => RTXT.has(id)).map(id => [id, RTXT.get(id)]),
+    sig = me_() + l.length + ":" + l.reduce((a, [, t]) => a + t.length, 0);
+  if (!l.length || sig === rtxtKept) return;
+  rtxtKept = sig;
+  dPut("rules", l);
+}
+/* the kept copy, read back once per account */
+function textsBack() {
+  const who = me_();
+  if (rtxtBack?.who !== who)
+    rtxtBack = {
+      who,
+      p: dGet("rules").then(l => {
+        for (const [id, t] of l || []) if (!RTXT.has(id)) RTXT.set(id, t);
+      }),
+    };
+  return rtxtBack.p;
+}
+const noText = cards => cards.filter(c => !RTXT.has(c.id) && /^[0-9a-f-]{36}$/i.test(c.id));
+async function fetchTexts(cards) {
+  const j = await api("/cards/collection", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ identifiers: cards.map(c => ({ id: c.id })) }),
+  });
+  (j.data || []).forEach(noteText);
+  for (const c of cards) if (!RTXT.has(c.id)) RTXT.set(c.id, c.job || ""); // Scryfall doesn't know it: don't ask again
 }
 const aiCards = cols =>
   [...pool().values()]

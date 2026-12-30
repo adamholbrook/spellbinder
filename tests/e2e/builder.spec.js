@@ -99,7 +99,7 @@ test("too few cards for a deck says so and what to do about it", async ({ page }
 test("your own AI: copies your cards with what they do, and turns its answer back into a deck", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await start(page); await page.fill("#dkTheme", "a black vampire deck"); await page.click('[data-dpage="ai"]');
-  await expect(page.locator("#aiWant")).toHaveValue("a black vampire deck"); await expect(page.locator("#aiInfo")).toContainText("Ready: 26 different cards"); // black ones only
+  await expect(page.locator("#aiWant")).toHaveValue("a black vampire deck"); await expect(page.locator("#aiLoad")).toContainText("Your 26 cards are ready"); // black ones only
   await page.click("#aiCopy"); await expect(page.locator("#aiCopy")).toHaveText("✓ Copied");
   const t = await page.evaluate(() => navigator.clipboard.readText());
   expect(t).toContain("What I want: a black vampire deck"); expect(t).toContain("2 Blood Lord | {2}{B}{B} | Creature - Vampire Knight | rare | Other Vampires you control get +1/+1."); expect(t).not.toContain("Goblin");
@@ -208,4 +208,27 @@ test("the buttons under a deck put its creature type first and never say the sam
   await start(page); await page.fill("#dkTheme", "black vampires, graveyard and card draw"); await page.click("#dkGo");
   const l = await page.locator(".adjs button").allTextContents(); expect(l[0]).toBe("Vampires"); expect(l).toContain("Graveyard"); expect(new Set(l).size).toBe(l.length);
   await page.locator(".adjs button").first().click(); await expect(page.locator(".adjnote")).toBeVisible();
+});
+
+test("getting your cards ready for your AI: one lookup, whatever you press meanwhile, and it's remembered next time", async ({ page }) => {
+  const c = Array.from({ length: 300 }, (_, i) => sfCard({ name: `Page ${i}`, colors: [i % 2 ? "B" : "G"], oracle: `Draw ${i} cards.` }));
+  await world(page, { scryfall: new FakeScryfall({ cards: c }) }); await openApp(page, { items: c.map(x => item(x)) });
+  await page.waitForTimeout(500); await page.evaluate(() => { RTXT.clear(); window.asked = 0; const was = fetch; window.fetch = (u, o) => (/cards\/collection/.test(String(u?.url || u)) && window.asked++, was(u, o)); });
+  await page.click("#deckBtn"); await page.click('[data-dpage="ai"]'); const pc = () => page.evaluate(() => +document.querySelector("#aiLoad .idbar").getAttribute("aria-valuenow"));
+  await expect(page.locator("#aiLoad")).toContainText("Reading your 300 cards"); await expect(page.locator("#aiCopy")).toBeDisabled(); await expect.poll(pc).toBeGreaterThan(20);
+  let was = await pc(); for (const k of ["fast", "control", "big", "bal", "fast"]) { await page.click(`[data-aiplay="${k}"]`); const now = await pc(); expect(now).toBeGreaterThanOrEqual(was); was = now; }
+  await page.click('[data-aisize="40"]'); expect(await pc()).toBeGreaterThanOrEqual(was); await page.fill("#aiWant", "anything");
+  await expect(page.locator("#aiCopy")).toBeEnabled(); await expect(page.locator("#aiLoad")).toContainText("Your 300 cards are ready"); await expect(page.locator("#aiCopy")).toHaveText("Copy the message");
+  expect(await page.evaluate(() => window.asked)).toBe(4); // 75 at a time, and not one asked for twice
+  expect(await page.evaluate(() => aiText("", [], 60))).toContain("| Draw 299 cards.");
+  await page.click('[data-aic="B"]'); await expect(page.locator("#aiLoad")).toContainText("Your 150 cards are ready"); expect(await page.evaluate(() => window.asked)).toBe(4);
+  /* kept on the device: opening it again has nothing to look up */
+  await page.evaluate(() => { keepTexts(); return new Promise(r => setTimeout(r, 300)); }); await page.evaluate(() => { RTXT.clear(); rtxtBack = null; window.asked = 0; });
+  await page.click("#dkBack"); await page.click('[data-dpage="ai"]'); await expect(page.locator("#aiCopy")).toBeEnabled(); expect(await page.evaluate(() => [window.asked, RTXT.size])).toEqual([0, 300]);
+});
+
+test("your AI's message still works when Scryfall can't be reached, and says what's missing", async ({ page }) => {
+  await start(page); await page.evaluate(() => { RTXT.clear(); rtxtBack = { who: me_(), p: Promise.resolve() }; });
+  await page.route("https://api.scryfall.com/**", r => r.abort()); await page.click('[data-dpage="ai"]');
+  await expect(page.locator("#aiLoad")).toContainText("Ready, with a few gaps"); await expect(page.locator("#aiCopy")).toBeEnabled(); expect(await page.evaluate(() => aiText("", [], 60))).toContain("2 Murder 0 |");
 });
