@@ -692,3 +692,25 @@ test("the deck builder's help fits a phone: ideas, your own AI and the change bu
   await page.locator("#dkBack").tap(); await page.locator('[data-dpage="ideas"]').tap(); await page.locator(".idea").first().tap(); await page.locator("#dkSave").tap(); await page.locator("#dkBack").tap(); await page.locator("#dkBack").tap();
   await expect(page.locator(".dcard[data-open]")).toBeVisible(); await expect(page.locator('.dmine [data-dpage="ideas"]')).toBeVisible(); await fits(); await page.locator('.dmine [data-dpage="ai"]').tap(); await expect(page.locator("#dkTitle")).toHaveText("Ask your AI");
 });
+
+test("a tab never slides as a whole: only the part under its title scrolls, and the game log shows whole names", async ({ page }) => {
+  const P = (name, uid, deck, won = false) => ({ name, uid, deck, won }), g = (i, date, players) => ({ user_id: "u-me", id: "g" + i, data: { id: "g" + i, date, format: "Casual", note: "Subjugator Angel tapped for the win", players } });
+  const A = w => P("Adam", "u-me", "Game Night Black", w), C = w => P("Chris", "u-chris", "Game Night White", w), S = w => P("SimonChalcraft", "u-simon", "Game Night Blue and a bit more", w);
+  const games = Array.from({ length: 8 }, (_, i) => g(i, `2026-12-${20 + i}`, [[A(), C(true), S()], [C(true), S()], [S(true), A()]][i % 3]));
+  const ids = ["u-chris", "u-simon"], cards = Array.from({ length: 12 }, (_, i) => sfCard({ name: "Card " + i, num: i + 1 }));
+  const sb = new FakeSupabase({ profiles: [["u-me", "Adam"], ["u-chris", "Chris"], ["u-simon", "SimonChalcraft"]].map(([user_id, name]) => ({ user_id, name })), shares: ids.flatMap(id => [{ owner: "u-me", viewer: id }, { owner: id, viewer: "u-me" }]), games: [...games, ...["Black", "White", "Blue and a bit more"].map((n, i) => ({ id: "deck:" + i, kind: "deck", name: "Game Night " + n, cols: ["B"], size: 60, lands: { B: 24 }, cards: [], side: [], updated: i + 1 })).map(d => ({ user_id: "u-me", id: d.id, data: d }))], cards: cards.map(c => item(c)).map(i => ({ user_id: "u-me", id: i.id, data: i })) });
+  await world(page, { supabase: sb, scryfall: new FakeScryfall({ cards, sets: [{ code: "tst", name: "Test Set", size: 12 }] }) }); await openApp(page); await signIn(page);
+  const slid = () => page.evaluate(() => { const d = document.querySelector("dialog[open]"); d.scrollTop = 500; const y = d.scrollTop; d.scrollTop = 0; return [y, document.scrollingElement.scrollTop]; });
+  for (const width of [412, 393, 375]) {
+    await page.setViewportSize({ width, height: 600 });
+    await page.click("#logBtn"); await expect(page.locator(".vgame")).toHaveCount(8); await expect(page.locator(".vdk")).toHaveCount(19);
+    await page.locator("#logView").evaluate(v => (v.scrollTop = v.scrollHeight));
+    expect(await slid(), "game log " + width).toEqual([0, 0]);
+    await expect(page.locator("#logHead")).toBeInViewport();
+    const cut = await page.locator(".vn, .vd, .vdk").evaluateAll(l => l.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)); expect(cut, "cut off at " + width).toEqual([]);
+    const lines = await page.locator(".vn", { hasText: "SimonChalcraft" }).evaluateAll(l => l.map(e => e.getBoundingClientRect().height)); expect(Math.max(...lines), "on one line at " + width).toBeLessThan(26);
+  }
+  await page.click("#deckBtn"); await expect(page.locator("#deckDlg")).toBeVisible(); expect(await slid(), "decks").toEqual([0, 0]);
+  await page.click("#playBtn"); await expect(page.locator("#playDlg")).toBeVisible();
+  for (const t of ["combat", "keywords"]) { await page.click(`[data-pt="${t}"]`); await page.waitForTimeout(150); expect(await slid(), t).toEqual([0, 0]); }
+});

@@ -218,7 +218,7 @@ test.describe("friends' decks", () => {
       row(ME, g("m1", "2026-12-20", [P("Adam", { uid: ME, deck: "Mono Red" }), P("Chris", { uid: CHRIS, deck: "Mono Black", won: true })])),
       row(ME, g("m2", "2026-12-21", [P("Adam", { uid: ME }), P("Chris", { uid: CHRIS, deck: "Mono Red", won: true })]))] });
     await expect(page.locator(".vdk")).toHaveCount(3);
-    const owners = await page.locator(".vdk").evaluateAll(l => l.map(b => [b.textContent.replace(" ›", ""), b.dataset.fby]));
+    const owners = await page.locator(".vdk").evaluateAll(l => l.map(b => [b.textContent.replace(/\s›/, ""), b.dataset.fby]));
     expect(owners).toEqual([["Mono Red", CHRIS], ["Mono Red", ME], ["Mono Black", ME]]);
     await page.locator(".vdk", { hasText: "Mono Black" }).click();
     await expect(page.locator("#dkName")).toHaveValue("Mono Black"); // the real, editable deck

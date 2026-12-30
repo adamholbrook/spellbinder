@@ -694,7 +694,7 @@ function deckLink(p, g) {
   const d = deckFor(p, g),
     t = pips(p.deck) + esc(p.deck);
   return d
-    ? `<button type="button" class="vdk" data-fd="${esc(d.id)}" data-fby="${esc(d.by)}" title="Open this deck">${t} <span aria-hidden="true">›</span></button>`
+    ? `<button type="button" class="vdk" data-fd="${esc(d.id)}" data-fby="${esc(d.by)}" title="Open this deck">${t}&nbsp;<span aria-hidden="true">›</span></button>`
     : t + '<small class="vdno">No deck entry yet</small>';
 }
 /* the exact cards in these decks, from Scryfall; `then` runs after each batch so pictures fill in as they arrive */

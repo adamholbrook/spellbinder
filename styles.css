@@ -3443,9 +3443,7 @@ summary,
 }
 .vn {
   font: 800 19px var(--disp);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   margin: 2px 0;
 }
 .you {
@@ -3455,10 +3453,9 @@ summary,
 }
 .vd {
   font-size: 13px;
+  line-height: 1.45;
   color: #cfd2e8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .vfoot {
   display: flex;
@@ -3482,8 +3479,15 @@ summary,
   .recn {
     font-size: 38px;
   }
+  /* room for a long name on one line, two across */
   .vn {
-    font-size: 16px;
+    font-size: clamp(13px, 3.7vw, 15px);
+  }
+  .vt {
+    padding-inline: 10px;
+  }
+  .vs2 {
+    gap: 5px;
   }
   .nline {
     padding-left: 12px;
@@ -3512,6 +3516,24 @@ summary,
 }
 #setView {
   --w: 1200px;
+}
+/* Only the view scrolls, never the whole screen with its title. Anything placed by hand inside a view (hidden labels,
+   say) has to belong to that view: left to the dialog, it made the dialog taller than the screen, and a phone would
+   then slide everything up under the clock and leave a gap above the tabs. */
+#logView,
+#combatView,
+#kwView,
+#fdView,
+#setView,
+#packView,
+#preView,
+#fishView,
+#deckView {
+  position: relative;
+}
+:is(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg)[open] {
+  overflow: hidden;
+  overflow: clip;
 }
 #preView {
   --w: 1000px;
@@ -4989,9 +5011,10 @@ dialog.scrolled > .dh {
   background: none;
   color: inherit;
   font: inherit;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: inherit;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-decoration: underline;
   text-decoration-color: var(--accent);
   text-underline-offset: 4px;

@@ -449,7 +449,7 @@ function deckTab(t) {
     bar = v.querySelector(".dtabs");
   if (!bar || t === DKT) return;
   const top = bar.previousElementSibling
-      ? bar.previousElementSibling.offsetTop + bar.previousElementSibling.offsetHeight - v.offsetTop
+      ? bar.previousElementSibling.offsetTop + bar.previousElementSibling.offsetHeight
       : 0,
     stuck = v.scrollTop > top;
   dkScroll[DKT] = v.scrollTop;
