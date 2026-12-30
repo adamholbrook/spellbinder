@@ -463,7 +463,7 @@ function readAsk(text) {
   /* what's left may be a card of theirs to build around */
   if (left.length) {
     const q = left.join(" "),
-      P = [...pool().values()].filter(x => !isLand(x.it.card)),
+      P = [...sourcePool({ own: true }).values()].filter(x => !isLand(x.it.card)),
       hit =
         P.find(x => fname(x.name) === q) ||
         (q.length > 3 &&
@@ -669,6 +669,7 @@ const aiCards = cols =>
   [...pool().values()]
     .filter(
       x =>
+        !notDeck(x.it.card) &&
         !isBasic(x.it.card) &&
         (!cols.length ||
           (isLand(x.it.card)

@@ -142,3 +142,11 @@ test("swap one card for the nearest thing you own", async ({ page }) => {
   await page.click("[data-undo]"); expect((await deck(page)).names.slice().sort()).toEqual(was.names.slice().sort());
   await page.click("[data-swapon]"); await expect(page.locator("[data-swap]")).toHaveCount(0); await expect(page.locator(".drow [data-dq]").first()).toBeVisible();
 });
+
+test("tokens are never offered as deck cards: not to your AI, not by the builder, not as an idea", async ({ page }) => {
+  const tok = sfCard({ name: "Mighty Robot", type: "Token Artifact Creature — Robot", colors: [], rarity: "mythic", eur: 30, oracle: "Flying, lifelink", keywords: ["Flying", "Lifelink"] }), c = [...cards(), tok];
+  await world(page, { scryfall: new FakeScryfall({ cards: c }) }); await openApp(page, { items: c.map(x => item(x, { qty: 4 })) }); await page.click("#deckBtn");
+  const r = await page.evaluate(async () => ({ ai: aiText("", [], 60).includes("Mighty Robot"), deck: buildDeck([], "robots", 60, { own: true }).cards.some(o => o.name === "Mighty Robot"),
+    ideas: (await findIdeas(60, { own: true })).some(o => o.d.cards.some(x => x.name === "Mighty Robot")), around: readAsk("around mighty robot").around, owned: pool().has("mighty robot") }));
+  expect(r).toEqual({ ai: false, deck: false, ideas: false, around: "", owned: true });
+});

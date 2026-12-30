@@ -9,12 +9,12 @@ let DKPAGE = "", // "ideas" or "ai": a page of its own in the Decks window
 const backTo = () => (DK && DKPAGE === "ideas" ? "‹ Ideas" : "‹ Decks");
 
 /* ---------- The ways in ---------- */
-/* `one`: just the first, for a phone's list of decks, where the rest is a tap away under New deck */
-function waysHtml(one) {
+/* `small`: side by side with just their names, above a phone's list of decks */
+function waysHtml(small) {
   if (!own().length) return "";
   const way = (k, ico, t, s) =>
     `<button type="button" class="dway" data-dpage="${k}"><span class="dwi" aria-hidden="true">${ico}</span><span><b>${t}</b><span class="meta">${s}</span></span><span class="dwgo" aria-hidden="true">›</span></button>`;
-  return `<div class="dways">${way("ideas", "✨", "What can I build?", "The best decks hiding in your cards")}${one ? "" : way("ai", "💬", "Ask your AI", "Take your cards to Gemini, ChatGPT or Claude")}</div>`;
+  return `<div class="dways${small ? " small" : ""}">${way("ideas", "✨", "What can I build?", "The best decks hiding in your cards")}${way("ai", "💬", "Ask your AI", "Take your cards to Gemini, ChatGPT or Claude")}</div>`;
 }
 /* The box that takes a sentence: colours and size it mentions are set on the form below, so you can see and change them */
 let heard = { cols: "", size: 0, src: "" };

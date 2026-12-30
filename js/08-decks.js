@@ -52,6 +52,7 @@ function sourcePool(src) {
         x.wished = (x.wished || 0) + n;
       } else m.set(k, { name: it.card.name, it, owned: n, wished: n });
     }
+  for (const [k, x] of m) if (notDeck(x.it.card)) m.delete(k);
   return m;
 }
 const srcOk = () => (dkSrc.own && own().length > 0) || (dkSrc.wish && wishes().length > 0) || dkSrc.any;
@@ -206,7 +207,9 @@ function pool() {
   }
   return m;
 }
-const isLand = c => /\bLand\b/.test(c.type),
+/* tokens, emblems and the like: worth collecting, but they never go in a deck */
+const notDeck = c => /^(Token|Emblem|Card|Dungeon)\b/.test(c.type),
+  isLand = c => /\bLand\b/.test(c.type),
   isBasic = c => /\bBasic\b/.test(c.type) && isLand(c);
 const fits = (c, cols) => !cols.length || c.colors.every(x => cols.includes(x));
 const landFits = (c, cols) => {

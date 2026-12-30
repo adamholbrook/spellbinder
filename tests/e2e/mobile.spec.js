@@ -681,4 +681,7 @@ test("the deck builder's help fits a phone: ideas, your own AI and the change bu
   await page.locator('[data-adj="rem"]').tap(); await expect(page.locator(".adjnote")).toBeVisible(); await page.locator("[data-swapon]").tap(); await page.locator("[data-swap]").first().tap(); await expect(page.locator(".swo").first()).toBeVisible(); await fits();
   await page.locator("#dkBack").tap(); await expect(page.locator(".idea").first()).toBeVisible(); await page.locator("#dkBack").tap();
   await page.locator('[data-dpage="ai"]').tap(); await expect(page.locator("#aiCopy")).toBeEnabled(); await fits(); await full();
+  /* and once there are decks saved, both ways in are on the list of decks itself */
+  await page.locator("#dkBack").tap(); await page.locator('[data-dpage="ideas"]').tap(); await page.locator(".idea").first().tap(); await page.locator("#dkSave").tap(); await page.locator("#dkBack").tap(); await page.locator("#dkBack").tap();
+  await expect(page.locator(".dcard[data-open]")).toBeVisible(); await expect(page.locator('.dmine [data-dpage="ideas"]')).toBeVisible(); await fits(); await page.locator('.dmine [data-dpage="ai"]').tap(); await expect(page.locator("#dkTitle")).toHaveText("Ask your AI");
 });
