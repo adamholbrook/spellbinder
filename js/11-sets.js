@@ -64,7 +64,7 @@ function longGrid(v, box, list, row, keep) {
     per = cols * 6,
     sig = cols + ":" + box.clientWidth + ":" + list.map(c => c.id).join(),
     w = (box.clientWidth - GRIDGAP * (cols - 1)) / cols;
-  if (keep.gridSig !== sig) Object.assign(keep, { gridSig: sig, hs: [], est: 0 });
+  if (keep.gridSig !== sig) Object.assign(keep, { gridSig: sig, hs: [], est: 0, sum: 0, rows: 0 });
   const parts = [];
   for (let i = 0; i < list.length; i += per) parts.push({ l: list.slice(i, i + per), on: false });
   const guess = p => Math.ceil(p.l.length / cols) * ((keep.est || (w * 680) / 488 + 44) + GRIDGAP) - GRIDGAP;
@@ -76,7 +76,8 @@ function longGrid(v, box, list, row, keep) {
     const h = v.clientHeight,
       top = v.getBoundingClientRect().top;
     if (!h) return;
-    let shift = 0;
+    let shift = 0,
+      learnt = false;
     const at = els.map(e => e.getBoundingClientRect()); // measure first, then change
     parts.forEach((p, i) => {
       const off = Math.max(top - at[i].bottom, at[i].top - top - h); // how far out of sight, above or below
@@ -85,7 +86,14 @@ function longGrid(v, box, list, row, keep) {
         els[i].style.height = "";
         p.on = true;
         const real = els[i].getBoundingClientRect().height;
-        if (!keep.est) keep.est = (real + GRIDGAP) / Math.ceil(p.l.length / cols) - GRIDGAP;
+        if (!keep.hs[i]) {
+          /* rows vary with how long the names are, so the guess for the rest is the average so far */
+          keep.sum += real + GRIDGAP;
+          keep.rows += Math.ceil(p.l.length / cols);
+          keep.est = keep.sum / keep.rows - GRIDGAP;
+          learnt = true;
+        }
+        keep.hs[i] = real;
         if (at[i].bottom <= top) shift += real - at[i].height; // it grew above you: stay where you are
       } else if (p.on && off > h * 2) {
         keep.hs[i] = at[i].height;
@@ -94,6 +102,9 @@ function longGrid(v, box, list, row, keep) {
         p.on = false;
       }
     });
+    /* only blocks further down: changing one above would move what you're looking at */
+    if (learnt)
+      parts.forEach((p, i) => !p.on && !keep.hs[i] && at[i].top > top + h && (els[i].style.height = guess(p) + "px"));
     if (Math.abs(shift) > 1) v.scrollTop += shift;
   };
 }
@@ -169,7 +180,7 @@ function drawSet() {
     ${!list.length && !sd.loading && !sd.err ? `<p class="meta">${sd.show === "miss" ? "You've got every card in this set!" : sd.show === "have" ? "You don't own any cards from this set yet." : "Nothing matches."}</p>` : ""}`;
   const row = c => {
     const k = n(c);
-    return `<button type="button" class="${k ? "have" : "miss"}" data-sid="${esc(c.id)}"><div class="art">${c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}" decoding="async">` : `<div style="padding:10px">${esc(c.name)}</div>`}<span class="own">×${k}</span>${sd.fr && sd.fr.m.get(c.id) ? `<span class="frc">${esc(sd.fr.who)} ×${sd.fr.m.get(c.id)}</span>` : ""}</div><div class="nm">${esc(c.name)}</div><div class="meta">#${esc(c.num)} · ${esc(c.rarity || "")} · <b style="color:var(--fg)">${gbp(pv(c))}</b>${c.kind && c.kind !== "Regular" ? " · " + esc(c.kind) : ""}</div></button>`;
+    return `<button type="button" class="${k ? "have" : "miss"}" data-sid="${esc(c.id)}"><div class="art">${c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}" decoding="async">` : `<div style="padding:10px">${esc(c.name)}</div>`}<span class="own">×${k}</span>${sd.fr && sd.fr.m.get(c.id) ? `<span class="frc">${esc(sd.fr.who)} ×${sd.fr.m.get(c.id)}</span>` : ""}</div><div class="nm">${esc(c.name)}</div><div class="meta">${dots(`#${esc(c.num)} · ${esc(c.rarity || "")} · <b style="color:var(--fg)">${gbp(pv(c))}</b>${c.kind && c.kind !== "Regular" ? " · " + esc(c.kind) : ""}`)}</div></button>`;
   };
   sd.fill = longGrid(v, $("sdList"), list, row, sd);
   v.scrollTop = y;

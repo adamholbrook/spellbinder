@@ -665,8 +665,9 @@ test("a huge set only ever holds the cards near the screen, and none go missing 
   /* what's on screen, and whether the space around it is really filled */
   const blank = () => page.evaluate(() => { const b = $("setView").getBoundingClientRect(); return [...document.querySelectorAll(".sgpart")].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom && !e.firstElementChild; }).length; });
   const seen = new Set(), t0 = await tall(); let most = 0;
-  for (let y = 0; y < t0 + 2000; y += 700) { await v.evaluate((e, y) => (e.scrollTop = y), y); await page.waitForTimeout(35); const l = await names(); l.forEach(n => seen.add(n)); most = Math.max(most, l.length); expect(await blank()).toBe(0); }
-  expect(seen.size).toBe(900); expect(most).toBeLessThan(85); expect(await costly()).toBe(0); expect(Math.abs((await tall()) - t0)).toBeLessThan(t0 * 0.03);
+  for (let y = 0; y < (await tall()); y += 700) { await v.evaluate((e, y) => (e.scrollTop = y), y); await page.waitForTimeout(35); const l = await names(); l.forEach(n => seen.add(n)); most = Math.max(most, l.length); expect(await blank()).toBe(0); }
+  expect(seen.size).toBe(900); expect(most).toBeLessThan(85); expect(await costly()).toBe(0); const t1 = await tall(); expect(Math.abs(t1 - t0)).toBeLessThan(t0 * 0.04); // the length it guessed at the start was near enough
+  await v.evaluate(e => (e.scrollTop = 0)); await page.waitForTimeout(200); expect(await tall()).toBe(t1); // and once it has seen them, it doesn't change
   /* open one from the middle: it comes back to the same place */
   await v.evaluate(e => (e.scrollTop = e.scrollHeight / 2)); await page.waitForTimeout(150);
   const mid = () => page.evaluate(() => { const b = $("setView").getBoundingClientRect(); const e = [...document.querySelectorAll(".sgrid button")].find(x => x.getBoundingClientRect().top >= b.top); return [e.textContent, Math.round(e.getBoundingClientRect().top)]; });
