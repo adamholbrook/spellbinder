@@ -305,7 +305,11 @@ function fillTiles() {
 }
 const msym = c => `<img class="msym" src="https://svgs.scryfall.io/card-symbols/${c}.svg" alt="${CNAME[c]}">`;
 function whyOf(c, t) {
-  const kws = (c.kw || []).slice(0, 2).join(", ").toLowerCase();
+  const kws = (c.kw || [])
+    .filter(k => kwFor(k))
+    .slice(0, 2)
+    .join(", ")
+    .toLowerCase();
   let say = "";
   for (const k of t ? planOf(t) : []) {
     const h = half(c, k);

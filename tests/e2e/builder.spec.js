@@ -102,7 +102,7 @@ test("your own AI: copies your cards with what they do, and turns its answer bac
   await expect(page.locator("#aiWant")).toHaveValue("a black vampire deck"); await expect(page.locator("#aiInfo")).toContainText("Ready: 26 different cards"); // black ones only
   await page.click("#aiCopy"); await expect(page.locator("#aiCopy")).toHaveText("✓ Copied");
   const t = await page.evaluate(() => navigator.clipboard.readText());
-  expect(t).toContain("What I want: a black vampire deck"); expect(t).toContain("2 Blood Lord | {2}{B}{B} | Creature - Vampire Knight | Other Vampires you control get +1/+1."); expect(t).not.toContain("Goblin");
+  expect(t).toContain("What I want: a black vampire deck"); expect(t).toContain("2 Blood Lord | {2}{B}{B} | Creature - Vampire Knight | rare | Other Vampires you control get +1/+1."); expect(t).not.toContain("Goblin");
   await page.fill("#aiBack", "Great choice! Here's your deck:\n\n```\nDeck: Night Shift\n2 Blood Lord\n2x Bloodbond Bat 0\n2 Pridemate 1\n1 Not Mine\n1 Totally Invented Card\n17 Swamp\n```\nWant me to tweak it?");
   await page.click("#aiGo"); await expect(page.locator("#dkName")).toHaveValue("Night Shift");
   const d = await deck(page); expect(d.lands.B).toBe(17); expect(d.names.sort()).toEqual(["Blood Lord", "Blood Lord", "Bloodbond Bat 0", "Bloodbond Bat 0", "Not Mine", "Pridemate 1", "Pridemate 1"]);
@@ -137,8 +137,9 @@ test("swap one card for the nearest thing you own", async ({ page }) => {
   await start(page); await page.fill("#dkTheme", "black vampires"); await page.selectOption("#dkSize", "40"); await page.click("#dkGo");
   const was = await deck(page), out = was.cards.find(c => /Murder|Bat/.test(c.name)).name;
   await page.click("[data-swapon]"); await page.click(`[data-swap="${out}"]`); const first = page.locator(".swo").first(), inn = await first.getAttribute("data-swapin");
-  expect(was.names).not.toContain(inn + "x"); await first.click();
-  const now = await deck(page); expect(now.n).toBe(40); expect(now.names).not.toContain(out); expect(now.names).toContain(inn);
+  await first.click();
+  const now = await deck(page), n = (d, x) => d.names.filter(y => y === x).length; expect(now.n).toBe(40); // as many copies as you have spare change places
+  expect(n(now, out)).toBeLessThan(n(was, out)); expect(n(now, inn) - n(was, inn)).toBe(n(was, out) - n(now, out));
   await page.click("[data-undo]"); expect((await deck(page)).names.slice().sort()).toEqual(was.names.slice().sort());
   await page.click("[data-swapon]"); await expect(page.locator("[data-swap]")).toHaveCount(0); await expect(page.locator(".drow [data-dq]").first()).toBeVisible();
 });
@@ -149,4 +150,21 @@ test("tokens are never offered as deck cards: not to your AI, not by the builder
   const r = await page.evaluate(async () => ({ ai: aiText("", [], 60).includes("Mighty Robot"), deck: buildDeck([], "robots", 60, { own: true }).cards.some(o => o.name === "Mighty Robot"),
     ideas: (await findIdeas(60, { own: true })).some(o => o.d.cards.some(x => x.name === "Mighty Robot")), around: readAsk("around mighty robot").around, owned: pool().has("mighty robot") }));
   expect(r).toEqual({ ai: false, deck: false, ideas: false, around: "", owned: true });
+});
+
+test("leans towards the rarer cards that suit the deck, and never hands you one that loses you the game", async ({ page }) => {
+  const z = (name, rarity, oracle, o = {}) => sfCard({ name, rarity, oracle, type: "Creature — Zombie", colors: ["B"], cmc: 3, cost: "{2}{B}", ...o });
+  const c = [
+    ...Array.from({ length: 24 }, (_, i) => z(`Plain Shambler ${i}`, "common", "", { cmc: 1 + (i % 5) })),
+    z("Dread Champion", "rare", ""), z("Bone Tyrant", "mythic", "", { cmc: 5 }),
+    z("Open Graves", "rare", "Whenever a nontoken creature you control dies, create a 2/2 black Zombie creature token.", { type: "Enchantment", cmc: 5 }),
+    z("Cursed Pact", "mythic", "At the beginning of your upkeep, choose one that hasn't been chosen — • This enchantment deals 4 damage to any target. • Draw two cards. • You lose the game.", { type: "Enchantment", cmc: 4 }),
+    z("Shiny Statue", "mythic", "", { type: "Creature — Golem", eur: 40 }),
+  ];
+  await world(page, { scryfall: new FakeScryfall({ cards: c }) }); await openApp(page, { items: c.map(x => item(x, { qty: 2 })) });
+  await page.evaluate(async l => { S.items.forEach((it, i) => (it.card = slim(l[i]))); }, c);
+  const names = await page.evaluate(() => buildDeck(["B"], "zombies", 40, { own: true }).cards.map(o => o.name));
+  for (const n of ["Dread Champion", "Bone Tyrant", "Open Graves"]) expect(names).toContain(n);
+  expect(names).not.toContain("Cursed Pact"); expect(names).not.toContain("Shiny Statue");
+  expect(await page.evaluate(() => aiText("zombies", [], 40))).toMatch(/2 Bone Tyrant .*\| mythic \|/);
 });

@@ -392,7 +392,7 @@ function cardJob(c) {
 }
 const roleOf = c => cardJob(c).roles;
 /* bump when cardJob or synOf (08-synergy.js) changes: saved cards older than this get their details fetched again (see freshen) */
-const ROLE_V = 6;
+const ROLE_V = 7;
 const slim = c => ({
   id: c.id,
   name: c.name,

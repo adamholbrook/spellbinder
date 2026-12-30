@@ -6,21 +6,35 @@ const COLKEY = "WUBRG",
   /* how many of each kind of card a healthy deck has, by size */
   AIM = {
     40: { land: 17, rem: 4, draw: 2, cre: 14, early: 6, per: 3, curve: [2, 4, 6, 5, 4, 2, 2] },
-    60: { land: 24, rem: 6, draw: 4, cre: 18, early: 10, per: 4, curve: [2, 6, 9, 8, 6, 3, 3] },
+    60: { land: 24, rem: 6, draw: 4, cre: 18, early: 10, per: 4, curve: [2, 6, 9, 8, 6, 5, 3] },
   },
   aimOf = size => AIM[size] || AIM[60],
   share = size => (size === 40 ? 23 / 36 : 1); // THEMES' numbers are for the 36 spells of a 60-card deck
 const wantOf = (k, size) =>
   (THEMES[k]?.want || (k[0] === "@" ? [18, 4] : [16, 0])).map(n => Math.round(n * share(size)));
 
+/* a card that can lose you the game is never picked for you; you can still add it yourself */
+const safe = c => !(c.syn || []).includes("!");
 /* Everything the builder needs to know about a card, worked out once per build */
 function sizeUp(x, plan) {
   const c = x.it.card,
     r = c.roles || [],
     h = plan.map(k => half(c, k));
   let base = 0;
-  base += { mythic: 0.8, rare: 0.6, uncommon: 0.3 }[c.rarity] || 0;
-  base += Math.min(1, (calc(x.it).value || 0) / 10);
+  /* rares and mythics tend to be the stronger cards, so between two that suit the deck the rarer one gets in; one that
+     doesn't suit it gets less of a leg-up, or your shiniest cards would crowd out the plan */
+  const suits = !plan.length || h.some(y => y.m || y.p);
+  base += ({ mythic: 2.2, rare: 1.7, uncommon: 0.6, common: -0.5 }[c.rarity] || 0) * (suits ? 1 : 0.4);
+  base += Math.min(1.2, Math.log2(1 + (calc(x.it).value || 0)) / 3) * (suits ? 1 : 0.4);
+  const syn = c.syn || [];
+  /* a card that does several useful things is worth more than one that does one */
+  base += Math.min(
+    1.2,
+    0.4 *
+      new Set(syn.filter(k => !/^(@|!|blink)/.test(k) && !plan.includes(k.slice(0, -1))).map(k => k.slice(0, -1))).size
+  );
+  if (/^Board wipe/.test(c.job || "") && !/of their/.test(c.job)) base -= 1.2; // it takes your own team with it
+  if (!r.length && !(c.kw || []).length && !syn.length && c.rarity === "common") base -= 0.8; // nothing but a body
   if (c.cmc > 5) base -= (c.cmc - 5) * 0.8;
   if (!c.colors.length) base -= 0.3;
   if (/^Aura: (buffs|changes)|^Combat trick|^Spell$/.test(c.job || "") && !h.some(y => y.m || y.p)) base -= 0.8;
@@ -30,6 +44,7 @@ function sizeUp(x, plan) {
     h,
     on: h.some(y => y.m || y.p),
     cre: /\bCreature\b/.test(c.type),
+    body: /\bCreature\b/.test(c.type) || syn.includes("tokens+"), // something that ends up fighting for you
     leg: /\bLegendary\b/.test(c.type),
     rem: r.includes("removal"),
     draw: r.includes("draw"),
@@ -56,7 +71,9 @@ function pickSpells(cand, plan, size, style = {}, N = size - aimOf(size).land) {
       }
       return [
         Math.min(1, m / Math.max(1, want[i][0] * 0.7)),
-        want[i][1] ? Math.min(1, 0.4 + p / Math.max(1, want[i][1])) : 1,
+        want[i][1] && k[0] !== "@" /* a creature type stands up without a lord */
+          ? Math.min(1, 0.4 + p / Math.max(1, want[i][1]))
+          : 1,
       ];
     }),
     got = plan.map(() => [0, 0]),
@@ -77,16 +94,16 @@ function pickSpells(cand, plan, size, style = {}, N = size - aimOf(size).land) {
       for (let i = 0; i < plan.length; i++) {
         const { m, p } = f.h[i],
           tribe = plan[i][0] !== "@" ? 0 : 1;
-        if (m) s += (got[i][0] < want[i][0] ? 4.5 + tribe : 2) * supply[i][1];
-        if (p) s += (got[i][1] < want[i][1] ? 5 : 1.5) * supply[i][0];
+        if (m) s += (got[i][0] < want[i][0] ? 4.5 + tribe : plan[i] === "ramp" ? 0.3 : tribe ? 3 : 2.3) * supply[i][1];
+        if (p) s += (got[i][1] < want[i][1] ? 5 : tribe ? 4.2 : 1.5) * supply[i][0]; // you can't have too many lords
         if (m && p) s -= 2; // it's both, but it's still one card
       }
       if (f.rem) s += n.rem < needRem ? 4 : n.rem < needRem + 3 ? 1.2 : 0;
       if (f.draw) s += n.draw < needDraw ? 2 : 0.4;
       if (f.ramp) s += n.ramp < 3 ? 1 : 0;
       if (f.ctr) s += 0.8;
-      if (f.cre) s += n.cre < needCre ? 1.6 : 0.4;
-      if (used[f.b] >= cap[f.b]) s -= 3 + (used[f.b] - cap[f.b]);
+      if (f.body) s += n.cre < needCre ? 1.6 : 0.4;
+      if (used[f.b] >= cap[f.b]) s -= 1.5 + 1.5 * (used[f.b] - cap[f.b]);
       if (style.fast) s -= Math.max(0, f.b - 2) * 0.8;
       if (style.big && f.cre && f.b >= 5) s += 2;
       if (f.leg && have) s -= have * 2.5; // a second copy of a legend mostly sits in your hand
@@ -103,7 +120,8 @@ function pickSpells(cand, plan, size, style = {}, N = size - aimOf(size).land) {
       if (h.m) got[i][0]++;
       if (h.p) got[i][1]++;
     });
-    for (const k of ["rem", "draw", "ramp", "cre"]) if (best[k]) n[k]++;
+    for (const k of ["rem", "draw", "ramp"]) if (best[k]) n[k]++;
+    if (best.body) n.cre++;
   }
   return { list: out.map(f => ({ f, n: took.get(f) })), got, used, n };
 }
@@ -158,7 +176,7 @@ function buildDeck(cols, theme, size, src = { own: true }, style = {}, pre) {
   const aim = aimOf(size),
     landN = aim.land - (style.fast ? 1 : 0) + (style.big ? 1 : 0),
     { list } = pickSpells(
-      all.filter(f => fits(f.c, cols)),
+      all.filter(f => fits(f.c, cols) && (safe(f.c) || style.must === f.x.name)),
       plan,
       size,
       style,
@@ -563,7 +581,7 @@ function bench(d) {
   return {
     plan,
     subs: [...P.values()]
-      .filter(x => !isLand(x.it.card) && fits(x.it.card, d.cols))
+      .filter(x => !isLand(x.it.card) && fits(x.it.card, d.cols) && safe(x.it.card))
       .map(x => {
         const o = inD.get(fname(x.name));
         return { ...sizeUp(x, plan), o, free: Math.min(maxCopies(d, x.it.card), x.owned) - (o?.n || 0) };
@@ -687,6 +705,7 @@ What I want: ${want.trim() || "I'm not sure yet. Suggest three different decks m
 How to help:
 - Only use cards from my list, and never more copies than the number in front of each. Basic lands are free: use as many as you need.
 - My list says what each card does. Go by that, not by memory.
+- It also says how rare each card is. Lean towards my rares and mythics where they suit the deck, since they're usually the stronger cards, and don't fill up on weak commons while a better card sits in my list. If you leave out one that looks like an obvious fit, tell me why.
 - ${size} cards in total, with about ${land} lands. No more than 4 of any card except basic lands.
 - Tell me simply why you picked the main cards. If I ask for changes, make them and give me the whole list again.
 - Every time you give me a deck, finish with the full list in one code block, one card per line, exactly like this, so I can paste it into my app:
@@ -698,11 +717,11 @@ Deck: Name of the deck
 ${land} Swamp
 \`\`\`
 
-My cards (how many I own, name, cost, type, what it does):
+My cards (how many I own, name, cost, type, rarity, what it does):
 ${l
   .map(
     ({ name, owned, it: { card: c } }) =>
-      `${owned} ${name} | ${c.mc ? c.mc + " | " : ""}${c.type.replace(/ — /g, " - ")}${c.pt ? " " + c.pt : ""} | ${RTXT.get(c.id) || c.job || ""}`
+      `${owned} ${name} | ${c.mc ? c.mc + " | " : ""}${c.type.replace(/ — /g, " - ")}${c.pt ? " " + c.pt : ""} | ${c.rarity || "common"} | ${RTXT.get(c.id) || c.job || ""}`
   )
   .join("\n")}
 `;

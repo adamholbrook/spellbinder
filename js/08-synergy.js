@@ -2,7 +2,7 @@
    Plain scripts loaded in order by index.html (no build step); they share one global scope. */
 /* Every theme has two halves: cards that do the thing ("makers", like a creature with lifelink) and cards that reward you
    for it ("payoffs", like Ajani's Pridemate). A deck needs both, in roughly the numbers below. Each card's halves are read
-   from its rules text once, when it's fetched, and kept with it as `syn`: "life+" makes, "life*" pays off. The rules text
+   from its rules text once, when it's fetched, and kept with it as `syn`: "life+" makes, "life*" pays off, "!" can lose you the game. The rules text
    itself isn't kept. Bump ROLE_V (01-core.js) after changing any pattern, so saved cards are read again. */
 const TRIBES =
   "Advisor Aetherborn Alien Ally Android Angel Antelope Ape Archer Archon Artificer Assassin Assembly-Worker Atog Aurochs Avatar Azra Badger Barbarian Bard Basilisk Bat Bear Beast Beholder Berserker Bird Bison Boar Bringer Brushwagg Camel Cat Centaur Chimera Citizen Cleric Clown Construct Crab Crocodile Cyberman Cyborg Cyclops Dalek Dauthi Demigod Demon Detective Devil Dinosaur Djinn Doctor Dog Dragon Drake Dreadnought Drix Drone Druid Dryad Dwarf Efreet Egg Elder Eldrazi Elemental Elephant Elf Elk Employee Eye Faerie Fish Fox Fractal Frog Fungus Gamer Gargoyle Giant Gith Glimmer Gnoll Gnome Goat Goblin God Golem Gorgon Gremlin Griffin Guest Hag Halfling Harpy Hellion Hero Hippo Hippogriff Homarid Homunculus Horror Horse Human Hydra Hyena Illusion Imp Incarnation Inhuman Insect Jackal Jellyfish Juggernaut Kavu Kirin Kithkin Knight Kobold Kor Kraken Leech Leviathan Lhurgoyf Lizard Manticore Mercenary Merfolk Minion Minotaur Mole Mongoose Monk Monkey Moogle Moonfolk Mount Mouse Mutant Myr Mystic Nautilus Necron Nephilim Nightmare Nightstalker Ninja Noble Nomad Nymph Octopus Ogre Ooze Orc Otter Ouphe Ox Peasant Pegasus Pest Phoenix Phyrexian Pilot Pirate Plant Praetor Rabbit Raccoon Ranger Rat Rebel Rhino Robot Rogue Salamander Samurai Satyr Scarecrow Scientist Scorpion Scout Seal Serpent Shade Shaman Shapeshifter Shark Sheep Siren Skeleton Sliver Sloth Slug Snake Soldier Sorcerer Specter Sphinx Spider Spike Spirit Spy Squid Squirrel Starfish Survivor Symbiote Thopter Thrull Tiefling Toy Treefolk Troll Turtle Tyranid Unicorn Vampire Vedalken Villain Wall Warlock Warrior Weird Werewolf Whale Wizard Wolf Wolverine Worm Wraith Wurm Yeti Zombie".split(
@@ -283,8 +283,10 @@ function synOf(c) {
       if (made && !/\bcreates?\b|\bamass\b/i.test(s)) continue; // it turns into one for a while
       out.add("@" + t + (made ? "+" : "*"));
     }
-    if (/chosen type|of the type of your choice|share a creature type|choose a creature type/i.test(s)) out.add("@*");
+    /* a lord for whichever type you name; "draw a card for each permanent of that type" is just a card, not a lord */
+    if (/of the chosen type( you control)? (get|have|gain|enter|cost)|of the chosen type, copy/i.test(s)) out.add("@*");
   }
+  if (/\byou lose the game\b/i.test(txt)) out.add("!"); // Demonic Pact and friends: not for a deck you were handed
   return [...out].slice(0, 24);
 }
 /* what a card does for one part of a plan: { m: does it, p: rewards it } */
