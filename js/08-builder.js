@@ -15,6 +15,35 @@ const wantOf = (k, size) =>
 
 /* a card that can lose you the game is never picked for you; you can still add it yourself */
 const safe = c => !(c.syn || []).includes("!");
+/* How do you want to play? What each answer asks of the builder (`s`), and how it's put to your own AI */
+const PLAYS = {
+  fast: {
+    n: "Fast",
+    d: "Cheap creatures, attacking from the first turns.",
+    s: { fast: true, cre: 2 },
+    ai: "Fast: cheap creatures, attack early, finish it before they get going.",
+  },
+  bal: { n: "Balanced", d: "A bit of everything.", s: {}, ai: "" },
+  control: {
+    n: "Control",
+    d: "Deal with whatever they play, draw cards, win late.",
+    s: { ctl: true, rem: 4, draw: 3, cre: -5 },
+    ai: "Control: lots of removal and card draw, slow the game down, and win late with a few strong cards.",
+  },
+  big: {
+    n: "Go big",
+    d: "Extra mana early, then enormous creatures.",
+    s: { big: true, ramp: 5 },
+    ai: "Go big: get extra mana early, then land enormous creatures.",
+  },
+};
+const playsHtml = (now, attr) =>
+  `<div class="plays"><div class="seg" role="group" aria-label="How do you want to play?">${Object.entries(PLAYS)
+    .map(
+      ([k, p]) =>
+        `<button type="button" data-${attr}="${k}" data-key="${k}" aria-pressed="${k === now}">${p.n}</button>`
+    )
+    .join("")}</div><span class="meta" data-playd>${PLAYS[now].d}</span></div>`;
 /* Everything the builder needs to know about a card, worked out once per build */
 function sizeUp(x, plan) {
   const c = x.it.card,
@@ -50,6 +79,7 @@ function sizeUp(x, plan) {
     draw: r.includes("draw"),
     ramp: r.includes("ramp"),
     ctr: r.includes("counter"),
+    wipe: /^Board wipe/.test(c.job || ""),
     b: Math.min(6, Math.round(c.cmc || 0)),
     base,
   };
@@ -58,7 +88,16 @@ function sizeUp(x, plan) {
    then removal, card draw, enough creatures and a sensible curve. `style`: {fast: cheap cards first, rem/draw/cre: extra}. */
 function pickSpells(cand, plan, size, style = {}, N = size - aimOf(size).land) {
   const aim = aimOf(size),
-    cap = aim.curve.map((n, i) => (style.fast ? Math.round(n * [1, 1.6, 1.3, 0.9, 0.5, 0.2, 0][i]) : n)),
+    cap = aim.curve.map((n, i) =>
+      Math.round(
+        n *
+          (style.fast
+            ? [1, 1.6, 1.3, 0.9, 0.5, 0.2, 0]
+            : style.big
+              ? [1, 0.8, 0.8, 0.8, 1, 1.4, 2.4]
+              : [1, 1, 1, 1, 1, 1, 1])[i]
+      )
+    ),
     want = plan.map(k => wantOf(k, size)),
     /* a reward is only worth playing if there are enough cards to set it off */
     supply = plan.map((k, i) => {
@@ -100,12 +139,13 @@ function pickSpells(cand, plan, size, style = {}, N = size - aimOf(size).land) {
       }
       if (f.rem) s += n.rem < needRem ? 4 : n.rem < needRem + 3 ? 1.2 : 0;
       if (f.draw) s += n.draw < needDraw ? 2 : 0.4;
-      if (f.ramp) s += n.ramp < 3 ? 1 : 0;
-      if (f.ctr) s += 0.8;
+      if (f.ramp) s += n.ramp < 3 + (style.ramp || 0) ? (style.big ? 3 : 1) : 0;
+      if (f.ctr) s += style.ctl ? 2 : 0.8;
+      if (f.wipe && style.ctl) s += 2.5;
       if (f.body) s += n.cre < needCre ? 1.6 : 0.4;
       if (used[f.b] >= cap[f.b]) s -= 1.5 + 1.5 * (used[f.b] - cap[f.b]);
-      if (style.fast) s -= Math.max(0, f.b - 2) * 0.8;
-      if (style.big && f.cre && f.b >= 5) s += 2;
+      if (style.fast) s -= Math.max(0, f.b - 2) * 0.8 + (f.b >= 5 ? 5 : 0);
+      if (style.big && f.cre && f.b >= 5) s += 4;
       if (f.leg && have) s -= have * 2.5; // a second copy of a legend mostly sits in your hand
       if (s > bs) {
         bs = s;
@@ -174,7 +214,7 @@ function buildDeck(cols, theme, size, src = { own: true }, style = {}, pre) {
   }
   cols = colSort(cols);
   const aim = aimOf(size),
-    landN = aim.land - (style.fast ? 1 : 0) + (style.big ? 1 : 0),
+    landN = aim.land - (style.fast ? 1 : 0) + (style.big || style.ctl ? 1 : 0),
     { list } = pickSpells(
       all.filter(f => fits(f.c, cols) && (safe(f.c) || style.must === f.x.name)),
       plan,
@@ -392,7 +432,7 @@ const COLWORD = { white: "W", blue: "U", black: "B", red: "R", green: "G" },
   };
 /* words that hold a sentence together but don't ask for anything */
 const FILLER = new Set(
-  "a an and or the me my mine we us our you your i i'm i'd i've ive im it its it's is are be to of for from with in on at as by that this these those which what some any all lots lot loads plenty more most extra many few bunch very really quite super just only please pls thanks hey hi hello can could would should will want wants wanted need like love build building make making create give get got have has do does help using use used based around about themed theme tribal typal type kind sort style deck decks card cards spell game games play playing plays something thing things good great best strong cool fun nice nasty decent new maybe perhaps but so then out up if collection own owned mono coloured colored color colour colours colors creature creatures heavy focused focus matters full win wins winning kills kill friends friend against beat let's lets go where who one ones claude gemini chatgpt ai".split(
+  "a an and or the me my mine we us our you your i i'm i'd i've ive im it its it's is are be to of for from with in on at as by that this these those which what some any all lots lot loads plenty more most extra many few bunch very really quite super just only please pls thanks hey hi hello can could would should will want wants wanted need like love build building make making create give get got have has do does help using use used based around about themed theme tribal typal type kind sort style deck decks card cards spell game games play playing plays something thing things good great best strong cool fun nice nasty decent new maybe perhaps but so then out up if collection own owned mono coloured colored color colour colours colors creature creatures heavy focused focus matters full win wins winning kills kill friends friend lean leaning toward towards bit against beat let's lets go where who one ones claude gemini chatgpt ai".split(
     " "
   )
 );
@@ -456,7 +496,11 @@ function readAsk(text) {
   );
   /* how it should play */
   eat(
-    /\b(more|lots of|loads of|plenty of|extra|heavy on|full of) (removal|kill spells?|control)\b|\b(removal|control|controlling)( heavy)?\b|\bkill(s|ing)? (everything|anything|stuff|things|their (creatures|stuff))\b/g,
+    /\b((more|lots of|some|a bit of|plenty of) )?(control|controlling)( (of )?(the )?(board|game))?( heavy)?\b/g,
+    () => (out.play = "control")
+  );
+  eat(
+    /\b(more|lots of|loads of|plenty of|extra|heavy on|full of) (removal|kill spells?)\b|\bremoval( heavy)?\b|\bkill(s|ing)? (everything|anything|stuff|things|their (creatures|stuff))\b/g,
     () => {
       out.style.rem = 4;
       out.says.push("extra removal");
@@ -469,14 +513,14 @@ function readAsk(text) {
   eat(
     /\b(fast|faster|quick|speedy|aggro|aggressive|cheap|cheaper|low ?-?curve|rush)( (to play|curve|creatures|cards))?\b/g,
     () => {
-      if (!out.style.fast) out.says.push("fast");
-      out.style.fast = true;
+      out.play = "fast";
     }
   );
   /* the theme: everything that means something to 08-synergy.js, in their words */
   s = s.replace(/ +/g, " ");
   const spare = [];
   out.plan = planOf(s, false, spare);
+  if (!out.play && out.plan.includes("ramp")) out.play = "big";
   let left = spare.filter(w => w.length > 1 && !FILLER.has(w) && !/^\d+$/.test(w));
   /* what's left may be a card of theirs to build around */
   if (left.length) {
@@ -525,6 +569,7 @@ function askSays(a, f) {
           .join(" and ")
       : "",
     a.around ? `built around ${a.around.split(" // ")[0]}` : "",
+    ...[f.play || a.play].filter(k => k && k !== "bal").map(k => PLAYS[k].n.toLowerCase()),
     ...a.says,
     a.not.length ? `no ${a.not.map(c => CNAME[c].toLowerCase()).join(" or ")}` : "",
     `${f.size} cards`,
@@ -535,7 +580,14 @@ function askSays(a, f) {
 /* the request, built */
 function buildAsk(f, src) {
   const a = readAsk(f.theme),
-    d = buildDeck(f.cols, a.theme || a.odd.join(" "), f.size, src, { ...a.style, not: a.not, must: a.around });
+    play = f.play || a.play || "bal",
+    d = buildDeck(f.cols, a.theme || a.odd.join(" "), f.size, src, {
+      ...PLAYS[play].s,
+      ...a.style,
+      not: a.not,
+      must: a.around,
+    });
+  d.play = play;
   const what = a.plan.length ? a.plan.map(planName).join(" & ") : a.around ? "" : a.odd.join(" ");
   d.name = (
     a.around && !what
@@ -695,12 +747,12 @@ const aiCards = cols =>
             : fits(x.it.card, cols)))
     )
     .sort((a, b) => a.name.localeCompare(b.name));
-function aiText(want, cols, size) {
+function aiText(want, cols, size, play = "bal") {
   const l = aiCards(cols),
     land = aimOf(size).land;
   return `I play casual Magic: The Gathering at home with friends (no format, no banned list). Help me build a deck from cards I already own. They're all listed below.
 
-What I want: ${want.trim() || "I'm not sure yet. Suggest three different decks my cards could make, say what's fun about each, and ask me which one I'd like."}
+What I want: ${want.trim() || "I'm not sure yet. Suggest three different decks my cards could make, say what's fun about each, and ask me which one I'd like."}${PLAYS[play].ai ? "\n\nHow I want it to play: " + PLAYS[play].ai : ""}
 
 How to help:
 - Only use cards from my list, and never more copies than the number in front of each. Basic lands are free: use as many as you need.

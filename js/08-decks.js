@@ -11,7 +11,7 @@ let dkBudget = 5,
   ANYC = new Map() /* all-card search results, so redraws don't hit Scryfall again */,
   D = { list: [], loaded: false },
   DK = null,
-  dkForm = { cols: [], theme: "", size: 60 },
+  dkForm = { cols: [], theme: "", size: 60, play: "bal" },
   WORTH = new Map(),
   zWho = "";
 const DKEY = "spellbinder.decks";
@@ -121,6 +121,7 @@ function cleanDeck(d) {
     ...(d.cover ? { cover: String(d.cover).slice(0, 80) } : {}),
     ...(d.blank ? { blank: true } : {}),
     ...(d.auto ? { auto: true } : {}),
+    ...(d.play in PLAYS && d.play !== "bal" ? { play: d.play } : {}),
     id: String(d.id || "").slice(0, 64),
     kind: "deck",
     name: String(d.name || "Untitled deck").slice(0, 40),
@@ -542,6 +543,7 @@ function drawDeck() {
             `<button type="button" class="pip ${c}" data-pc="${c}" aria-pressed="${dkForm.cols.includes(c)}" title="${CNAME[c]}">${c}</button>`
         )
         .join("")}</div></div>
+      <div><div class="meta" style="margin-bottom:6px">How do you want to play?</div>${playsHtml(dkForm.play, "play")}</div>
       <div class="row"><select id="dkSize" style="width:auto" aria-label="Deck size"><option value="60"${dkForm.size === 60 ? " selected" : ""}>60 cards (normal)</option><option value="40"${dkForm.size === 40 ? " selected" : ""}>40 cards (quick games)</option></select></div>
       <div><div class="meta" style="margin-bottom:6px">Use cards from (any mix)</div>${srcToggles()}</div>
       <div class="row"><button type="button" class="primary" id="dkGo"${srcOk() ? "" : " disabled"}>Build deck</button></div>
@@ -640,6 +642,7 @@ function drawDeck() {
         cols: dkForm.cols.slice(),
         theme: readAsk(dkForm.theme).theme,
         size: dkForm.size,
+        play: dkForm.play,
         lands: { W: 0, U: 0, B: 0, R: 0, G: 0 },
         cards: [],
         side: [],

@@ -4,7 +4,7 @@ let DKPAGE = "", // "ideas" or "ai": a page of its own in the Decks window
   IDEAS = null, // {sig, list}: what "What can I build?" found, kept until your cards change
   DKSWAP = "", // "on" while choosing a card to swap, then that card's name
   DKUNDO = null, // {id, cards, side, text}: the last tap's change, so it can be taken back
-  AIQ = { want: "", cols: [], size: 60, answer: "" },
+  AIQ = { want: "", cols: [], size: 60, play: "bal", answer: "" },
   aiTok = 0;
 const backTo = () => (DK && DKPAGE === "ideas" ? "‹ Ideas" : "‹ Decks");
 
@@ -17,7 +17,13 @@ function waysHtml(small) {
   return `<div class="dways${small ? " small" : ""}">${way("ideas", "✨", "What can I build?", "The best decks hiding in your cards")}${way("ai", "💬", "Ask your AI", "Take your cards to Gemini, ChatGPT or Claude")}</div>`;
 }
 /* The box that takes a sentence: colours and size it mentions are set on the form below, so you can see and change them */
-let heard = { cols: "", size: 0, src: "" };
+let heard = { cols: "", size: 0, src: "", play: "" };
+function setPlay(k) {
+  dkForm.play = k;
+  const v = $("deckView");
+  v.querySelectorAll("[data-play]").forEach(b => b.setAttribute("aria-pressed", b.dataset.play === k));
+  if (v.querySelector("[data-playd]")) v.querySelector("[data-playd]").textContent = PLAYS[k].d;
+}
 function heardAsk(e) {
   const a = ((dkForm.theme = e.target.value), readAsk(dkForm.theme));
   if (a.cols.join() !== heard.cols) {
@@ -31,6 +37,10 @@ function heardAsk(e) {
     heard.size = a.size;
     dkForm.size = a.size || 60;
     $("dkSize").value = dkForm.size;
+  }
+  if ((a.play || "") !== heard.play) {
+    heard.play = a.play || "";
+    setPlay(a.play || "bal");
   }
   const src = JSON.stringify(a.src);
   if (a.src && src !== heard.src) {
@@ -62,7 +72,7 @@ function openDeckPage(k) {
   DKPAGE = k;
   DK = null;
   if (k === "ai" && !AIQ.want && dkForm.theme)
-    AIQ = { ...AIQ, want: dkForm.theme, cols: dkForm.cols.slice(), size: dkForm.size };
+    AIQ = { ...AIQ, want: dkForm.theme, cols: dkForm.cols.slice(), size: dkForm.size, play: dkForm.play };
   drawDeck();
   $("deckView").scrollTop = 0;
 }
@@ -171,6 +181,7 @@ function drawAI() {
             `<button type="button" class="pip ${c}" data-aic="${c}" data-key="${c}" aria-pressed="${AIQ.cols.includes(c)}" title="${CNAME[c]}">${c}</button>`
         )
         .join("")}</div></div>
+      <div><div class="meta" style="margin-bottom:6px">How do you want to play?</div>${playsHtml(AIQ.play, "aiplay")}</div>
       <div class="seg" role="group" aria-label="Deck size">${[60, 40].map(k => `<button type="button" data-aisize="${k}" data-key="${k}" aria-pressed="${k === AIQ.size}">${k} cards</button>`).join("")}</div></section>
     <section class="dbuild"><h3><span class="stepn">2</span> Take it to your AI</h3>
       <p class="meta" id="aiInfo" data-own style="margin:0">${plural(n, "card")}</p>
@@ -218,7 +229,7 @@ async function readyAI() {
   $("aiCopy").disabled = $("aiFile").disabled = false;
 }
 async function copyAI() {
-  const t = aiText(AIQ.want, AIQ.cols, AIQ.size),
+  const t = aiText(AIQ.want, AIQ.cols, AIQ.size, AIQ.play),
     b = $("aiCopy");
   let ok_ = false;
   try {
@@ -242,7 +253,7 @@ async function copyAI() {
   toast("Copied. Paste it into a new chat with your AI.");
 }
 async function fileAI() {
-  const t = aiText(AIQ.want, AIQ.cols, AIQ.size),
+  const t = aiText(AIQ.want, AIQ.cols, AIQ.size, AIQ.play),
     nm = "my-magic-cards.txt";
   if (!canShareFile()) return download(nm, t, "text/plain");
   try {
@@ -269,6 +280,7 @@ async function backFromAI() {
       P = pool();
     if (!b.isConnected || DKPAGE !== "ai") return;
     d.theme = a.theme;
+    d.play = AIQ.play;
     if (!name)
       d.name =
         `${d.cols.map(c => CNAME[c]).join("-") || "Colourless"} ${a.plan.length ? planName(a.plan[0]) : "deck"}`.slice(
@@ -299,14 +311,19 @@ async function backFromAI() {
 /* ---------- Changing a deck with a tap ---------- */
 function adjustHtml(d, I) {
   if (I.spells < 10 || !own().length) return "";
-  const plan = planOf(d.theme).slice(0, 2),
+  /* creature types first; card draw has a button of its own already */
+  const plan = planOf(d.theme)
+      .map((k, i) => [k, i])
+      .filter(([k]) => k !== "draw")
+      .sort((a, b) => (b[0][0] === "@") - (a[0][0] === "@"))
+      .slice(0, 2),
     chip = (k, n) =>
       `<button type="button" class="adjc" data-adj="${k}" data-key="${k}" aria-label="More: ${esc(n)}">${esc(n)}</button>`,
     u = DKUNDO?.id === d.id ? DKUNDO : null;
   return `<div class="dadj dt-cards"><div class="adjh"><span class="meta">${DKSWAP ? "Pick a card to swap" : "Give it more of your…"}</span><button type="button" class="linkish" data-swapon="1" data-key="swap">${DKSWAP ? "Done swapping" : "⇄ Swap a card"}</button></div>${
     DKSWAP
       ? ""
-      : `<div class="adjs">${plan.map((k, i) => chip("t" + i, adjKind("t" + i, d).n)).join("")}${Object.entries(ADJ)
+      : `<div class="adjs">${plan.map(([, i]) => chip("t" + i, adjKind("t" + i, d).n)).join("")}${Object.entries(ADJ)
           .map(([k, a]) => chip(k, a.n))
           .join("")}</div>`
   }${u ? `<p class="adjnote" role="status"><span>${u.text}</span>${u.cards ? '<button type="button" class="linkish" data-undo="1">Undo</button>' : ""}</p>` : ""}</div>`;
@@ -349,6 +366,12 @@ function deckHelp(b, ds, d) {
     $("deckView").scrollTop = 0;
   } else if (ds.aic) {
     AIQ.cols = AIQ.cols.includes(ds.aic) ? AIQ.cols.filter(c => c !== ds.aic) : [...AIQ.cols, ds.aic];
+    drawAI();
+  } else if (ds.play) {
+    setPlay(ds.play);
+    drawSays();
+  } else if (ds.aiplay) {
+    AIQ.play = ds.aiplay;
     drawAI();
   } else if (ds.aisize) {
     AIQ.size = +ds.aisize;

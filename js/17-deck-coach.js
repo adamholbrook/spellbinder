@@ -37,7 +37,14 @@ const pipsOf = c => {
 function colourAsks(d, I) {
   const src = {};
   for (const k of "WUBRG") src[k] = d.lands[k] || 0;
-  for (const r of I.lrows) for (const k of r.c.pm || []) if (k in src) src[k] += r.n;
+  for (const r of I.lrows) {
+    for (const k of r.c.pm || []) if (k in src) src[k] += r.n;
+    /* Fabled Passage and friends count for every colour of basic they could go and get from this deck */
+    const f = (r.c.syn || []).find(x => x.startsWith("fetch"));
+    if (f)
+      for (const k in src)
+        if (d.lands[k] && (f === "fetch" || f.slice(6).includes(k)) && !(r.c.pm || []).includes(k)) src[k] += r.n;
+  }
   const worst = {};
   for (const r of I.rows) {
     if (!r.c || isLand(r.c)) continue;
@@ -64,8 +71,13 @@ function deckTips(d, I, rec) {
     n = x => `${x} card${x === 1 ? "" : "s"}`,
     lands = { 40: [16, 18], 60: [23, 26], 100: [35, 39] }[sz] || [23, 26],
     rem = { 40: [3, 5], 60: [5, 8], 100: [8, 12] }[sz] || [5, 8],
-    cre = { 40: [13, 17], 60: [16, 24], 100: [25, 35] }[sz] || [16, 24],
-    early = sz === 40 ? 6 : sz === 100 ? 12 : 10,
+    /* a control deck wants fewer creatures, and going big means fewer cheap cards: not faults if that's what was asked for */
+    slow = { control: 1, big: 2 }[d.play] || 0,
+    cre = ({ 40: [13, 17], 60: [16, 24], 100: [25, 35] }[sz] || [16, 24]).map(n =>
+      d.play === "control" ? Math.round(n * 0.65) : n
+    ),
+    early = Math.round((sz === 40 ? 6 : sz === 100 ? 12 : 10) * (1 - slow * 0.15)),
+    high = 3.5 + slow * 0.3,
     cheap = I.curve[1] + I.curve[2],
     full = I.total >= sz; // odds only mean something once the deck is complete
   if (I.total < sz)
@@ -122,9 +134,9 @@ function deckTips(d, I, rec) {
       `Only ${cheap} cards cost 1 or 2 mana, so the first couple of turns may be quiet.${full && cheap ? ` You'll have one by turn 2 in ${pct(oddsAtLeast(I.total, cheap, 8, 1))} of games.` : ""}`,
       "swap"
     );
-  if (I.avg > 3.5)
+  if (I.avg > high)
     say(
-      30 + 25 * (I.avg - 3.5),
+      30 + 25 * (I.avg - high),
       `Its spells average ${I.avg.toFixed(1)} mana, which is high, so it starts slowly.${box ? "" : " Swapping a few expensive cards for cheaper ones, or adding ramp, speeds it up."}`,
       "swap"
     );

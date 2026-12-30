@@ -86,7 +86,7 @@ const THEMES = {
   },
   yard: {
     n: "Graveyard",
-    say: /\b(grave ?yards?|reanimat(e|or|ion)|self[- ]mill|flashback|recursion|undergrowth)\b/,
+    say: /\b(grave ?yards?|bring(ing)? (\w+ )?back( to life)?|(back )?from the (dead|grave)|reanimat(e|or|ion)|self[- ]mill|flashback|recursion|undergrowth)\b/,
     make: /\b(surveil|you (may )?mill|then mill|each player mills|dredge|connive|collect evidence)\b|^mill |\bmill (two|three|four|five|\d)|discard (a|two|your|X)? ?(cards?|hand)|put the rest into your graveyard|\binto your graveyard/im,
     pay: /\b(flashback|escape|unearth|embalm|eternalize|disturb|aftermath|jump-start|delve|threshold|delirium|descend|undergrowth|scavenge|encore|harmonize|renew|spell mastery|lhurgoyf)\b|cards? (in|from) your graveyard|from your graveyard|leaves? your graveyard/i,
     mk: "fill your graveyard",
@@ -287,6 +287,21 @@ function synOf(c) {
     if (/of the chosen type( you control)? (get|have|gain|enter|cost)|of the chosen type, copy/i.test(s)) out.add("@*");
   }
   if (/\byou lose the game\b/i.test(txt)) out.add("!"); // Demonic Pact and friends: not for a deck you were handed
+  /* a land that goes and gets another can stand in for any basic it could fetch: "fetch" for any, "fetch:WU" for some */
+  if (/\bLand\b/.test(c.type_line || "")) {
+    const m = txt.match(
+      /\{T\}, (?:pay 1 life, )?sacrifice this[^:]*: search your library for (?:a|an) ([^.]*?) card, put it onto the battlefield/i
+    );
+    if (m && /basic land/i.test(m[1])) out.add("fetch");
+    else if (m)
+      out.add(
+        "fetch:" +
+          Object.entries({ W: "Plains", U: "Island", B: "Swamp", R: "Mountain", G: "Forest" })
+            .filter(([, n]) => m[1].includes(n))
+            .map(([k]) => k)
+            .join("")
+      );
+  }
   return [...out].slice(0, 24);
 }
 /* what a card does for one part of a plan: { m: does it, p: rewards it } */

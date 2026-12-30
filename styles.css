@@ -6385,6 +6385,20 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
 .dways.small .dwgo {
   display: none;
 }
+.plays {
+  display: grid;
+  gap: 8px;
+}
+.plays .seg {
+  width: 100%;
+  max-width: 440px;
+}
+.plays .seg button {
+  flex: 1;
+  padding: 9px 4px;
+  font-size: 14px;
+  white-space: nowrap;
+}
 .asksays {
   margin: 0;
   padding: 10px 12px;

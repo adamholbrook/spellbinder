@@ -59,7 +59,7 @@ test("understands a request in plain words, shows what it heard, and builds it",
 
 for (const [say, c, p, k] of [
   ["white elves", "W", "@Elf", 60], ["something orzhov with lifelink", "WB", "life", 60], ["Hey, could you make me a really good dragon deck please?", "", "@Dragon", 60],
-  ["big green monsters", "G", "ramp", 60], ["+1/+1 counters", "", "counters", 60], ["ub zombies", "UB", "@Zombie", 60], ["blue wizards and spells", "U", "spells,@Wizard", 60], ["fairies or mice", "", "@Faerie,@Mouse", 60],
+  ["big green monsters", "G", "ramp", 60], ["+1/+1 counters", "", "counters", 60], ["ub zombies", "UB", "@Zombie", 60], ["blue wizards and spells", "U", "spells,@Wizard", 60], ["zombies, bringing things back, and some control", "", "yard,@Zombie", 60], ["fairies or mice", "", "@Faerie,@Mouse", 60],
 ]) test(`asking for "${say}"`, async ({ page }) => {
   await world(page, {}); await openApp(page);
   const a = await page.evaluate(s => readAsk(s), say); expect([a.cols.join(""), a.plan.join(","), a.odd]).toEqual([c, p, []]);
@@ -167,4 +167,45 @@ test("leans towards the rarer cards that suit the deck, and never hands you one 
   for (const n of ["Dread Champion", "Bone Tyrant", "Open Graves"]) expect(names).toContain(n);
   expect(names).not.toContain("Cursed Pact"); expect(names).not.toContain("Shiny Statue");
   expect(await page.evaluate(() => aiText("zombies", [], 40))).toMatch(/2 Bone Tyrant .*\| mythic \|/);
+});
+
+test("how do you want to play? the same request builds four different decks, and the answer goes everywhere it should", async ({ page }) => {
+  const z = (name, o) => sfCard({ name, colors: ["B"], type: "Creature — Zombie", cost: "{B}", ...o });
+  const c = [
+    ...Array.from({ length: 24 }, (_, i) => z(`Shambler ${i}`, { cmc: 1 + (i % 4), oracle: "" })), ...Array.from({ length: 6 }, (_, i) => z(`Colossus ${i}`, { cmc: 5 + (i % 3), oracle: "" })),
+    ...Array.from({ length: 8 }, (_, i) => z(`Slay ${i}`, { cmc: 2 + (i % 2), type: "Instant", oracle: "Destroy target creature." })), ...Array.from({ length: 4 }, (_, i) => z(`Study ${i}`, { cmc: 3, type: "Sorcery", oracle: "Draw two cards." })),
+    ...Array.from({ length: 4 }, (_, i) => z(`Rock ${i}`, { cmc: 2, colors: [], type: "Artifact", oracle: "{T}: Add {B}.", produced_mana: ["B"] })),
+  ];
+  await world(page, { scryfall: new FakeScryfall({ cards: c }) }); await openApp(page, { items: c.map(x => item(x, { qty: 2 })) });
+  await page.evaluate(l => S.items.forEach((it, i) => (it.card = slim(l[i]))), c); await page.click("#deckBtn"); const got = {};
+  for (const [k, name] of [["fast", "Fast"], ["bal", "Balanced"], ["control", "Control"], ["big", "Go big"]]) {
+    await page.fill("#dkTheme", "black zombies"); await page.locator(".plays").getByRole("button", { name }).click(); await page.click("#dkGo");
+    got[k] = await page.evaluate(() => { const P = pool(), r = DK.cards.map(o => [o.n, P.get(fname(o.name)).it.card]), s = f => r.reduce((a, [n, c]) => a + (f(c) ? n : 0), 0);
+      return { n: deckInfo(DK).total, avg: deckInfo(DK).avg, rem: s(c => /Slay/.test(c.name)), big: s(c => /Colossus/.test(c.name)), play: cleanDeck(DK).play }; });
+    expect(got[k].n).toBe(60); await page.click("#dkBack");
+  }
+  expect(got.fast.avg).toBeLessThan(got.bal.avg); expect(got.fast.big).toBe(0); expect(got.control.rem).toBeGreaterThan(got.bal.rem); expect(got.big.big).toBeGreaterThan(got.bal.big);
+  expect([got.fast.play, got.bal.play, got.control.play]).toEqual(["fast", undefined, "control"]); // kept with the deck, so its tips can allow for it
+  /* saying it presses the button, and pressing another wins */
+  await page.fill("#dkTheme", "fast zombies"); await expect(page.locator('[data-play="fast"]')).toHaveAttribute("aria-pressed", "true"); await expect(page.locator("#dkSays")).toContainText("fast");
+  await page.click('[data-play="control"]'); await expect(page.locator("#dkSays")).toContainText("control"); await expect(page.locator("#dkSays")).not.toContainText("fast");
+  await page.click('[data-dpage="ai"]'); await expect(page.locator('[data-aiplay="control"]')).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => aiText("zombies", [], 60, AIQ.play))).toContain("How I want it to play: Control");
+});
+
+test("a land that fetches a basic counts for the colours it can fetch", async ({ page }) => {
+  await world(page, {}); await openApp(page);
+  const r = await page.evaluate(() => {
+    const land = (name, t) => slim({ id: name, name, type_line: "Land", oracle_text: t, prices: {}, finishes: ["nonfoil"] }), any = land("Passage", "{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle."),
+      strand = land("Strand", "{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle."), slow = land("Landscape", "{2}, {T}, Sacrifice this land: Search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle.");
+    const spell = k => ({ n: 4, name: k, c: { type: "Instant", colors: [k], mc: `{${k}}`, cmc: 1 } }), I = { total: 60, lands: 24, rows: [spell("U"), spell("B")], lrows: [{ n: 2, c: any }, { n: 1, c: strand }, { n: 3, c: slow }] };
+    return { syn: [any, strand, slow].map(c => c.syn.find(x => x.startsWith("fetch")) || ""), have: Object.fromEntries(colourAsks({ lands: { U: 5, B: 9 } }, I).map(a => [a.k, a.have])) };
+  });
+  expect(r).toEqual({ syn: ["fetch", "fetch:WU", ""], have: { U: 8, B: 11 } });
+});
+
+test("the buttons under a deck put its creature type first and never say the same thing twice", async ({ page }) => {
+  await start(page); await page.fill("#dkTheme", "black vampires, graveyard and card draw"); await page.click("#dkGo");
+  const l = await page.locator(".adjs button").allTextContents(); expect(l[0]).toBe("Vampires"); expect(l).toContain("Graveyard"); expect(new Set(l).size).toBe(l.length);
+  await page.locator(".adjs button").first().click(); await expect(page.locator(".adjnote")).toBeVisible();
 });
