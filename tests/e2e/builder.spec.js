@@ -91,6 +91,26 @@ test("What can I build? finds the decks in your cards; open one, come back, and 
   await page.click("#dkSave"); await page.click("#dkBack"); await page.click("#dkBack"); await expect(page.locator(".dcard[data-open]")).toHaveCount(1);
 });
 
+test("ideas use only your own cards unless you say otherwise, and say what the rest would cost", async ({ page }) => {
+  const c = cards(), angel = many(14, i => ({ name: `Wanted Vampire ${i}`, type: "Creature — Vampire", colors: ["B"], cmc: 1 + (i % 4), cost: "{1}{B}", rarity: "mythic", eur: 10, keywords: ["Lifelink"], oracle: "Lifelink" }));
+  const raw = (x, o) => { const it = item(x, o); delete it.card.syn; it.card.rv = 5; return it; };
+  await world(page, { scryfall: new FakeScryfall({ cards: [...c, ...angel] }) });
+  /* Chris's case: "Wishlist" was ticked in the builder once, and is remembered */
+  await openApp(page, { items: [...c.map(x => raw(x, { qty: 2 })), ...angel.map(x => raw(x, { wish: true, qty: 2 }))], extra: { "spellbinder.dkSrc": { own: true, wish: true, any: false } } });
+  await page.waitForFunction(() => S.items.length && S.items.every(i => i.card.rv === ROLE_V && i.card.syn));
+  await page.click("#deckBtn"); await page.click('[data-dpage="ideas"]'); await page.click('[data-idsize="40"]');
+  const ideas = page.locator(".idea"), src = k => page.locator(`[data-idsrc="${k}"]`), needs = () => page.evaluate(() => IDEAS.list.map(o => deckNeeds(o.d).n));
+  await expect(src("own")).toHaveAttribute("aria-pressed", "true"); await expect(ideas.first()).toBeVisible();
+  expect((await needs()).every(n => n === 0)).toBe(true); await expect(page.locator(".idneed")).toHaveCount(0); await expect(page.locator("#deckView")).not.toContainText("Wanted Vampire");
+  /* changing one with a tap doesn't slip in something you'd have to buy */
+  await ideas.filter({ hasText: /Vampires|Life gain/ }).first().click(); await page.locator('[data-adj="t0"]').click(); expect(await page.evaluate(() => deckNeeds(DK).n)).toBe(0); await page.click("#dkBack");
+  await src("both").click(); await expect(page.locator(".idneed").first()).toContainText(/\d+ cards? to buy from your wishlist, about £\d/);
+  const both = await needs(); await expect(page.locator(".idok")).toHaveCount(await page.evaluate(() => IDEAS.list.filter(o => !deckNeeds(o.d).n && !thinOf(o.r, o.plan, 40).length).length)); expect(Math.max(...both)).toBeGreaterThan(0);
+  await src("wish").click(); await expect(page.locator(".idhead")).toContainText("the 14 different cards on your wishlist"); await expect(ideas.first()).toBeVisible();
+  expect(await page.evaluate(() => IDEAS.list.every(o => o.d.cards.every(x => x.name.startsWith("Wanted"))))).toBe(true);
+  await page.click("#dkBack"); await page.click('[data-dpage="ideas"]'); await expect(src("own")).toHaveAttribute("aria-pressed", "true");
+});
+
 test("too few cards for a deck says so and what to do about it", async ({ page }) => {
   await world(page, {}); await openApp(page, { items: [item(sfCard({ name: "Lonely" }))] }); await page.click("#deckBtn"); await page.click('[data-dpage="ideas"]');
   await expect(page.locator(".idnone")).toContainText("Not quite enough cards");

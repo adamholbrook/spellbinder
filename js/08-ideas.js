@@ -2,6 +2,7 @@
    Plain scripts loaded in order by index.html (no build step); they share one global scope. */
 let DKPAGE = "", // "ideas" or "ai": a page of its own in the Decks window
   IDEAS = null, // {sig, list}: what "What can I build?" found, kept until your cards change
+  IDSRC = "own", // whose cards the ideas use: "own", "both" or "wish". Always starts at "own", whatever the builder was last set to
   DKSWAP = "", // "on" while choosing a card to swap, then that card's name
   DKUNDO = null, // {id, cards, side, text}: the last tap's change, so it can be taken back
   AIQ = { want: "", cols: [], size: 60, play: "bal", answer: "" };
@@ -69,6 +70,7 @@ function drawSays() {
 /* ---------- Pages ---------- */
 function openDeckPage(k) {
   DKPAGE = k;
+  IDSRC = "own";
   aiFail = false;
   DK = null;
   if (k === "ai" && !AIQ.want && dkForm.theme)
@@ -96,21 +98,32 @@ function drawDeckPage() {
   if (DKPAGE === "ideas") drawIdeas();
   else drawAI();
 }
-const ideaSrc = () => ({ own: true, wish: dkSrc.wish && wishes().length > 0, any: false });
+const IDSRCS = { own: "My cards", both: "Both", wish: "Wishlist" };
+const ideaFrom = () => (wishes().length ? IDSRC : "own"); // nothing wishlisted, nothing to choose
+const ideaSrc = () => ({ own: ideaFrom() !== "wish", wish: ideaFrom() !== "own", any: false });
 async function drawIdeas() {
   const v = $("deckView"),
     size = dkForm.size,
-    sig = size + ownSig() + dkSrc.wish,
+    from = ideaFrom(),
+    sig = [size, from, ownSig(), from === "own" ? "" : wishes().map(i => i.card.name + i.qty)].join("|"),
     head = n =>
-      `<div class="idhead"><p class="meta">${n}</p><div class="seg" role="group" aria-label="Deck size">${[60, 40].map(k => `<button type="button" data-idsize="${k}" aria-pressed="${k === size}">${k} cards</button>`).join("")}</div></div>`,
-    names = new Set(own().map(i => fname(i.card.name))).size;
+      `<div class="idhead"><p class="meta">${n}</p>${
+        wishes().length
+          ? `<div class="seg" role="group" aria-label="Use cards from">${Object.entries(IDSRCS)
+              .map(([k, l]) => `<button type="button" data-idsrc="${k}" aria-pressed="${k === from}">${l}</button>`)
+              .join("")}</div>`
+          : ""
+      }<div class="seg" role="group" aria-label="Deck size">${[60, 40].map(k => `<button type="button" data-idsize="${k}" aria-pressed="${k === size}">${k} cards</button>`).join("")}</div></div>`,
+    count = l => new Set(l.map(i => fname(i.card.name))).size,
+    names = {
+      own: `your ${plural(count(own()), "different card")}`,
+      both: `your ${plural(count(own()), "different card")} and ${count(wishes())} on your wishlist`,
+      wish: `the ${plural(count(wishes()), "different card")} on your wishlist`,
+    }[from];
   if (IDEAS?.sig !== sig) {
     IDEAS = { sig, list: null };
     const mine = IDEAS;
-    patch(
-      v,
-      `${head(`Going through your ${plural(names, "different card")}…`)}<div class="idbar"><i id="idBar" style="width:0"></i></div>`
-    );
+    patch(v, `${head(`Going through ${names}…`)}<div class="idbar"><i id="idBar" style="width:0"></i></div>`);
     const list = await findIdeas(
       size,
       ideaSrc(),
@@ -125,13 +138,13 @@ async function drawIdeas() {
   patch(
     v,
     `${head(
-      list.length
-        ? `From your ${plural(names, "different card")}, best first. Open one to look through it, change it and save it.`
-        : `From your ${plural(names, "different card")}.`
+      list.length ? `From ${names}, best first. Open one to look through it, change it and save it.` : `From ${names}.`
     )}${
       list.length
-        ? `<div class="ideas">${list.map(ideaHtml).join("")}</div><p class="meta idfoot">Each one uses only copies you own, so two ideas may want the same card. For something else, go back and say what you'd like to play.</p>`
-        : `<div class="idnone"><p><b>Not quite enough cards for a full deck yet.</b></p><p class="meta">${size === 60 ? "Try 40 cards above, which needs about 23 spells in one or two colours, or go" : "Go"} back and turn on "Cards I don't own" to see what to add.</p></div>`
+        ? `<div class="ideas">${list.map(ideaHtml).join("")}</div><p class="meta idfoot">${from === "own" ? "Each one uses only copies you own, so" : "Each one says what you'd still need to buy, and"} two ideas may want the same card. For something else, go back and say what you'd like to play.</p>`
+        : from === "wish"
+          ? `<div class="idnone"><p><b>Not quite enough on your wishlist for a full deck.</b></p><p class="meta">Try Both above, to mix it with the cards you own.</p></div>`
+          : `<div class="idnone"><p><b>Not quite enough cards for a full deck yet.</b></p><p class="meta">${size === 60 ? "Try 40 cards above, which needs about 23 spells in one or two colours, or go" : "Go"} back and turn on "Cards I don't own" to see what to add.</p></div>`
     }`
   );
 }
@@ -153,13 +166,14 @@ function ideaHtml(o, i) {
     stars = ideaStars(o),
     fr = d.cols.map(k => DCOL[k]),
     art = artOf(stars[0]?.c.img),
-    thin = thinOf(r, plan, d.size);
+    thin = thinOf(r, plan, d.size),
+    need = deckNeeds(d);
   return `<button type="button" class="idea" data-idea="${i}" data-key="${esc(d.id)}" style="--f1:${fr[0] || "#8d8ca0"};--f2:${fr[fr.length - 1] || "#8d8ca0"}">
     <span class="idart">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : ""}<span class="dpips">${d.cols.map(msym).join("")}</span></span>
     <span class="idb"><b class="idn">${esc(d.name)}</b><span class="idt">${esc(ideaText(r, plan))}</span>
     <span class="idc" aria-hidden="true">${stars.map(f => `<img src="${esc(f.c.img)}" alt="" loading="lazy">`).join("")}</span>
     <span class="meta idk">${dots(`${plural(r.cre, "creature")} · ${r.rem} removal · ${r.draw} card draw`)}</span>
-    ${thin.length ? `<span class="meta idthin">Could do with ${esc(thin.join(" and "))}</span>` : `<span class="meta idok">✓ Ready to play</span>`}</span></button>`;
+    ${thin.length ? `<span class="meta idthin">Could do with ${esc(thin.join(" and "))}</span>` : need.n ? "" : `<span class="meta idok">✓ Ready to play</span>`}${need.n ? `<span class="meta idneed">⭐ ${plural(need.n, "card")} to buy from your wishlist${need.gbp ? `, about ${gbp(need.gbp)}` : ""}</span>` : ""}</span></button>`;
 }
 
 /* ---------- Your own AI ---------- */
@@ -382,6 +396,9 @@ function deckHelp(b, ds, d) {
   if (ds.dpage) openDeckPage(ds.dpage);
   else if (ds.idsize) {
     dkForm.size = +ds.idsize;
+    drawIdeas();
+  } else if (ds.idsrc) {
+    IDSRC = ds.idsrc;
     drawIdeas();
   } else if (ds.idea) {
     const o = IDEAS?.list?.[+ds.idea];

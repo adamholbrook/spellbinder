@@ -628,7 +628,7 @@ const adjKind = (k, d) => {
 /* your cards that could go in, with how many copies are free, and the deck's own cards */
 function bench(d) {
   const plan = planOf(d.theme),
-    P = sourcePool({ own: true, wish: dkSrc.wish }),
+    P = sourcePool({ own: true }), // only what you own: a tap never adds something you'd have to buy
     inD = new Map(d.cards.map(o => [fname(o.name), o]));
   return {
     plan,
