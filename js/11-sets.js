@@ -49,6 +49,73 @@ async function openSet(code, name) {
     drawSet();
   }
 }
+/* A long grid of cards that only holds the ones near the screen. A set can run to 900 cards, and an iPhone sets memory aside
+   for every picture and effect on a page, seen or not, then stops the page when it's had enough. So the list is cut into
+   blocks of a few rows; a block well out of sight is emptied and keeps its place with its height, and is filled again
+   before you reach it. `keep` remembers the heights, so redrawing the same list doesn't move it. Returns the function that
+   brings it up to date with where you've scrolled to. */
+const GRIDGAP = 14;
+function longGrid(v, box, list, row, keep) {
+  if (list.length <= 60) {
+    box.innerHTML = `<div class="sgrid">${list.map(row).join("")}</div>`;
+    return () => {};
+  }
+  const cols = Math.max(1, Math.floor((box.clientWidth + GRIDGAP) / (150 + GRIDGAP))),
+    per = cols * 6,
+    sig = cols + ":" + box.clientWidth + ":" + list.map(c => c.id).join(),
+    w = (box.clientWidth - GRIDGAP * (cols - 1)) / cols;
+  if (keep.gridSig !== sig) Object.assign(keep, { gridSig: sig, hs: [], est: 0 });
+  const parts = [];
+  for (let i = 0; i < list.length; i += per) parts.push({ l: list.slice(i, i + per), on: false });
+  const guess = p => Math.ceil(p.l.length / cols) * ((keep.est || (w * 680) / 488 + 44) + GRIDGAP) - GRIDGAP;
+  box.innerHTML = parts
+    .map((p, i) => `<div class="sgrid sgpart" style="height:${keep.hs[i] || guess(p)}px"></div>`)
+    .join("");
+  const els = [...box.children];
+  return () => {
+    const h = v.clientHeight,
+      top = v.getBoundingClientRect().top;
+    if (!h) return;
+    let shift = 0;
+    const at = els.map(e => e.getBoundingClientRect()); // measure first, then change
+    parts.forEach((p, i) => {
+      const off = Math.max(top - at[i].bottom, at[i].top - top - h); // how far out of sight, above or below
+      if (!p.on && off < h * 1.2) {
+        els[i].innerHTML = p.l.map(row).join("");
+        els[i].style.height = "";
+        p.on = true;
+        const real = els[i].getBoundingClientRect().height;
+        if (!keep.est) keep.est = (real + GRIDGAP) / Math.ceil(p.l.length / cols) - GRIDGAP;
+        if (at[i].bottom <= top) shift += real - at[i].height; // it grew above you: stay where you are
+      } else if (p.on && off > h * 2) {
+        keep.hs[i] = at[i].height;
+        els[i].style.height = at[i].height + "px";
+        els[i].textContent = "";
+        p.on = false;
+      }
+    });
+    if (Math.abs(shift) > 1) v.scrollTop += shift;
+  };
+}
+{
+  let due = 0;
+  $("setView").addEventListener(
+    "scroll",
+    () => {
+      due ||= requestAnimationFrame(() => {
+        due = 0;
+        SD?.fill?.();
+      });
+    },
+    { passive: true }
+  );
+  let w = innerWidth;
+  addEventListener("resize", () => {
+    if (w === innerWidth) return; // only the keyboard or a toolbar
+    w = innerWidth;
+    if (SD) drawSet();
+  });
+}
 function drawSet() {
   const v = $("setView"),
     sd = SD;
@@ -98,14 +165,15 @@ function drawSet() {
         ""
       )}</select><div class="seg" id="sdShow">${[["all", "All"], ["have", "Have"], ["miss", "Missing"], ...(sd.fr ? [["fr", sd.fr.who + " has"]] : [])].map(([k, l]) => `<button type="button" data-sh="${k}" aria-pressed="${sd.show === k}">${l}</button>`).join("")}</div></div>
     ${sd.err ? `<p class="meta">${esc(sd.err)}</p>` : ""}
-    <div class="sgrid">${list
-      .map(c => {
-        const k = n(c);
-        return `<button type="button" class="${k ? "have" : "miss"}" data-sid="${esc(c.id)}"><div class="art">${c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}" loading="lazy">` : `<div style="padding:10px">${esc(c.name)}</div>`}<span class="own">×${k}</span>${sd.fr && sd.fr.m.get(c.id) ? `<span class="frc">${esc(sd.fr.who)} ×${sd.fr.m.get(c.id)}</span>` : ""}</div><div class="nm">${esc(c.name)}</div><div class="meta">#${esc(c.num)} · ${esc(c.rarity || "")} · <b style="color:var(--fg)">${gbp(pv(c))}</b>${c.kind && c.kind !== "Regular" ? " · " + esc(c.kind) : ""}</div></button>`;
-      })
-      .join("")}</div>
+    <div id="sdList"></div>
     ${!list.length && !sd.loading && !sd.err ? `<p class="meta">${sd.show === "miss" ? "You've got every card in this set!" : sd.show === "have" ? "You don't own any cards from this set yet." : "Nothing matches."}</p>` : ""}`;
+  const row = c => {
+    const k = n(c);
+    return `<button type="button" class="${k ? "have" : "miss"}" data-sid="${esc(c.id)}"><div class="art">${c.img ? `<img src="${esc(c.img)}" alt="${esc(c.name)}" decoding="async">` : `<div style="padding:10px">${esc(c.name)}</div>`}<span class="own">×${k}</span>${sd.fr && sd.fr.m.get(c.id) ? `<span class="frc">${esc(sd.fr.who)} ×${sd.fr.m.get(c.id)}</span>` : ""}</div><div class="nm">${esc(c.name)}</div><div class="meta">#${esc(c.num)} · ${esc(c.rarity || "")} · <b style="color:var(--fg)">${gbp(pv(c))}</b>${c.kind && c.kind !== "Regular" ? " · " + esc(c.kind) : ""}</div></button>`;
+  };
+  sd.fill = longGrid(v, $("sdList"), list, row, sd);
   v.scrollTop = y;
+  sd.fill();
   $("sdSort").onchange = e => {
     sd.sort = e.target.value;
     lsSet("spellbinder.setSort", sd.sort);

@@ -44,3 +44,14 @@ test("a set you own nothing from shows its size, not an empty bar", async ({ pag
   await page.click('[data-s="mine"]');
   await expect(page.locator('.srow[data-code="gnt"] .track')).toHaveCount(1); // one you've started still has its bar
 });
+
+test("a big set on a wide screen fills in as you scroll, and again when the window changes size", async ({ page }) => {
+  const cards = Array.from({ length: 300 }, (_, i) => sfCard({ name: "Moogle " + i, set: "fin", set_name: "Final Fantasy", num: i + 1 }));
+  await world(page, { scryfall: new FakeScryfall({ cards, sets: [{ code: "fin", name: "Final Fantasy", size: 300 }] }) }); await openApp(page, { items: [item(cards[0])] });
+  await page.evaluate(() => openSet("fin", "Final Fantasy")); await expect(page.locator("#sdCount")).toContainText("of 300 printings"); await expect(page.locator(".sgrid button").first()).toContainText("Moogle 0");
+  for (const w of [1280, 900]) {
+    await page.setViewportSize({ width: w, height: 800 }); await page.locator("#setView").evaluate(e => (e.scrollTop = 0)); await page.waitForTimeout(100); const seen = new Set();
+    for (let y = 0; y < (await page.locator("#setView").evaluate(e => e.scrollHeight)); y += 500) { await page.locator("#setView").evaluate((e, y) => (e.scrollTop = y), y); await page.waitForTimeout(35); (await page.locator(".sgrid .nm").allTextContents()).forEach(n => seen.add(n)); }
+    expect(seen.size).toBe(300);
+  }
+});

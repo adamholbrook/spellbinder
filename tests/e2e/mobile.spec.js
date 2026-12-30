@@ -656,19 +656,25 @@ test("Keywords on a phone: the three tabs and Close fit on one line, and it's ea
   }
 });
 
-test("scrolling right through a huge set doesn't hold on to every picture (an iPhone runs out of memory and stops the page)", async ({ page }) => {
-  const cards = Array.from({ length: 600 }, (_, i) => sfCard({ name: "Moogle " + i, set: "fin", set_name: "Final Fantasy", num: i + 1, eur: 600 - i, img: `https://cards.scryfall.io/normal/front/a/1/${i}.jpg` }));
-  await world(page, { scryfall: new FakeScryfall({ cards, sets: [{ code: "fin", name: "Final Fantasy", size: 600 }] }) }); await openApp(page, { items: [item(cards[0])] });
-  await page.evaluate(() => { lsSet("spellbinder.setSort", "hi"); openSet("fin", "Final Fantasy"); }); await expect(page.locator(".sgrid button")).toHaveCount(600);
-  const v = page.locator("#setView"), tall = await v.evaluate(e => e.scrollHeight);
-  const held = () => page.evaluate(() => [...document.querySelectorAll(".sgrid img")].filter(i => /^https/.test(i.src) && i.complete && i.naturalWidth > 1).length);
-  const shown = () => page.evaluate(() => { const b = $("setView").getBoundingClientRect(); const l = [...document.querySelectorAll(".sgrid img")].filter(i => { const r = i.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom; }); return l.length > 3 && l.every(i => /^https/.test(i.src) && i.complete && i.naturalWidth > 1); });
-  let most = 0;
-  for (let y = 0; y < tall; y += 600) { await v.evaluate((e, y) => (e.scrollTop = y), y); await page.waitForTimeout(40); if (y % 6000 === 0) most = Math.max(most, await held()); }
-  await expect.poll(shown).toBe(true); await page.waitForTimeout(300); most = Math.max(most, await held());
-  expect(most).toBeLessThan(150); expect(await v.evaluate(e => e.scrollHeight)).toBe(tall); // and nothing moves
-  await v.evaluate(e => (e.scrollTop = 0)); await expect.poll(shown).toBe(true); // straight back to the top, pictures and all
-  await expect(page.locator(".sgrid button").first()).toContainText("Moogle 0"); await page.locator(".sgrid button").first().click(); await expect(page.locator("#eTitle")).toHaveText("Moogle 0");
+test("a huge set only ever holds the cards near the screen, and none go missing (an iPhone runs out of memory and stops the page)", async ({ page }) => {
+  const cards = Array.from({ length: 900 }, (_, i) => sfCard({ name: "Moogle " + i, set: "fin", set_name: "Final Fantasy", num: i + 1, eur: 900 - i, img: `https://cards.scryfall.io/normal/front/a/1/${i}.jpg`, ...(i % 7 ? {} : { frame_effects: ["extendedart"], border_color: "borderless" }) }));
+  await world(page, { scryfall: new FakeScryfall({ cards, sets: [{ code: "fin", name: "Final Fantasy", size: 900 }] }) }); await openApp(page, { items: [item(cards[0])] });
+  await page.evaluate(() => { lsSet("spellbinder.setSort", "hi"); openSet("fin", "Final Fantasy"); }); await expect(page.locator("#sdCount")).toContainText("1 of 900 printings"); await expect(page.locator("#sdCount")).not.toContainText("loading", { timeout: 15000 });
+  const v = page.locator("#setView"), names = () => page.locator(".sgrid .nm").allTextContents(), tall = () => v.evaluate(e => e.scrollHeight);
+  const costly = () => page.evaluate(() => [...document.querySelectorAll("#setView *")].filter(e => getComputedStyle(e).filter !== "none").length);
+  /* what's on screen, and whether the space around it is really filled */
+  const blank = () => page.evaluate(() => { const b = $("setView").getBoundingClientRect(); return [...document.querySelectorAll(".sgpart")].filter(e => { const r = e.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom && !e.firstElementChild; }).length; });
+  const seen = new Set(), t0 = await tall(); let most = 0;
+  for (let y = 0; y < t0 + 2000; y += 700) { await v.evaluate((e, y) => (e.scrollTop = y), y); await page.waitForTimeout(35); const l = await names(); l.forEach(n => seen.add(n)); most = Math.max(most, l.length); expect(await blank()).toBe(0); }
+  expect(seen.size).toBe(900); expect(most).toBeLessThan(85); expect(await costly()).toBe(0); expect(Math.abs((await tall()) - t0)).toBeLessThan(t0 * 0.03);
+  /* open one from the middle: it comes back to the same place */
+  await v.evaluate(e => (e.scrollTop = e.scrollHeight / 2)); await page.waitForTimeout(150);
+  const mid = () => page.evaluate(() => { const b = $("setView").getBoundingClientRect(); const e = [...document.querySelectorAll(".sgrid button")].find(x => x.getBoundingClientRect().top >= b.top); return [e.textContent, Math.round(e.getBoundingClientRect().top)]; });
+  const was = await mid(); await page.evaluate(() => { const b = $("setView").getBoundingClientRect(); [...document.querySelectorAll(".sgrid button")].find(x => x.getBoundingClientRect().top >= b.top).click(); });
+  await expect(page.locator("#editDlg")).toBeVisible(); await page.evaluate(() => $("editDlg").close()); await page.waitForTimeout(150); expect(await mid()).toEqual(was);
+  /* straight back to the top, then a card from the far end by name */
+  await v.evaluate(e => (e.scrollTop = 0)); await expect(page.locator(".sgrid button").first()).toContainText("Moogle 0"); await page.locator(".sgrid button").first().click(); await expect(page.locator("#eTitle")).toHaveText("Moogle 0"); await page.evaluate(() => $("editDlg").close());
+  await page.fill("#sdQ", "moogle 88"); await expect(page.locator(".sgrid button")).toHaveCount(11); await page.locator('[data-sh="have"]').tap(); await expect(page.locator(".sgrid button")).toHaveCount(0);
 });
 
 test("the deck builder's help fits a phone: ideas, your own AI and the change buttons", async ({ page }) => {
