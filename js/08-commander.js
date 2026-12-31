@@ -407,7 +407,7 @@ function cmdHtml(d, I) {
 /* ---------- How strong is it? ---------- */
 /* Wizards' five Commander brackets, by the parts that can be counted from a list (their limits, 14 December 2026): no Game
    Changers up to 2, three up to 3 with no fast mana among them, six up to 4 with three fast mana, and cards that destroy
-   everyone's lands only at 5. Taking turn after turn belongs at 4. Two-card combos can't be spotted, and it says so. */
+   everyone's lands only at 5. More than one extra turn belongs at 4. Two-card combos can't be spotted, and it says so. */
 const BRACKETS = [
   null,
   ["Exhibition", "Just for fun, theme first."],
@@ -427,7 +427,7 @@ function strengthOf(I) {
     level =
       lands.length || gc.length > 6 || fast.length > 3
         ? 5
-        : gc.length > 3 || fast.length || turns.length > 2
+        : gc.length > 3 || fast.length || turns.length > 1
           ? 4
           : gc.length
             ? 3

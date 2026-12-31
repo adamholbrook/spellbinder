@@ -1535,6 +1535,12 @@ input[type="date"]::-webkit-date-and-time-value {
   background: #0c0d16;
   border: 1px solid var(--line);
 }
+/* a mana symbol sits in a line of text unless somewhere says otherwise: the pictures have no size of their own, so without
+   this a phone draws one as wide as the screen */
+.msym {
+  width: 16px;
+  height: 16px;
+}
 .dpips .msym {
   width: 18px;
   height: 18px;

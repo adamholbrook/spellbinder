@@ -743,5 +743,7 @@ test("Commander on a phone: choosing one, the deck and its strength all fit, and
   await page.locator("[data-lead]").nth(10).scrollIntoViewIfNeeded(); const y = await page.evaluate(() => $("deckView").scrollTop); expect(y).toBeGreaterThan(500);
   await page.locator("[data-lead]").nth(10).tap(); await expect(page.locator(".dcmd")).toBeVisible(); await fits("the deck"); expect(await page.evaluate(() => deckInfo(DK).total)).toBe(100);
   await page.tap('[data-dtab="stats"]'); await expect(page.locator(".dstrong")).toBeVisible(); await expect(page.locator(".dcmd")).toBeHidden(); await fits("its strength");
+  /* the symbols have no size of their own, and once filled the screen */
+  expect(await page.locator(".dnums .msym").count()).toBeGreaterThan(0); for (const w of await page.locator("#deckView .msym").evaluateAll(l => l.filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect().width))) expect(w).toBeLessThan(40);
   await page.tap("#dkBack"); await expect(page.locator("[data-lead]")).toHaveCount(14); expect(Math.abs((await page.evaluate(() => $("deckView").scrollTop)) - y)).toBeLessThan(80);
 });

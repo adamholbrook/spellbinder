@@ -95,7 +95,7 @@ test("how strong is it: Wizards' levels, with the cards that make people groan n
   const gc = n => Array.from({ length: n }, (_, i) => ({ n: "Big " + i, gc: 1 }));
   expect(await at([{ n: "Bear" }])).toBe(2); expect(await at(gc(1))).toBe(3); expect(await at(gc(3))).toBe(3); expect(await at(gc(4))).toBe(4); expect(await at(gc(7))).toBe(5);
   expect(await at([{ n: "Mana Vault", gc: 1 }])).toBe(4); // fast mana isn't allowed at 3
-  expect(await at([{ n: "Armageddon", pw: "lands" }])).toBe(5); expect(await at([1, 2, 3].map(i => ({ n: "Turn " + i, pw: "turn" })))).toBe(4);
+  expect(await at([{ n: "Armageddon", pw: "lands" }])).toBe(5); expect(await at([{ n: "Turn", pw: "turn" }])).toBe(2); expect(await at([1, 2].map(i => ({ n: "Turn " + i, pw: "turn" })))).toBe(4);
   /* read from real wording */
   const read = await page.evaluate(() => Object.fromEntries(Object.entries({
     farewell: "Choose one or more —\n• Exile all artifacts.\n• Exile all creatures.\n• Exile all enchantments.\n• Exile all graveyards.", cultivate: "Search your library for up to two basic land cards, reveal those cards.", tutor: "Search your library for a card, put that card into your hand, then shuffle.",
