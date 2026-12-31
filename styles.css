@@ -3530,6 +3530,12 @@ summary,
 #fishView,
 #deckView {
   position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+#lifeView {
+  overflow-y: auto; /* only if a small screen can't fit every player */
 }
 :is(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg)[open] {
   overflow: hidden;

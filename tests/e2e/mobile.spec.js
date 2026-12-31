@@ -708,9 +708,27 @@ test("a tab never slides as a whole: only the part under its title scrolls, and 
     expect(await slid(), "game log " + width).toEqual([0, 0]);
     await expect(page.locator("#logHead")).toBeInViewport();
     const cut = await page.locator(".vn, .vd, .vdk").evaluateAll(l => l.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)); expect(cut, "cut off at " + width).toEqual([]);
-    const lines = await page.locator(".vn", { hasText: "SimonChalcraft" }).evaluateAll(l => l.map(e => e.getBoundingClientRect().height)); expect(Math.max(...lines), "on one line at " + width).toBeLessThan(26);
+    /* the real font isn't loaded in tests, so check there's room for it: "SimonChalcraft" is 7.8 times its size wide */
+    const room = await page.locator(".vn").evaluateAll(l => l.map(e => e.clientWidth / parseFloat(getComputedStyle(e).fontSize))); expect(Math.min(...room), "room for a long name at " + width).toBeGreaterThan(7.9);
   }
   await page.click("#deckBtn"); await expect(page.locator("#deckDlg")).toBeVisible(); expect(await slid(), "decks").toEqual([0, 0]);
   await page.click("#playBtn"); await expect(page.locator("#playDlg")).toBeVisible();
   for (const t of ["combat", "keywords"]) { await page.click(`[data-pt="${t}"]`); await page.waitForTimeout(150); expect(await slid(), t).toEqual([0, 0]); }
+});
+
+test("the end of every full-screen page can be reached by scrolling", async ({ page }) => {
+  const cards = Array.from({ length: 12 }, (_, i) => sfCard({ name: "Card " + i, num: i + 1, colors: ["B"] }));
+  await world(page, { scryfall: new FakeScryfall({ cards, sets: [{ code: "tst", name: "Test Set", size: 12 }] }) });
+  await openApp(page, { items: cards.map(c => item(c, { qty: 4 })) }); await page.setViewportSize({ width: 390, height: 500 });
+  /* scroll the way a finger would, over the middle of the page, and see whether its last visible thing arrives */
+  const end = async (view, name) => {
+    await expect(page.locator(view)).toBeVisible(); await page.waitForTimeout(200); await page.mouse.move(195, 250); await page.mouse.wheel(0, 200000); await page.waitForTimeout(200);
+    const over = await page.locator(view).evaluate(v => { const d = v.closest("dialog").getBoundingClientRect(), low = Math.max(...[...v.children].filter(e => e.checkVisibility() && getComputedStyle(e).position !== "absolute").map(e => e.getBoundingClientRect().bottom)); return Math.round(low - d.bottom); });
+    expect(over, name + ": left below the edge").toBeLessThanOrEqual(1);
+  };
+  await page.evaluate(() => openPlay("combat")); await end("#combatView", "combat"); await expect(page.locator("#cbAdd")).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => openPlay("keywords")); await end("#kwView", "keywords");
+  await page.evaluate(() => openPlay("life")); await end("#lifeView", "life");
+  await page.evaluate(() => { $("playDlg").close(); openSet("tst", "Test Set"); }); await end("#setView", "set"); await page.evaluate(() => $("setDlg").close());
+  await page.evaluate(() => { openFish({ id: "deck:x", name: "X", size: 40, lands: { B: 17 }, cards: S.items.slice(0, 6).map(i => ({ name: i.card.name, cid: i.card.id, n: 4 })), side: [] }); }); await end("#fishView", "goldfish");
 });
