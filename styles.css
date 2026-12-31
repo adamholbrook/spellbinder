@@ -6571,6 +6571,72 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
 .idok {
   color: var(--up);
 }
+/* Commander: choosing one, the one a deck has, and how strong it is */
+.cmdq {
+  width: 100%;
+  max-width: 420px;
+  margin-bottom: 14px;
+}
+.cmdask {
+  margin: 0 0 14px;
+}
+.cmdmore {
+  text-align: center;
+  margin: 18px 0 0;
+}
+.cmdpick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cmdpick .meta {
+  flex: 1 1 100%;
+}
+.dstrong {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.dstrong p {
+  margin: 8px 0 0;
+}
+.sthead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 8px;
+}
+.sthead b {
+  font: 700 17px/1.3 var(--disp);
+}
+.stbar {
+  display: flex;
+  gap: 4px;
+}
+.stbar i {
+  width: 22px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--raised);
+}
+.stbar i.on {
+  background: var(--accent);
+}
+.dstrong ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 10px 20px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.dstrong li > span {
+  display: block;
+}
 .idnone {
   padding: 30px 16px;
   text-align: center;

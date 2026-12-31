@@ -64,15 +64,7 @@ function collectionRead() {
     .filter(([, k]) => k >= 12)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3);
-  const legends = U.filter(u => /\bLegendary\b/.test(u.c.type) && /\bCreature\b/.test(u.c.type) && u.c.colors.length)
-    .map(u => ({
-      name: u.c.name,
-      cols: u.c.colors,
-      n: U.filter(v => v !== u && v.c.colors.every(x => u.c.colors.includes(x))).length,
-    }))
-    .filter(x => x.n >= 60)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 3);
+  const legends = U.length > 62 ? bestLeaders() : [];
   const spare = U.filter(u => u.q > 4).reduce((a, u) => a + u.q - 4, 0),
     spareKinds = U.filter(u => u.q > 4).length;
   return {
@@ -148,7 +140,11 @@ function renderSays() {
     if (R.tier === "big" && R.legends.length)
       lists.push([
         "Possible Commander decks",
-        R.legends.map(l => [l.name, `${l.n} of your cards share its colours`, ""]),
+        R.legends.map(l => [
+          l.x.name,
+          l.with.length ? `${l.with.length} of your cards go with it` : `${l.fit} of your cards are in its colours`,
+          `<button type="button" class="sayb" data-blead="${esc(l.x.name)}">Build it</button>`,
+        ]),
         "100 cards with one copy of each, led by a legendary creature.",
       ]);
     if (R.spareKinds)
@@ -179,6 +175,19 @@ function renderSays() {
     lsSet("spellbinder.says", saysOpen ? "1" : "0");
     renderSays();
   };
+  el.querySelectorAll("[data-blead]").forEach(
+    b =>
+      (b.onclick = () => {
+        const o = findLeaders({ own: true }).find(l => l.x.name === b.dataset.blead);
+        if (!o) return;
+        $("deckDlg").showModal();
+        if (!D.loaded) loadDecks().catch(() => {});
+        DK = buildCmd(o, { own: true });
+        DK.dirty = true;
+        drawDeck();
+        $("deckView").scrollTop = 0;
+      })
+  );
   el.querySelectorAll("[data-bc]").forEach(
     b =>
       (b.onclick = () => {

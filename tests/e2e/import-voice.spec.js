@@ -32,7 +32,7 @@ test("import an Archidekt deck: commander named, basics become land counts, mayb
   await expect(page.locator("#dkName")).toHaveValue("Rocco, Street Chef");
   const d = await page.evaluate(() => ({ size: DK.size, cols: DK.cols, lands: DK.lands, cards: DK.cards.map(c => [c.name, c.n, c.why]), side: DK.side.map(c => [c.name, c.n]) }));
   expect(d.size).toBe(100);
-  expect(d.cols).toEqual(["R", "G", "W"]); // the commander's colours
+  expect(d.cols).toEqual(["W", "R", "G"]); // the commander's colours
   expect(d.lands).toMatchObject({ R: 10, G: 8 });
   expect(d.cards).toEqual([["Rocco, Street Chef", 1, "Commander"], ["Sol Ring", 1, ""], ["Lightning Bolt", 1, ""]]);
   expect(d.side).toEqual([["Serra Angel", 1]]);

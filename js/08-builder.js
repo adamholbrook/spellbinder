@@ -7,9 +7,10 @@ const COLKEY = "WUBRG",
   AIM = {
     40: { land: 17, rem: 4, draw: 2, cre: 14, early: 6, per: 3, curve: [2, 4, 6, 5, 4, 2, 2] },
     60: { land: 24, rem: 6, draw: 4, cre: 18, early: 10, per: 4, curve: [2, 6, 9, 8, 6, 5, 3] },
+    100: { land: 37, rem: 10, draw: 10, ramp: 10, cre: 28, early: 14, per: 1, curve: [2, 9, 15, 14, 10, 7, 5] },
   },
   aimOf = size => AIM[size] || AIM[60],
-  share = size => (size === 40 ? 23 / 36 : 1); // THEMES' numbers are for the 36 spells of a 60-card deck
+  share = size => ({ 40: 23 / 36, 100: 1.45 })[size] || 1; // THEMES' numbers are for the 36 spells of a 60-card deck
 const wantOf = (k, size) =>
   (THEMES[k]?.want || (k[0] === "@" ? [18, 4] : [16, 0])).map(n => Math.round(n * share(size)));
 
@@ -138,8 +139,8 @@ function pickSpells(cand, plan, size, style = {}, N = size - aimOf(size).land) {
         if (m && p) s -= 2; // it's both, but it's still one card
       }
       if (f.rem) s += n.rem < needRem ? 4 : n.rem < needRem + 3 ? 1.2 : 0;
-      if (f.draw) s += n.draw < needDraw ? 2 : 0.4;
-      if (f.ramp) s += n.ramp < 3 + (style.ramp || 0) ? (style.big ? 3 : 1) : 0;
+      if (f.draw) s += n.draw < needDraw ? (size === 100 ? 3 : 2) : 0.4;
+      if (f.ramp) s += n.ramp < (aim.ramp || 3) + (style.ramp || 0) ? (style.big || size === 100 ? 3 : 1) : 0;
       if (f.ctr) s += style.ctl ? 2 : 0.8;
       if (f.wipe && style.ctl) s += 2.5;
       if (f.body) s += n.cre < needCre ? 1.6 : 0.4;
@@ -474,7 +475,7 @@ function readAsk(text) {
   /* how big */
   eat(/\b(40|forty)[ -]?(cards?)?\b/g, () => (out.size = 40));
   eat(/\b(60|sixty)[ -]?(cards?)?\b/g, () => (out.size = 60));
-  eat(/\b(commander|edh|100[ -]?(cards?)?)\b/g, () => (out.edh = true));
+  eat(/\b(commander|edh|100[ -]?(cards?)?)\b/g, () => (out.size = 100));
   /* colours: named, by guild, or ruled out */
   const cw = Object.keys(COLWORD).join("|");
   eat(
@@ -572,7 +573,7 @@ function askSays(a, f) {
     ...[f.play || a.play].filter(k => k && k !== "bal").map(k => PLAYS[k].n.toLowerCase()),
     ...a.says,
     a.not.length ? `no ${a.not.map(c => CNAME[c].toLowerCase()).join(" or ")}` : "",
-    `${f.size} cards`,
+    f.size === 100 ? "100-card Commander deck" : `${f.size} cards`,
   ].filter(Boolean);
   const t = bits.join(" · ");
   return t[0].toUpperCase() + t.slice(1);
@@ -633,7 +634,7 @@ function bench(d) {
   return {
     plan,
     subs: [...P.values()]
-      .filter(x => !isLand(x.it.card) && fits(x.it.card, d.cols) && safe(x.it.card))
+      .filter(x => !isLand(x.it.card) && goesIn(x.it.card, d) && safe(x.it.card) && !(d.size === 100 && x.it.card.cx))
       .map(x => {
         const o = inD.get(fname(x.name));
         return { ...sizeUp(x, plan), o, free: Math.min(maxCopies(d, x.it.card), x.owned) - (o?.n || 0) };
@@ -785,13 +786,17 @@ How to help:
 - Only use cards from my list, and never more copies than the number in front of each. Basic lands are free: use as many as you need.
 - My list says what each card does. Go by that, not by memory.
 - It also says how rare each card is. Lean towards my rares and mythics where they suit the deck, since they're usually the stronger cards, and don't fill up on weak commons while a better card sits in my list. If you leave out one that looks like an obvious fit, tell me why.
-- ${size} cards in total, with about ${land} lands. No more than 4 of any card except basic lands.
+${
+  size === 100
+    ? `- It's for Commander: exactly 100 cards including the commander, with about ${land} lands. One copy of each card except basic lands. The commander is a legendary creature from my list, and every card has to fit its colour identity (every mana symbol in its cost or text).`
+    : `- ${size} cards in total, with about ${land} lands. No more than 4 of any card except basic lands.`
+}
 - Tell me simply why you picked the main cards. If I ask for changes, make them and give me the whole list again.
 - Every time you give me a deck, finish with the full list in one code block, one card per line, exactly like this, so I can paste it into my app:
 
 \`\`\`
 Deck: Name of the deck
-2 First Card Name
+${size === 100 ? "Commander: The Commander's Name\n1 First Card Name" : "2 First Card Name"}
 1 Second Card Name
 ${land} Swamp
 \`\`\`
@@ -824,6 +829,7 @@ function readAnswer(text) {
   const rows = (t, strict) => {
     const got = new Map();
     let name = "",
+      cmd = "",
       side = false;
     for (let line of t.split(/\r?\n/)) {
       line = line
@@ -834,6 +840,12 @@ function readAnswer(text) {
       const nm = line.match(/^(?:#+ *)?(?:deck(?: name)?|name) *: *(.{2,60})$/i);
       if (nm) {
         name = name || nm[1].trim();
+        continue;
+      }
+      const cm = line.match(/^(?:#+ *)?commander *: *(?:1 *x? +)?(.{2,80})$/i);
+      if (cm) {
+        const n = [cm[1], cm[1].split(" (")[0]].map(x => x.trim());
+        cmd = cmd || mine.get(flat(n[0])) || mine.get(flat(n[1])) || n[1];
         continue;
       }
       if (/^#* *(sideboard|maybeboard|swaps?|alternatives?)\b/i.test(line)) side = true;
@@ -867,12 +879,17 @@ function readAnswer(text) {
       const k = own_ || guess;
       got.set(k, strict ? (got.get(k) || 0) + n : Math.max(got.get(k) || 0, n)); // out of a block, a card may be mentioned twice
     }
-    return { name, got };
+    return { name, got, cmd };
   };
   const blocks = [...String(text).matchAll(/```[^\n]*\n([\s\S]*?)(?:```|$)/g)]
     .map(m => rows(m[1], true))
     .filter(r => r.got.size >= 4);
   const r = blocks.pop() || rows(String(text), false),
     named = r.name || (String(text).match(/^[#*\s]*deck(?: name)? *: *(.{2,60})$/im) || [])[1] || "";
-  return { name: named.replace(/[*_`#]/g, "").trim(), list: [...r.got].map(([k, n]) => `${n} ${k}`) };
+  /* the headings importDeck knows from every other site's lists */
+  const list = [...r.got].filter(([k]) => fname(k) !== fname(r.cmd || "")).map(([k, n]) => `${n} ${k}`);
+  return {
+    name: named.replace(/[*_`#]/g, "").trim(),
+    list: r.cmd && list.length ? ["Commander", "1 " + r.cmd, "Deck", ...list] : list,
+  };
 }

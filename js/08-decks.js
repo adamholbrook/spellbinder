@@ -544,10 +544,10 @@ function drawDeck() {
         )
         .join("")}</div></div>
       <div><div class="meta" style="margin-bottom:6px">How do you want to play?</div>${playsHtml(dkForm.play, "play")}</div>
-      <div class="row"><select id="dkSize" style="width:auto" aria-label="Deck size"><option value="60"${dkForm.size === 60 ? " selected" : ""}>60 cards (normal)</option><option value="40"${dkForm.size === 40 ? " selected" : ""}>40 cards (quick games)</option></select></div>
+      <div class="row"><select id="dkSize" style="width:auto" aria-label="Deck size"><option value="60"${dkForm.size === 60 ? " selected" : ""}>60 cards (normal)</option><option value="40"${dkForm.size === 40 ? " selected" : ""}>40 cards (quick games)</option><option value="100"${dkForm.size === 100 ? " selected" : ""}>Commander (100 cards)</option></select></div>
       <div><div class="meta" style="margin-bottom:6px">Use cards from (any mix)</div>${srcToggles()}</div>
       <div class="row"><button type="button" class="primary" id="dkGo"${srcOk() ? "" : " disabled"}>Build deck</button></div>
-      <p class="meta" style="margin:0">Say it however you like, or leave it blank for your strongest deck. It looks for cards that work together, then adds removal, card draw and a sensible spread of costs, never more copies than you own or want. Cards you don't own only fill what's left, cheapest first. Anything you'd need to get is greyed out, and wishlist cards are marked ⭐. Basic lands are added for you. Kitchen-table rules: no format checks.</p></div>
+      <p class="meta" style="margin:0">Say it however you like, or leave it blank for your strongest deck. It looks for cards that work together, then adds removal, card draw and a sensible spread of costs, never more copies than you own or want. Cards you don't own only fill what's left, cheapest first. Anything you'd need to get is greyed out, and wishlist cards are marked ⭐. Basic lands are added for you. Kitchen-table rules: no format checks, though a Commander deck sticks to its commander's colours.</p></div>
       <div class="dbuild dblank"><div><h3 style="margin:0;font-family:var(--disp)">Start from scratch</h3><p class="meta" style="margin:4px 0 0">An empty deck you fill yourself, from your collection or any card. Colours picked above narrow the suggestions; leave them off and it follows whatever you add.</p></div><button type="button" id="dkBlank">Start a blank deck</button></div>
       <details class="dimport"${dkImpOpen ? " open" : ""}><summary>Type in a deck you've built, or import one</summary>
         <p class="meta">Type one card per line, like <b>4 Lightning Bolt</b> (add a set and number for an exact printing: <b>1 Swamp (dmu) 269</b>). Or paste an export: Archidekt and Moxfield (Export → Text) or Arena (Export). A "Sideboard" line, or an Archidekt sideboard or maybeboard, becomes the deck's sideboard.</p>
@@ -661,8 +661,11 @@ function drawDeck() {
       const b = e.currentTarget;
       if (!dkForm.cols.length && ![...sourcePool(dkSrc).values(), ...pool().values()].some(x => !isLand(x.it.card)))
         return toast("Pick a colour or two first, so there's something to go on.");
+      if (dkForm.size === 100 && !(dkSrc.own || dkSrc.wish))
+        return toast("A Commander deck starts from your cards or your wishlist, so turn one of those on.");
       b.disabled = true;
-      const nd = buildAsk(dkForm, dkSrc);
+      const nd = dkForm.size === 100 ? askCmd(dkForm, dkSrc) : buildAsk(dkForm, dkSrc);
+      if (!nd) return; // off to choose a commander
       nd.dirty = true;
       if (dkSrc.any) {
         b.textContent = "Building…";
@@ -692,6 +695,12 @@ function drawDeck() {
     }
     d.cols = "WUBRG".split("").filter(x => cs.has(x));
   }
+  /* saved before colour identity was kept: its commander's colours put right, here and in the last save, so it isn't a change */
+  const lc = leadCols(d);
+  if (lc && lc.join() !== colSort(d.cols).join()) {
+    d.cols = lc;
+    if (savedOf(d)) savedOf(d).cols = lc.slice();
+  }
   const I = deckInfo(d),
     mx = Math.max(1, ...I.curve),
     saved = D.list.some(x => x.id === d.id),
@@ -719,8 +728,9 @@ function drawDeck() {
     worthBar = I.rows.length
       ? `<div class="dworthbar">${worthTxt}<div class="seg" role="group" aria-label="Sort the list"><button type="button" data-dsort="type" aria-pressed="${DKSORT === "type"}">By type</button><button type="button" data-dsort="value" aria-pressed="${DKSORT === "value"}">By value</button></div></div>`
       : "";
-  const cre = I.rows.filter(r => r.c && /\bCreature\b/.test(r.c.type) && !isLand(r.c)),
-    sp = I.rows.filter(r => !(r.c && (/\bCreature\b/.test(r.c.type) || isLand(r.c))));
+  const rest = d.size === 100 ? I.rows.filter(r => r.why !== "Commander") : I.rows, // the commander has a place of its own
+    cre = rest.filter(r => r.c && /\bCreature\b/.test(r.c.type) && !isLand(r.c)),
+    sp = rest.filter(r => !(r.c && (/\bCreature\b/.test(r.c.type) || isLand(r.c))));
   const inDeck = new Set(d.cards.map(c => fname(c.name))),
     spare = [...P.values()]
       .filter(
@@ -728,9 +738,7 @@ function drawDeck() {
           !inDeck.has(fname(x.name)) &&
           (d.auto // colours follow the cards, so a search can still turn up another colour to add
             ? !isBasic(x.it.card)
-            : isLand(x.it.card)
-              ? landFits(x.it.card, d.cols)
-              : fits(x.it.card, d.cols))
+            : goesIn(x.it.card, d))
       )
       .sort(
         (a, b) =>
@@ -739,7 +747,10 @@ function drawDeck() {
       );
   /* outside the deck's colours: never suggested, and listed last when you search. Nothing is until it has a colour */
   const offCol = c =>
-      d.cols.length > 0 && (isLand(c) ? (c.pm || []).some(k => k !== "C" && !d.cols.includes(k)) : !fits(c, d.cols)),
+      d.size === 100 && (d.cols.length || leadersOf(d).length)
+        ? !within(c, d.cols)
+        : d.cols.length > 0 &&
+          (isLand(c) ? (c.pm || []).some(k => k !== "C" && !d.cols.includes(k)) : !fits(c, d.cols)),
     offLabel = `<div class="meta offcol">Not in this deck's colours</div>`,
     /* rows for the cards that fit, then the label, then the rest */
     inThenOut = (l, card, row) => {
@@ -771,7 +782,8 @@ function drawDeck() {
     ${DKART ? artPicker(d, I) : ""}${DKHIST ? `<div class="dartpick" id="dkHist">${histHtml(d)}</div>` : ""}`
   }
     ${NE.n ? `<div class="dneed dt-cards"><span>${NE.n} card${NE.n === 1 ? "" : "s"} missing${NE.gbp ? ` · about ${gbp(NE.gbp)} to finish` : ""}${NE.w ? ` · ⭐ ${NE.w === NE.n ? "all" : NE.w} on your wishlist` : ""}</span>${NE.w < NE.n ? `<button type="button" class="primary" data-wishall="1">Add ${NE.w ? "the rest" : "missing"} to wishlist</button>` : ""}</div>` : ""}
-    ${I.total < d.size ? `<div class="dfill dt-cards"><span>${d.size - I.total} short of ${d.size}. Fill the gaps from:</span>${srcToggles()}<button type="button" class="primary" data-fill="1"${srcOk() ? "" : " disabled"}>Fill the gaps</button></div>` : ""}
+    ${cmdHtml(d, I)}
+    ${I.total < d.size && (d.size !== 100 || leadersOf(d).length) ? `<div class="dfill dt-cards"><span>${d.size - I.total} short of ${d.size}. Fill the gaps from:</span>${srcToggles()}<button type="button" class="primary" data-fill="1"${srcOk() ? "" : " disabled"}>Fill the gaps</button></div>` : ""}
     ${d.blank ? addSec : ""}
     ${ph ? `<div class="dtool dt-cards"><div class="seg" id="dkView" role="group" aria-label="Deck view"><button type="button" data-dview="list" aria-pressed="${DKV === "list"}">List</button><button type="button" data-dview="curve" aria-pressed="${DKV === "curve"}">Curve</button></div>${d.blank ? "" : '<button type="button" data-addgo="1">+ Add cards</button>'}</div>` : ""}
     <div class="dstats"><div><div class="meta">Mana curve</div><div class="curve">${I.curve.map((k, i) => `<div><span>${k || ""}</span><i style="height:${(k / mx) * 70}px"></i>${i === 6 ? "6+" : i}</div>`).join("")}</div></div>
@@ -782,6 +794,7 @@ function drawDeck() {
           ""
         )}<tr><td>Removal</td><td style="text-align:right">${I.rem}</td></tr><tr><td>Card draw</td><td style="text-align:right">${I.draw}</td></tr><tr><td>Ramp</td><td style="text-align:right">${I.ramp}</td></tr><tr><td>Average mana value</td><td style="text-align:right">${I.avg.toFixed(1)}</td></tr></table></div>
       <div class="dtips"><div class="meta">Tips</div><div id="dkTips">${tipsHtml(d, I)}</div></div></div>
+    ${strengthHtml(d, I)}
     ${ph ? deckNumbers(d, I, dear, NE) : ""}
     ${adjustHtml(d, I)}
     <div class="dlistpart dt-cards">${
@@ -867,11 +880,7 @@ function drawDeck() {
       [...sourcePool({ wish: true }).values()].filter(x => {
         const c = x.it.card;
         return (
-          !inDeck.has(fname(x.name)) &&
-          !P.has(fname(x.name)) &&
-          hit(x) &&
-          (q || !offCol(c)) &&
-          (d.auto || (isLand(c) ? landFits(c, d.cols) : fits(c, d.cols)))
+          !inDeck.has(fname(x.name)) && !P.has(fname(x.name)) && hit(x) && (q || !offCol(c)) && (d.auto || goesIn(c, d))
         );
       }),
       x => x.it.card
@@ -962,6 +971,7 @@ function drawDeck() {
     }
     DK = null;
     drawDeck();
+    if (DKPAGE === "ideas") $("deckView").scrollTop = (dkForm.size === 100 ? LEADS : IDEAS)?.y || 0; // where you were in the list
   };
   if ($("dkReset"))
     $("dkReset").onclick = () => {
@@ -1150,7 +1160,7 @@ async function importDeck(text, name) {
   });
   const total = d.cards.reduce((a, c) => a + c.n, 0) + Object.values(d.lands).reduce((a, b) => a + b, 0);
   d.size = cmdr || total >= 90 ? 100 : total >= 50 ? 60 : 40;
-  d.cols = cmdr && cmdr.colors.length ? cmdr.colors : "WUBRG".split("").filter(x => cols.has(x));
+  d.cols = cmdr ? leadCols(d, new Map()) || [...ciOf(cmdr)] : "WUBRG".split("").filter(x => cols.has(x));
   d.name = (name || "").trim().slice(0, 40) || (cmdr ? cmdr.name.split(" // ")[0] : "") || "Imported deck";
   return { d, bad, total, side: d.side.reduce((a, c) => a + c.n, 0) };
 }
@@ -1220,12 +1230,12 @@ async function loadUpgrades(d) {
     needEarly = I.curve[1] + I.curve[2] < ({ 40: 6, 60: 10, 100: 12 }[d.size] || 10),
     price = c => unit(c, (c.finishes || ["nonfoil"]).includes("nonfoil") ? "nonfoil" : c.finishes[0])?.v;
   const ownC = [...P.values()]
-    .filter(x => !inD.has(fname(x.name)) && !isLand(x.it.card) && fits(x.it.card, d.cols))
+    .filter(x => !inD.has(fname(x.name)) && !isLand(x.it.card) && goesIn(x.it.card, d))
     .map(x => ({ c: x.it.card, own: true, w: cardWorth(x.it.card, d) }));
   /* reuse the searches "Cards worth getting" already made (cached), plus at most one more for cheap early plays,
      so upgrades never queue up Scryfall calls in front of things you click */
   const ci = (d.cols.join("") || "c").toLowerCase(),
-    base = `id<=${ci} -t:land game:paper usd<=4 `,
+    base = `id<=${ci} -t:land game:paper usd<=4 ${d.size === 100 ? "f:commander " : ""}`,
     t = planQuery(planOf(d.theme));
   let web = [];
   try {
@@ -1243,7 +1253,7 @@ async function loadUpgrades(d) {
   const cand = [
     ...ownC,
     ...web
-      .filter(c => !inD.has(fname(c.name)) && !ownd.has(fname(c.name)) && fits(c, d.cols))
+      .filter(c => !inD.has(fname(c.name)) && !ownd.has(fname(c.name)) && goesIn(c, d))
       .map(c => ({ c, own: false, w: cardWorth(c, d) })),
   ];
   const seen = new Set(),
@@ -1306,7 +1316,7 @@ function fillFrom(d, src) {
     inD = new Set(d.cards.map(c => fname(c.name)));
   const plan = planOf(d.theme),
     cand = [...sourcePool(src).values()]
-      .filter(x => !inD.has(fname(x.name)) && !isLand(x.it.card) && fits(x.it.card, d.cols))
+      .filter(x => !inD.has(fname(x.name)) && !isLand(x.it.card) && goesIn(x.it.card, d))
       .map(x => [x, fitVal(sizeUp(x, plan))])
       .sort((a, b) => b[1] - a[1])
       .map(([x]) => x);
@@ -1326,15 +1336,26 @@ async function fillAny(d) {
   if (need <= 0) return 0;
   const ci = (d.cols.join("") || "c").toLowerCase(),
     t = planQuery(planOf(d.theme));
-  const base = `id<=${ci} -t:land game:paper usd<=1 `,
-    { list } = await sfList(t ? [base + `(${t})`, base + "t:creature"] : [base + "t:creature", base]),
+  const base = `id<=${ci} -t:land game:paper usd<=1 ${d.size === 100 ? "f:commander " : ""}`;
+  let { list } = await sfList(t ? [base + `(${t})`, base + "t:creature"] : [base + "t:creature", base]);
+  /* a hundred different cards needs more than one search's worth, and a Commander deck wants mana and cards above all */
+  if (d.size === 100 && need > 12)
+    for (const q of ["otag:ramp", "otag:draw", "otag:removal"]) list = list.concat((await sfList([base + q])).list);
+  const seen = new Set(),
     inD = new Set(d.cards.map(c => fname(c.name))),
     ownd = new Set(own().map(i => fname(i.card.name)));
   const per = d.size === 100 ? 1 : 2,
     price = c => unit(c, "nonfoil")?.v ?? 99,
     cand = list
-      .filter(c => !inD.has(fname(c.name)) && !ownd.has(fname(c.name)) && fits(c, d.cols))
-      .slice(0, 30)
+      .filter(
+        c =>
+          !inD.has(fname(c.name)) &&
+          !ownd.has(fname(c.name)) &&
+          goesIn(c, d) &&
+          !seen.has(fname(c.name)) &&
+          seen.add(fname(c.name))
+      )
+      .slice(0, Math.max(30, need + 10))
       .sort((a, b) => price(a) - price(b));
   let added = 0;
   for (const c of cand) {
@@ -1523,7 +1544,8 @@ $("deckView").addEventListener("click", async e => {
   } else if (ds.fill) {
     b.disabled = true;
     try {
-      const own_ = fillFrom(d, dkSrc);
+      const lnd = fillLands(d),
+        own_ = lnd + fillFrom(d, dkSrc);
       let any = 0;
       if (dkSrc.any)
         try {
@@ -1700,7 +1722,7 @@ async function loadWorth(d) {
     t = planQuery(planOf(d.theme));
   const I = deckInfo(d),
     needRem = I.rem < (d.size === 40 ? 3 : 5),
-    base = `id<=${ci} -t:land game:paper usd<=4 `;
+    base = `id<=${ci} -t:land game:paper usd<=4 ${d.size === 100 ? "f:commander " : ""}`;
   const qs = t
     ? [base + `(${t})`]
     : needRem
@@ -1730,10 +1752,12 @@ async function loadWorth(d) {
   if (d.cols.length > 1) {
     const lb = $("dkLands");
     try {
-      const { key, list } = await sfList([`id<=${ci} -id:c t:land -t:basic game:paper usd<=3`]);
+      const { key, list } = await sfList([
+        `id<=${ci} ${d.size === 100 ? "f:commander (-id:c or produces>=wubrg)" : "-id:c"} t:land -t:basic game:paper usd<=3`,
+      ]);
       if (DK !== d) return;
       const l = list
-        .filter(c => !ownd.has(fname(c.name)) && landFits(c, d.cols))
+        .filter(c => !ownd.has(fname(c.name)) && (d.size === 100 ? cmdLand(c, d.cols) : landFits(c, d.cols)))
         .slice(0, 10)
         .sort((a, b) => (unit(a, "nonfoil")?.v || 99) - (unit(b, "nonfoil")?.v || 99));
       patch(

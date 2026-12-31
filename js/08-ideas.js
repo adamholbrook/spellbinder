@@ -64,13 +64,16 @@ function drawSays() {
     odd
       ? `<span class="meta">${a.plan.length ? `I don't know ${odd}, so I'll leave that out.` : `I don't know ${odd}, so I'll look for it in card names and types.`}</span>`
       : ""
-  }${a.edh ? '<span class="meta">I can\'t do Commander decks yet, so this is a normal one.</span>' : ""}`;
+  }${dkForm.size === 100 && !a.around ? '<span class="meta">Next you pick who leads it.</span>' : ""}`;
 }
 
 /* ---------- Pages ---------- */
-function openDeckPage(k) {
+function openDeckPage(k, { want = { cols: [], plan: [] }, src = "own" } = {}) {
   DKPAGE = k;
-  IDSRC = "own";
+  IDSRC = src;
+  CMDW = want;
+  CMDALL = false;
+  CMDQ = "";
   aiFail = false;
   DK = null;
   if (k === "ai" && !AIQ.want && dkForm.theme)
@@ -113,17 +116,20 @@ async function drawIdeas() {
               .map(([k, l]) => `<button type="button" data-idsrc="${k}" aria-pressed="${k === from}">${l}</button>`)
               .join("")}</div>`
           : ""
-      }<div class="seg" role="group" aria-label="Deck size">${[60, 40].map(k => `<button type="button" data-idsize="${k}" aria-pressed="${k === size}">${k} cards</button>`).join("")}</div></div>`,
+      }<div class="seg" role="group" aria-label="Deck size">${[60, 40, 100].map(k => `<button type="button" data-idsize="${k}" aria-pressed="${k === size}">${k === 100 ? "Commander" : k + " cards"}</button>`).join("")}</div></div>`,
     count = l => new Set(l.map(i => fname(i.card.name))).size,
     names = {
       own: `your ${plural(count(own()), "different card")}`,
       both: `your ${plural(count(own()), "different card")} and ${count(wishes())} on your wishlist`,
       wish: `the ${plural(count(wishes()), "different card")} on your wishlist`,
     }[from];
+  const waiting = () =>
+    patch(v, `${head(`Going through ${names}…`)}<div class="idbar"><i id="idBar" style="width:0"></i></div>`);
+  if (size === 100) return drawLeaders(v, head, sig);
   if (IDEAS?.sig !== sig) {
     IDEAS = { sig, list: null };
     const mine = IDEAS;
-    patch(v, `${head(`Going through ${names}…`)}<div class="idbar"><i id="idBar" style="width:0"></i></div>`);
+    waiting();
     const list = await findIdeas(
       size,
       ideaSrc(),
@@ -131,9 +137,9 @@ async function drawIdeas() {
     );
     if (IDEAS !== mine) return;
     mine.list = list;
-    if (DK || DKPAGE !== "ideas" || !$("deckDlg").open) return;
+    if (DK || DKPAGE !== "ideas" || dkForm.size !== size || !$("deckDlg").open) return; // looking at something else now
   }
-  if (!IDEAS.list) return; // already on its way
+  if (!IDEAS.list) return waiting(); // already on its way
   const { list } = IDEAS;
   patch(
     v,
@@ -195,7 +201,7 @@ function drawAI() {
         )
         .join("")}</div></div>
       <div><div class="meta" style="margin-bottom:6px">How do you want to play?</div>${playsHtml(AIQ.play, "aiplay")}</div>
-      <div class="seg" role="group" aria-label="Deck size">${[60, 40].map(k => `<button type="button" data-aisize="${k}" data-key="${k}" aria-pressed="${k === AIQ.size}">${k} cards</button>`).join("")}</div></section>
+      <div class="seg" role="group" aria-label="Deck size">${[60, 40, 100].map(k => `<button type="button" data-aisize="${k}" data-key="${k}" aria-pressed="${k === AIQ.size}">${k === 100 ? "Commander" : k + " cards"}</button>`).join("")}</div></section>
     <section class="dbuild"><h3><span class="stepn">2</span> Take it to your AI</h3>
       <div class="row"><button type="button" class="primary" id="aiCopy" disabled>Copy the message</button><button type="button" id="aiFile" disabled>${canShareFile() ? "Send it as a file" : "Save it as a file"}</button></div>
       <p class="meta" style="margin:0">Paste it into a new chat in Gemini, ChatGPT or Claude. If it says that's too long, use the file and attach that instead, or pick a colour or two above.</p></section>
@@ -393,6 +399,7 @@ const keepUndo = d => ({ id: d.id, cards: JSON.stringify(d.cards) }),
   lst = l => l.map(([n, k]) => `${k > 1 ? k + " " : ""}${esc(n.split(" // ")[0])}`).join(", ");
 /* taps in the Decks window that belong to this file; true when one was dealt with */
 function deckHelp(b, ds, d) {
+  if (cmdTap(ds, d)) return true;
   if (ds.dpage) openDeckPage(ds.dpage);
   else if (ds.idsize) {
     dkForm.size = +ds.idsize;

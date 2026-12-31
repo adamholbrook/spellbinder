@@ -391,8 +391,8 @@ function cardJob(c) {
   return { roles: r, job };
 }
 const roleOf = c => cardJob(c).roles;
-/* bump when cardJob or synOf (08-synergy.js) changes: saved cards older than this get their details fetched again (see freshen) */
-const ROLE_V = 8;
+/* bump when cardJob, synOf (08-synergy.js) or cmdOf (08-commander.js) changes: saved cards older than this get their details fetched again (see freshen) */
+const ROLE_V = 9;
 const slim = c => (
   noteText(c),
   {
@@ -410,6 +410,7 @@ const slim = c => (
           ? `${c.card_faces[0].power}/${c.card_faces[0].toughness}`
           : "",
     syn: synOf(c),
+    ...cmdOf(c),
     rv: ROLE_V,
     pm: (c.produced_mana || []).filter(x => /^[WUBRGC]$/.test(x)),
     set: c.set_name,

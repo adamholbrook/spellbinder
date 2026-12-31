@@ -856,6 +856,7 @@ function drawFriendDeck() {
       ]
         .map(([t, k]) => `<tr><td>${t}</td><td style="text-align:right">${k}</td></tr>`)
         .join("")}</table></div></div>
+    ${strengthHtml(d, I)}
     ${dear.length ? `<div class="dworthbar"><p>Deck value <b>${gbp(dear.reduce((a, r) => a + r.val.sum, 0))}</b> · most valuable: <b>${esc(dear[0].name.split(" // ")[0])}</b> <span class="meta">(regular prices, basic lands not counted)</span></p><div class="seg" role="group" aria-label="Sort the list"><button type="button" data-fsort="type" aria-pressed="${DKSORT === "type"}">By type</button><button type="button" data-fsort="value" aria-pressed="${DKSORT === "value"}">By value</button></div></div>` : ""}
     ${DKSORT === "value" ? sec("Cards by value", byVal) : sec("Creatures", cre) + sec("Spells", sp)}
     ${

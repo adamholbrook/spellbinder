@@ -733,3 +733,15 @@ test("the end of every full-screen page can be reached by scrolling", async ({ p
   await page.evaluate(() => { $("playDlg").close(); openSet("tst", "Test Set"); }); await end("#setView", "set"); await page.evaluate(() => $("setDlg").close());
   await page.evaluate(() => { openFish({ id: "deck:x", name: "X", size: 40, lands: { B: 17 }, cards: S.items.slice(0, 6).map(i => ({ name: i.card.name, cid: i.card.id, n: 4 })), side: [] }); }); await end("#fishView", "goldfish");
 });
+
+test("Commander on a phone: choosing one, the deck and its strength all fit, and going back returns to the same place", async ({ page }) => {
+  const cards = [...Array.from({ length: 14 }, (_, i) => sfCard({ name: `Legend ${i} of the Very Long and Distant Name`, type: "Legendary Creature — Vampire", colors: ["B"], cmc: 3 })), ...Array.from({ length: 60 }, (_, i) => sfCard({ name: "Ghoul " + i, type: "Creature — Vampire", colors: ["B"], cmc: 1 + (i % 5) }))];
+  await world(page, { scryfall: new FakeScryfall({ cards }) }); await openApp(page, { items: cards.map(c => item(c)) });
+  const fits = async what => expect(await page.evaluate(() => { const v = $("deckView"); return Math.max(v.scrollWidth - v.clientWidth, document.documentElement.scrollWidth - innerWidth); }), what).toBeLessThanOrEqual(1);
+  await page.tap("#deckBtn"); await page.locator('[data-dpage="ideas"]').first().tap(); await page.tap('[data-idsize="100"]');
+  await expect(page.locator("[data-lead]")).toHaveCount(9); await fits("choosing"); await page.tap("[data-cmdmore]"); await expect(page.locator("[data-lead]")).toHaveCount(14);
+  await page.locator("[data-lead]").nth(10).scrollIntoViewIfNeeded(); const y = await page.evaluate(() => $("deckView").scrollTop); expect(y).toBeGreaterThan(500);
+  await page.locator("[data-lead]").nth(10).tap(); await expect(page.locator(".dcmd")).toBeVisible(); await fits("the deck"); expect(await page.evaluate(() => deckInfo(DK).total)).toBe(100);
+  await page.tap('[data-dtab="stats"]'); await expect(page.locator(".dstrong")).toBeVisible(); await expect(page.locator(".dcmd")).toBeHidden(); await fits("its strength");
+  await page.tap("#dkBack"); await expect(page.locator("[data-lead]")).toHaveCount(14); expect(Math.abs((await page.evaluate(() => $("deckView").scrollTop)) - y)).toBeLessThan(80);
+});

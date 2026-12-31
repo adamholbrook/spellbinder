@@ -105,7 +105,12 @@ function deckTips(d, I, rec) {
       "land"
     );
   if (full && I.lands)
-    for (const a of colourAsks(d, I)) {
+    for (const a of sz === 100
+      ? colourAsks(d, I) // one of everything in up to five colours is never smooth: only the worst of it is worth saying
+          .sort((x, y) => x.p - y.p)
+          .slice(0, 1)
+          .filter(x => x.p < 0.6)
+      : colourAsks(d, I)) {
       if (a.p >= 0.8) continue;
       const col = CNAME[a.k].toLowerCase();
       say(
@@ -116,6 +121,44 @@ function deckTips(d, I, rec) {
         "land"
       );
     }
+  if (sz === 100 && !box) {
+    const led = leadersOf(d),
+      who = led.map(o => o.name.split(",")[0].split(" // ")[0]).join(" and "),
+      name = l =>
+        `${l
+          .slice(0, 3)
+          .map(r => r.name.split(" // ")[0])
+          .join(", ")}${l.length > 3 ? ` and ${l.length - 3} more` : ""}`,
+      off = led.length ? I.rows.filter(r => r.c && !within(r.c, d.cols)) : [],
+      banned = I.rows.filter(r => r.c?.cx);
+    if (!led.length)
+      say(
+        190,
+        "It has no commander yet. Pick a legendary creature to lead it: its colours decide what else can go in."
+      );
+    if (off.length)
+      say(
+        72,
+        `${n(off.length)} outside ${who}'s colours: ${name(off)}. In Commander every mana symbol on a card counts, even in its text, so ${off.length === 1 ? "it isn't" : "they aren't"} allowed.`
+      );
+    if (banned.length)
+      say(
+        48,
+        `Not allowed in Commander: ${name(banned)}. Check your group's happy before you play ${banned.length === 1 ? "it" : "them"}.`
+      );
+    if (I.ramp < 8)
+      say(
+        30 + 5 * (8 - I.ramp),
+        `${n(I.ramp)} that get you extra mana. Commander decks are full of big spells, so 8–12 helps you cast them on time.`,
+        "swap"
+      );
+    if (I.draw < 8)
+      say(
+        28 + 5 * (8 - I.draw),
+        `${n(I.draw)} that draw you more. Games are long, so 8–12 stops you running out of things to do.`,
+        "swap"
+      );
+  }
   if (I.rem < rem[0])
     say(
       32 + 8 * (rem[0] - I.rem),
