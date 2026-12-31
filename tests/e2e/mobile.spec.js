@@ -657,6 +657,7 @@ test("Keywords on a phone: the three tabs and Close fit on one line, and it's ea
 });
 
 test("a huge set only ever holds the cards near the screen, and none go missing (an iPhone runs out of memory and stops the page)", async ({ page }) => {
+  test.setTimeout(90000); // scrolls all 900
   const cards = Array.from({ length: 900 }, (_, i) => sfCard({ name: "Moogle " + i, set: "fin", set_name: "Final Fantasy", num: i + 1, eur: 900 - i, img: `https://cards.scryfall.io/normal/front/a/1/${i}.jpg`, ...(i % 7 ? {} : { frame_effects: ["extendedart"], border_color: "borderless" }) }));
   await world(page, { scryfall: new FakeScryfall({ cards, sets: [{ code: "fin", name: "Final Fantasy", size: 900 }] }) }); await openApp(page, { items: [item(cards[0])] });
   await page.evaluate(() => { lsSet("spellbinder.setSort", "hi"); openSet("fin", "Final Fantasy"); }); await expect(page.locator("#sdCount")).toContainText("1 of 900 printings"); await expect(page.locator("#sdCount")).not.toContainText("loading", { timeout: 15000 });
@@ -674,7 +675,7 @@ test("a huge set only ever holds the cards near the screen, and none go missing 
   const was = await mid(); await page.evaluate(() => { const b = $("setView").getBoundingClientRect(); [...document.querySelectorAll(".sgrid button")].find(x => x.getBoundingClientRect().top >= b.top).click(); });
   await expect(page.locator("#editDlg")).toBeVisible(); await page.evaluate(() => $("editDlg").close()); await page.waitForTimeout(150); expect(await mid()).toEqual(was);
   /* straight back to the top, then a card from the far end by name */
-  await v.evaluate(e => (e.scrollTop = 0)); await expect(page.locator(".sgrid button").first()).toContainText("Moogle 0"); await page.locator(".sgrid button").first().click(); await expect(page.locator("#eTitle")).toHaveText("Moogle 0"); await page.evaluate(() => $("editDlg").close());
+  await v.evaluate(e => (e.scrollTop = 0)); await expect(page.locator(".sgrid button").first()).toContainText("Moogle 0"); await page.locator(".sgrid button").first().click(); await expect(page.locator("#eTitle")).toHaveText("Moogle 0"); await page.evaluate(() => $("editDlg").close()); await page.waitForTimeout(150); // closing redraws the list, search box and all
   await page.fill("#sdQ", "moogle 88"); await expect(page.locator(".sgrid button")).toHaveCount(11); await page.locator('[data-sh="have"]').tap(); await expect(page.locator(".sgrid button")).toHaveCount(0);
 });
 

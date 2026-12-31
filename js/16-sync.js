@@ -1,5 +1,7 @@
 /* Syncing with your account.
    Plain scripts loaded in order by index.html (no build step); they share one global scope. */
+let syncTries = 0,
+  syncAgain = 0;
 /* Send queued changes, then take the account's copy as the truth */
 function sync() {
   if (!db || !user) return syncing;
@@ -55,11 +57,18 @@ function sync() {
       render();
       if (S.history.length)
         ok(await db.from("history").upsert(S.history.slice(-1).map(h => ({ user_id: id, d: h.d, v: h.v }))));
+      syncTries = 0;
       status("Synced at " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }));
     } catch (e) {
-      status("Not synced: " + (e.message || "connection problem") + ". Changes are kept here and will retry.");
+      const expired = /jwt/i.test(e.message || "") || /^PGRST30/.test(e.code || "");
+      status(
+        `Not synced: ${expired ? "your sign-in is still being renewed" : e.message || "connection problem"}. Changes are kept here and will retry.`
+      );
       persist();
-      if (!$("authDlg").open && !offline()) toast("Couldn't sync. Open your account for details.");
+      /* try again by itself a few times before saying anything: just after waking up, the signal is often seconds away */
+      clearTimeout(syncAgain);
+      if (navigator.onLine !== false && syncTries++ < 3) syncAgain = setTimeout(sync, syncTries * 5000);
+      else if (!$("authDlg").open && !offline()) toast("Couldn't sync. Open your account for details.");
     }
   }));
 }

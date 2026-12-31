@@ -136,7 +136,7 @@ function sendOutbox(headers) {
       if (!w) break;
       let r;
       try {
-        r = await net(`${CFG.url}/rest/v1/games?${w.q}`, {
+        r = await netAs(`${CFG.url}/rest/v1/games?${w.q}`, {
           method: w.m,
           headers: {
             apikey: h.get("apikey") || CFG.key,
@@ -160,6 +160,27 @@ function sendOutbox(headers) {
     if (n) toast("Back online: your changes are saved to your account.");
     return true;
   })().finally(() => (sending = null)));
+}
+/* A request to your account's tables. A phone that's been asleep can wake with a sign-in that ran out and no signal yet
+   to renew it, which leaves the expired one in use (see supaFetch). So when the account says no, renew it for real and
+   ask once more, rather than sending the same dead sign-in again. */
+let renewing = null;
+const renew = () =>
+  (renewing ||= db.auth
+    .refreshSession()
+    .then(
+      r => (!NET.stale && r.data?.session?.access_token) || "",
+      () => ""
+    )
+    .finally(() => (renewing = null)));
+async function netAs(url, init = {}, ms) {
+  const r = await net(url, init, ms);
+  if (r.status !== 401 || !me_()) return r;
+  const t = await renew(),
+    h = new Headers(init.headers);
+  if (!t || h.get("Authorization") === "Bearer " + t) return r;
+  h.set("Authorization", "Bearer " + t);
+  return net(url, { ...init, headers: h }, ms);
 }
 /* the sign-in Supabase has stored on this device */
 function storedSession() {
@@ -195,7 +216,7 @@ async function supaFetch(input, init = {}) {
     }
   }
   const t = url.pathname.match(/\/rest\/v1\/(\w+)$/)?.[1];
-  if (!t) return net(url.href, init, 20000);
+  if (!t) return url.pathname.includes("/rest/") ? netAs(url.href, init, 20000) : net(url.href, init, 20000);
   const who = (url.searchParams.get("user_id") || "").replace(/^eq\./, ""),
     uid = me_();
   if (t === "games" && m !== "GET" && uid) {
@@ -209,7 +230,7 @@ async function supaFetch(input, init = {}) {
       keep = () => dEdit("rows/" + uid, rows => applyWrite(rows, w));
     if (await sendOutbox(init.headers))
       try {
-        const r = await net(url.href, init);
+        const r = await netAs(url.href, init);
         if (!(r.status === 401 && NET.stale)) {
           if (r.ok) keep();
           return r;
@@ -227,7 +248,7 @@ async function supaFetch(input, init = {}) {
   if (m === "GET" && copy && uid) {
     if (t !== "games" || who !== uid || (await sendOutbox(init.headers)))
       try {
-        const r = await net(url.href, init);
+        const r = await netAs(url.href, init);
         if (!(r.status === 401 && NET.stale)) {
           const from = +url.searchParams.get("offset") || 0;
           if (r.ok && t !== "games")
@@ -256,7 +277,7 @@ async function supaFetch(input, init = {}) {
     );
   }
   try {
-    return await net(url.href, init, 20000);
+    return await netAs(url.href, init, 20000);
   } catch (e) {
     return offlineReply();
   }

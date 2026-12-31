@@ -292,3 +292,24 @@ test("the app is installable, and says how: a prompt on Android, steps on iPhone
   await expect(p.locator("#instBtn")).toBeVisible();  // and it's still in the footer
   await ctx.close();
 });
+
+test("waking up with a sign-in that ran out and no signal yet: syncing renews it instead of reusing the dead one", async ({ page }) => {
+  const sb = new FakeSupabase(); await world(page, { supabase: sb }); await openApp(page, { items: [] }); await signIn(page);
+  await page.waitForFunction(() => /^Synced at/.test(syncState));
+  /* the account refuses everything but a renewed sign-in; the first attempts to renew never get through */
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url"), fresh = `${b64({ alg: "HS256" })}.${b64({ sub: "u-me", exp: 2e9, renewed: 1 })}.sig`; let signal = false, refused = 0;
+  await page.route("https://fake.supabase.co/**", async route => {
+    const q = route.request(), url = q.url(), headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+    if (q.method() === "OPTIONS") return route.fallback();
+    if (url.includes("grant_type=refresh_token")) return signal ? route.fulfill({ headers, json: { access_token: fresh, refresh_token: "r2", expires_in: 3600, expires_at: 2e9, token_type: "bearer", user: sb.user } }) : route.abort();
+    if (url.includes("/rest/") && q.headers().authorization !== "Bearer " + fresh) { refused++; return route.fulfill({ status: 401, headers, json: { code: "PGRST303", message: "JWT expired" } }); }
+    return route.fallback();
+  });
+  await page.evaluate(async it => { await db.auth.refreshSession(); S.items.push(it); queue(it.id, "put"); persist(); sync(); }, item(sfCard({ name: "Added While Asleep" })));
+  await page.waitForFunction(() => /^Not synced/.test(syncState)); expect(refused).toBeGreaterThan(0);
+  expect(await page.evaluate(() => syncState)).toBe("Not synced: your sign-in is still being renewed. Changes are kept here and will retry.");
+  expect(await page.evaluate(() => S.items.length)).toBe(1);
+  /* signal's back: nobody presses anything */
+  signal = true; await page.waitForFunction(() => /^Synced at/.test(syncState), null, { timeout: 15000 });
+  expect(sb.T.cards.map(c => c.data.card.name)).toEqual(["Added While Asleep"]); expect(await page.evaluate(() => !!user)).toBe(true);
+});
