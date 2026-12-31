@@ -30,3 +30,18 @@ if (missing.length)
         .join("\n") +
       "\n\nEach one needs a line in `js/02-keywords.js`. This note updates itself every week, and closes once they're all there."
   );
+/* and has Wizards changed the Game Changers, the cards that set a Commander deck's level? */
+const cmd = readFileSync(new URL("../js/08-commander.js", import.meta.url), "utf8"),
+  ours = vm.runInNewContext(cmd.slice(cmd.indexOf("const FASTMANA"), cmd.indexOf("const isGC")) + "\n;[...GAMECH]"),
+  r = await fetch("https://api.scryfall.com/cards/search?unique=cards&q=" + encodeURIComponent("is:gamechanger game:paper"), {
+    headers: { "User-Agent": "Spellbinder/1.0 (github.com/adamholbrook/spellbinder)", Accept: "application/json" },
+  });
+if (!r.ok) throw new Error(`Scryfall said ${r.status} for the Game Changers`);
+const now = (await r.json()).data.map(c => c.name.split(" // ")[0].toLowerCase());
+if (now.length < 30) throw new Error("That doesn't look like the Game Changers list");
+const added = now.filter(n => !ours.includes(n)),
+  gone = ours.filter(n => !now.includes(n));
+if (added.length || gone.length)
+  console.log(
+    `\nThe Commander Game Changers list has changed.${added.length ? `\n\nAdd: ${added.join(", ")}` : ""}${gone.length ? `\n\nTake off: ${gone.join(", ")}` : ""}\n\nThe list is \`GAMECH\` in \`js/08-commander.js\`; fast mana goes in \`FASTMANA\`.`
+  );

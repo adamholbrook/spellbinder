@@ -5,7 +5,7 @@ let DKPAGE = "", // "ideas" or "ai": a page of its own in the Decks window
   IDSRC = "own", // whose cards the ideas use: "own", "both" or "wish". Always starts at "own", whatever the builder was last set to
   DKSWAP = "", // "on" while choosing a card to swap, then that card's name
   DKUNDO = null, // {id, cards, side, text}: the last tap's change, so it can be taken back
-  AIQ = { want: "", cols: [], size: 60, play: "bal", answer: "" };
+  AIQ = { want: "", cols: [], size: 60, play: "bal", answer: "", lvl: 2, lead: "" }; // lvl and lead: only for Commander
 const backTo = () => (DK && DKPAGE === "ideas" ? "‹ Ideas" : "‹ Decks");
 
 /* ---------- The ways in ---------- */
@@ -183,25 +183,47 @@ function ideaHtml(o, i) {
 }
 
 /* ---------- Your own AI ---------- */
+/* the commander you chose, if it's a Commander deck and you still have it */
+const aiLead = () => (AIQ.size === 100 && AIQ.lead && pool().get(fname(AIQ.lead))?.it.card) || null;
+const aiMessage = () =>
+  aiText(AIQ.want, aiLead() ? [] : AIQ.cols, AIQ.size, AIQ.play, { lead: aiLead(), level: AIQ.lvl });
 function drawAI() {
-  const v = $("deckView");
+  const v = $("deckView"),
+    cmd = AIQ.size === 100,
+    lead = aiLead(),
+    leads = cmd
+      ? [...pool().values()]
+          .filter(x => canLead(x.it.card) && !x.it.card.cx)
+          .map(x => x.name)
+          .sort((a, b) => a.localeCompare(b))
+      : [];
   patch(
     v,
     `<div class="aisteps">
     <p class="meta" style="margin:0">Your AI doesn't know what you own. This writes it a message with your cards, what each one does and what you're after. Chat with it for as long as you like, then bring the deck back here.</p>
     <div class="aiload" id="aiLoad" data-own><b role="status"></b><div class="idbar" role="progressbar" aria-label="Reading your cards" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="meta"></span></div>
     <section class="dbuild"><h3><span class="stepn">1</span> Say what you're after</h3>
-      <textarea id="aiWant" rows="2" maxlength="600" aria-label="What you're after" placeholder="A quick black vampire deck. Leave it blank for a few ideas.">${esc(AIQ.want)}</textarea>
-      <div><div class="meta" style="margin-bottom:6px">Send only these colours (all off sends everything)</div><div class="pips">${COLKEY.split(
-        ""
-      )
-        .map(
-          c =>
-            `<button type="button" class="pip ${c}" data-aic="${c}" data-key="${c}" aria-pressed="${AIQ.cols.includes(c)}" title="${CNAME[c]}">${c}</button>`
-        )
-        .join("")}</div></div>
-      <div><div class="meta" style="margin-bottom:6px">How do you want to play?</div>${playsHtml(AIQ.play, "aiplay")}</div>
-      <div class="seg" role="group" aria-label="Deck size">${[60, 40, 100].map(k => `<button type="button" data-aisize="${k}" data-key="${k}" aria-pressed="${k === AIQ.size}">${k === 100 ? "Commander" : k + " cards"}</button>`).join("")}</div></section>
+      <div class="seg" role="group" aria-label="Deck size">${[60, 40, 100].map(k => `<button type="button" data-aisize="${k}" data-key="${k}" aria-pressed="${k === AIQ.size}">${k === 100 ? "Commander" : k + " cards"}</button>`).join("")}</div>
+      ${
+        cmd
+          ? `<label>Who leads it?<select id="aiLead"><option value="">Not sure, let it suggest some</option>${leads.map(n => `<option value="${esc(n)}"${n === AIQ.lead ? " selected" : ""}>${esc(n.split(" // ")[0])}</option>`).join("")}</select></label>`
+          : ""
+      }
+      <textarea id="aiWant" rows="2" maxlength="600" aria-label="What you're after" placeholder="${cmd ? (lead ? "Anything you'd like it to do. Leave it blank for the best it can manage." : "Something with dragons. Leave it blank for a few ideas.") : "A quick black vampire deck. Leave it blank for a few ideas."}">${esc(AIQ.want)}</textarea>
+      ${
+        lead
+          ? `<p class="meta" style="margin:0">It'll only be sent cards that can go in ${esc(AIQ.lead.split(" // ")[0].split(",")[0])}'s deck.</p>`
+          : `<div><div class="meta" style="margin-bottom:6px">Send only these colours (all off sends everything)</div><div class="pips">${COLKEY.split(
+              ""
+            )
+              .map(
+                c =>
+                  `<button type="button" class="pip ${c}" data-aic="${c}" data-key="${c}" aria-pressed="${AIQ.cols.includes(c)}" title="${CNAME[c]}">${c}</button>`
+              )
+              .join("")}</div></div>`
+      }
+      ${cmd ? `<div><div class="meta" style="margin-bottom:6px">How strong should it be?</div>${lvlsHtml(AIQ.lvl, "ailvl")}</div>` : ""}
+      <div><div class="meta" style="margin-bottom:6px">How do you want to play?</div>${playsHtml(AIQ.play, "aiplay")}</div></section>
     <section class="dbuild"><h3><span class="stepn">2</span> Take it to your AI</h3>
       <div class="row"><button type="button" class="primary" id="aiCopy" disabled>Copy the message</button><button type="button" id="aiFile" disabled>${canShareFile() ? "Send it as a file" : "Save it as a file"}</button></div>
       <p class="meta" style="margin:0">Paste it into a new chat in Gemini, ChatGPT or Claude. If it says that's too long, use the file and attach that instead, or pick a colour or two above.</p></section>
@@ -210,6 +232,11 @@ function drawAI() {
       <div class="row"><button type="button" class="primary" id="aiGo">Make the deck</button><span class="meta" id="aiMsg" data-own role="status"></span></div></section></div>`
   );
   $("aiWant").oninput = e => (AIQ.want = e.target.value);
+  if ($("aiLead"))
+    $("aiLead").onchange = e => {
+      AIQ.lead = e.target.value;
+      drawAI();
+    };
   $("aiBack").oninput = e => (AIQ.answer = e.target.value);
   $("aiCopy").onclick = copyAI;
   $("aiFile").onclick = fileAI;
@@ -231,7 +258,7 @@ const canShareFile = () => {
    chosen now. So nothing you change starts it again, and picking a colour or two gets you there sooner. */
 let aiBusy = false,
   aiFail = false;
-const aiNow = () => aiCards(AIQ.cols).map(x => x.it.card);
+const aiNow = () => aiCards(aiLead() ? [] : AIQ.cols, aiLead()).map(x => x.it.card);
 async function readyAI() {
   if (aiBusy) return drawReady();
   aiBusy = true;
@@ -267,7 +294,7 @@ function drawReady() {
     : aiFail
       ? `${offline() ? "You're offline" : "Scryfall isn't answering"}, so some cards have a short description instead of their full text.`
       : all.length
-        ? `About ${Math.max(1, Math.round(aiText("", AIQ.cols, AIQ.size).length / 1000)).toLocaleString("en-GB")},000 characters to send.`
+        ? `About ${Math.max(1, Math.round(aiMessage().length / 1000)).toLocaleString("en-GB")},000 characters to send.`
         : "Pick another, or turn them all off to send everything.";
   const bar = box.querySelector(".idbar");
   bar.setAttribute("aria-valuenow", busy ? pc : 100);
@@ -277,7 +304,7 @@ function drawReady() {
   else if (/^Getting/.test($("aiCopy").textContent)) $("aiCopy").textContent = "Copy the message";
 }
 async function copyAI() {
-  const t = aiText(AIQ.want, AIQ.cols, AIQ.size, AIQ.play),
+  const t = aiMessage(),
     b = $("aiCopy");
   let ok_ = false;
   try {
@@ -301,7 +328,7 @@ async function copyAI() {
   toast("Copied. Paste it into a new chat with your AI.");
 }
 async function fileAI() {
-  const t = aiText(AIQ.want, AIQ.cols, AIQ.size, AIQ.play),
+  const t = aiMessage(),
     nm = "my-magic-cards.txt";
   if (!canShareFile()) return download(nm, t, "text/plain");
   try {
@@ -315,6 +342,11 @@ async function backFromAI() {
     b = $("aiGo");
   if (!AIQ.answer.trim()) return msg("Paste its answer first.");
   const { name, list } = readAnswer(AIQ.answer);
+  /* it knew who was in charge, even if it didn't say so in the list */
+  if (list.length && aiLead() && list[0] !== "Commander") {
+    const rest = list.filter(l => fname(l.replace(/^\d+ /, "")) !== fname(AIQ.lead));
+    list.splice(0, list.length, "Commander", "1 " + AIQ.lead, "Deck", ...rest);
+  }
   if (!list.length)
     return msg(
       "I couldn't find a list of cards in that. Ask it for the full list, one card per line with the number first."

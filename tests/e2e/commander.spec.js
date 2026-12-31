@@ -91,10 +91,10 @@ test("a blank one: add a legend, make it the commander, and the deck takes its c
 
 test("how strong is it: Wizards' levels, with the cards that make people groan named", async ({ page }) => {
   await start(page);
-  const at = l => page.evaluate(l => { const c = o => ({ name: o.n, why: "", c: { rv: ROLE_V, type: "Sorcery", job: o.j || "Spell", ...(o.gc ? { gc: 1 } : {}), ...(o.pw ? { pw: [o.pw] } : {}) } }); const s = strengthOf({ rows: l.map(c) }); return s.level; }, l);
-  const gc = n => Array.from({ length: n }, (_, i) => ({ n: "Big " + i, gc: 1 }));
+  const at = l => page.evaluate(l => { const c = o => ({ name: o.n, why: "", c: { rv: ROLE_V, type: "Sorcery", job: o.j || "Spell", ...(o.pw ? { pw: [o.pw] } : {}) } }); const s = strengthOf({ rows: l.map(o => ({ ...c(o), c: { ...c(o).c, name: o.n } })) }); return s.level; }, l);
+  const gc = n => ["Farewell", "Rhystic Study", "Demonic Tutor", "Cyclonic Rift", "Smothering Tithe", "The One Ring", "Entomb"].slice(0, n).map(n => ({ n }));
   expect(await at([{ n: "Bear" }])).toBe(2); expect(await at(gc(1))).toBe(3); expect(await at(gc(3))).toBe(3); expect(await at(gc(4))).toBe(4); expect(await at(gc(7))).toBe(5);
-  expect(await at([{ n: "Mana Vault", gc: 1 }])).toBe(4); // fast mana isn't allowed at 3
+  expect(await at([{ n: "Mana Vault" }])).toBe(4); // fast mana isn't allowed at 3
   expect(await at([{ n: "Armageddon", pw: "lands" }])).toBe(5); expect(await at([{ n: "Turn", pw: "turn" }])).toBe(2); expect(await at([1, 2].map(i => ({ n: "Turn " + i, pw: "turn" })))).toBe(4);
   /* read from real wording */
   const read = await page.evaluate(() => Object.fromEntries(Object.entries({
@@ -103,8 +103,8 @@ test("how strong is it: Wizards' levels, with the cards that make people groan n
   expect(read).toMatchObject({ farewell: [[], true], cultivate: [[], false], tutor: [["tutor"], false], ruin: [["lands"], false], again: [["turn"], false], titan: [["huge"], false] }); expect(read.bomb[0]).toEqual([]);
   /* on the deck itself */
   await leaders(page); await page.locator("[data-lead]").first().click(); await expect(page.locator(".dstrong")).toContainText("Level 2 of 5: Battlecruiser");
-  await page.evaluate(() => { const c = { ...own()[2].card, id: "x1", name: "Clear Out", type: "Sorcery", job: "Board wipe: clears the creatures" }, g = { ...c, id: "x2", name: "Greedy Study", job: "Spell", gc: 1 }; for (const x of [c, g]) { DCARD.set(x.id, x); DK.cards.push({ name: x.name, cid: x.id, n: 1, why: "" }); } drawKeep(); });
-  await expect(page.locator(".dstrong")).toContainText("Level 3 of 5: Clash"); await expect(page.locator(".dstrong")).toContainText("1 Game Changer Greedy Study"); await expect(page.locator(".dstrong")).toContainText("1 board wipe Clear Out"); await axe(page);
+  await page.evaluate(() => { const c = { ...own()[2].card, id: "x1", name: "Clear Out", type: "Sorcery", job: "Board wipe: clears the creatures" }, g = { ...c, id: "x2", name: "Rhystic Study", job: "Spell" }; for (const x of [c, g]) { DCARD.set(x.id, x); DK.cards.push({ name: x.name, cid: x.id, n: 1, why: "" }); } drawKeep(); });
+  await expect(page.locator(".dstrong")).toContainText("Level 3 of 5: Clash"); await expect(page.locator(".dstrong")).toContainText("1 Game Changer Rhystic Study"); await expect(page.locator(".dstrong")).toContainText("1 board wipe Clear Out"); await axe(page);
 });
 
 test("an imported or AI-made Commander deck gets its commander's full colours", async ({ page }) => {
@@ -135,4 +135,28 @@ test("opened before your cards have been read: a loading bar, never \"no legends
   /* back again: it carries on from there and draws itself, nobody presses anything */
   gate = 99; await page.click("[data-cmdread]"); await expect(bar).toContainText("of 226"); await expect(page.locator("[data-lead]")).toContainText("Enough for a full deck", { timeout: 15000 });
   await expect(page.locator(".cmdask")).toHaveCount(0); expect(await page.evaluate(() => S.items.every(i => i.card.rv === ROLE_V))).toBe(true);
+});
+
+test("how strong should it be: relaxed leaves the big guns out, stepping up puts them in, and it says if you haven't any", async ({ page }) => {
+  const guns = ["Demonic Tutor", "Necropotence", "Entomb", "Jeska's Will"].map(name => sfCard({ name, type: "Sorcery", colors: ["B"], cmc: 2, cost: "{1}{B}", rarity: "rare", oracle: "Search your library for a card, put it into your hand, then shuffle." })), vault = sfCard({ name: "Mana Vault", type: "Artifact", colors: [], cmc: 1, cost: "{1}", rarity: "rare", oracle: "{T}: Add {C}{C}{C}." }),
+    wipes = many(4, i => ({ name: `Clear Out ${i}`, type: "Sorcery", colors: ["B"], cmc: 4, cost: "{2}{B}{B}", rarity: "mythic", oracle: "Destroy all creatures." }));
+  await start(page, [...cards(), ...guns, vault, ...wipes]); await leaders(page); await expect(page.locator("[data-lead]").first()).toBeVisible();
+  const build = async k => { await page.click(`[data-lvl="${k}"]`); await page.locator("[data-lead]", { hasText: "Vito" }).click(); const s = await page.evaluate(() => { const s = strengthOf(deckInfo(DK)); return { level: s.level, gc: s.gc.length, fast: s.fast.length, wipes: s.wipes.length, total: deckInfo(DK).total }; }); await page.click("#dkBack"); return s; };
+  await expect(page.locator('[data-lvl="2"]')).toHaveAttribute("aria-pressed", "true"); let s = await build(2); expect(s).toMatchObject({ level: 2, gc: 0, total: 100 }); expect(s.wipes).toBeLessThanOrEqual(2);
+  s = await build(3); expect(s).toMatchObject({ level: 3, gc: 3, fast: 0, total: 100 }); await expect(page.locator(".cmdlvl")).toContainText("You have 5"); await axe(page);
+  s = await build(4); expect(s).toMatchObject({ level: 4, gc: 5, fast: 1 });
+  await page.evaluate(() => { S.items = S.items.filter(i => !isGC(i.card)); drawIdeas(); }); await expect(page.locator(".cmdlvl")).toContainText("You don't have any, so whatever you build will still count as level 2");
+});
+
+test("Ask your AI for a Commander deck: who leads, how strong, only cards that fit, and the answer comes back led by them", async ({ page }) => {
+  await start(page, [...cards(), sfCard({ name: "Farewell", type: "Sorcery", colors: ["W"], cmc: 6, oracle: "Exile all creatures." }), sfCard({ name: "Entomb", type: "Instant", colors: ["B"], cmc: 1, oracle: "Search your library for a card." })]);
+  await page.click('[data-dpage="ai"]'); await expect(page.locator("#aiLead")).toHaveCount(0); await expect(page.locator("[data-ailvl]")).toHaveCount(0);
+  await page.click('[data-aisize="100"]'); const msg = () => page.evaluate(() => aiMessage());
+  expect(await msg()).toContain("Suggest three commanders"); expect(await msg()).toContain("1 Farewell".replace("1", "2")); await expect(page.locator("[data-aic]")).toHaveCount(5);
+  await page.selectOption("#aiLead", "Vito, Bat Lord"); await page.click('[data-ailvl="3"]'); await expect(page.locator("[data-aic]")).toHaveCount(0); await axe(page);
+  const m = await msg(); expect(m).toContain("The commander is Vito, Bat Lord"); expect(m).toContain("bracket 3, Clash"); expect(m).toContain("Commander: Vito, Bat Lord"); expect(m).toMatch(/Entomb \|.*Game Changer/); expect(m).not.toContain("Farewell |"); expect(m).not.toContain("Sneaky Rogue");
+  /* it forgot to say who leads: the app remembers */
+  await page.fill("#aiBack", "```\nDeck: Bat Night\n1 Vito, Bat Lord\n1 Blood Bat 1\n1 Ogre 2\n1 Murder 3\n1 Lore 1\n30 Swamp\n```"); await page.click("#aiGo"); await expect(page.locator(".dcmd")).toContainText("Vito, Bat Lord"); expect(await deck(page)).toMatchObject({ size: 100, name: "Bat Night", cols: ["B", "R"] });
+  await page.click("#dkBack"); // 60 cards is as it was
+  await page.evaluate(() => openDeckPage("ai")); await page.click('[data-aisize="60"]'); await expect(page.locator("#aiLead")).toHaveCount(0); expect(await msg()).not.toContain("How strong it should be");
 });

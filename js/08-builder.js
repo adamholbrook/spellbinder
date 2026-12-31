@@ -763,10 +763,12 @@ async function fetchTexts(cards) {
   (j.data || []).forEach(noteText);
   for (const c of cards) if (!RTXT.has(c.id)) RTXT.set(c.id, c.job || ""); // Scryfall doesn't know it: don't ask again
 }
-const aiCards = cols =>
+/* with a commander chosen, only what could go in its deck is worth sending */
+const aiCards = (cols, lead) =>
   [...pool().values()]
     .filter(
       x =>
+        (!lead || within(x.it.card, [...ciOf(lead)])) &&
         !notDeck(x.it.card) &&
         !isBasic(x.it.card) &&
         (!cols.length ||
@@ -775,12 +777,14 @@ const aiCards = cols =>
             : fits(x.it.card, cols)))
     )
     .sort((a, b) => a.name.localeCompare(b.name));
-function aiText(want, cols, size, play = "bal") {
-  const l = aiCards(cols),
+function aiText(want, cols, size, play = "bal", { lead = null, level = 2 } = {}) {
+  const cmd = size === 100,
+    who = cmd && lead ? lead.name.split(" // ")[0] : "",
+    l = aiCards(cols, cmd ? lead : null),
     land = aimOf(size).land;
   return `I play casual Magic: The Gathering at home with friends (no format, no banned list). Help me build a deck from cards I already own. They're all listed below.
 
-What I want: ${want.trim() || "I'm not sure yet. Suggest three different decks my cards could make, say what's fun about each, and ask me which one I'd like."}${PLAYS[play].ai ? "\n\nHow I want it to play: " + PLAYS[play].ai : ""}
+What I want: ${want.trim() || (who ? `The best deck you can build around ${who}. Tell me what it's trying to do.` : cmd ? "I'm not sure yet. Suggest three commanders from my list that my cards would suit, say what's fun about each, and ask me which one I'd like." : "I'm not sure yet. Suggest three different decks my cards could make, say what's fun about each, and ask me which one I'd like.")}${cmd ? `${who ? `\n\nThe commander is ${who}. Build around what it does.` : ""}\n\nHow strong it should be: ${LVLS[level].ai} Cards marked "Game Changer" in my list are the official ones; go by that, not by memory. If my cards can't reach that level, say so.` : ""}${PLAYS[play].ai ? "\n\nHow I want it to play: " + PLAYS[play].ai : ""}
 
 How to help:
 - Only use cards from my list, and never more copies than the number in front of each. Basic lands are free: use as many as you need.
@@ -788,7 +792,7 @@ How to help:
 - It also says how rare each card is. Lean towards my rares and mythics where they suit the deck, since they're usually the stronger cards, and don't fill up on weak commons while a better card sits in my list. If you leave out one that looks like an obvious fit, tell me why.
 ${
   size === 100
-    ? `- It's for Commander: exactly 100 cards including the commander, with about ${land} lands. One copy of each card except basic lands. The commander is a legendary creature from my list, and every card has to fit its colour identity (every mana symbol in its cost or text).`
+    ? `- It's for Commander: exactly 100 cards including the commander, with about ${land} lands. One copy of each card except basic lands. ${who ? `Every card in my list already fits ${who}'s colours.` : "The commander is a legendary creature from my list, and every card has to fit its colour identity (every mana symbol in its cost or text)."} Include around 10 cards that make extra mana, 10 that draw cards and 8 to 10 that deal with their creatures.`
     : `- ${size} cards in total, with about ${land} lands. No more than 4 of any card except basic lands.`
 }
 - Tell me simply why you picked the main cards. If I ask for changes, make them and give me the whole list again.
@@ -796,7 +800,7 @@ ${
 
 \`\`\`
 Deck: Name of the deck
-${size === 100 ? "Commander: The Commander's Name\n1 First Card Name" : "2 First Card Name"}
+${size === 100 ? `Commander: ${who || "The Commander's Name"}\n1 First Card Name` : "2 First Card Name"}
 1 Second Card Name
 ${land} Swamp
 \`\`\`
@@ -805,7 +809,7 @@ My cards (how many I own, name, cost, type, rarity, what it does):
 ${l
   .map(
     ({ name, owned, it: { card: c } }) =>
-      `${owned} ${name} | ${c.mc ? c.mc + " | " : ""}${c.type.replace(/ — /g, " - ")}${c.pt ? " " + c.pt : ""} | ${c.rarity || "common"} | ${RTXT.get(c.id) || c.job || ""}`
+      `${owned} ${name} | ${c.mc ? c.mc + " | " : ""}${c.type.replace(/ — /g, " - ")}${c.pt ? " " + c.pt : ""} | ${c.rarity || "common"}${cmd && isGC(c) ? " | Game Changer" : ""} | ${RTXT.get(c.id) || c.job || ""}`
   )
   .join("\n")}
 `;

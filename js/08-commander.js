@@ -3,12 +3,23 @@
    Plain scripts loaded in order by index.html (no build step); they share one global scope. */
 /* What a card needs to remember for Commander, read when it's fetched (see slim) and left out when there's nothing to say.
    ci: its colour identity, every colour in its cost or its text. led: it can lead a deck. cx: not allowed in Commander.
-   gc: on Wizards' Game Changers list. pw: what makes it a card people groan at. */
+   pw: what makes it a card people groan at. */
+/* Wizards' Game Changers: the 59 cards that decide a deck's level, as announced on 14 December 2026. Kept here by name because
+   Scryfall can search for them but doesn't promise to mark them on a card; the weekly keyword check compares the two. */
 const FASTMANA = new Set(
-  "ancient tomb|chrome mox|gaea's cradle|gemstone caverns|grim monolith|lion's eye diamond|mana vault|mishra's workshop|mox amber|mox diamond|mox opal|serra's sanctum".split(
-    "|"
-  )
-); // the "Permanent Fast Mana" part of the Game Changers list, 14 December 2026
+    "ancient tomb|chrome mox|gaea's cradle|gemstone caverns|grim monolith|lion's eye diamond|mana vault|mishra's workshop|mox amber|mox diamond|mox opal|serra's sanctum".split(
+      "|"
+    )
+  ),
+  GAMECH = new Set([
+    ...FASTMANA,
+    ..."aura shards|braids, cabal minion|cyclonic rift|drannith magistrate|farewell|fierce guardianship|force of will|glacial chasm|grand arbiter augustin iv|humility|narset, parter of veils|notion thief|opposition agent|orcish bowmasters|teferi's protection|tergrid, god of fright|the tabernacle at pendrell vale|crop rotation|demonic consultation|demonic tutor|enlightened tutor|entomb|gamble|gifts ungiven|imperial seal|intuition|mystical tutor|natural order|survival of the fittest|tainted pact|vampiric tutor|worldly tutor|bolas's citadel|field of the dead|griselbrand|jeska's will|mana drain|necropotence|rhystic study|seedborn muse|smothering tithe|sylvan primordial|the one ring|ad nauseam|displacer kitten|thassa's oracle|underworld breach".split(
+      "|"
+    ),
+  ]);
+const isGC = c => GAMECH.has(fname(c.name)),
+  isFast = c => FASTMANA.has(fname(c.name)),
+  isWipe = c => /^Board wipe/.test(c.job || "");
 function cmdOf(c) {
   const type = (c.type_line || "").split(" // ")[0],
     face = c.card_faces?.[0] || {},
@@ -50,7 +61,6 @@ function cmdOf(c) {
       : {}),
     ...(led ? { led: 1 } : {}),
     ...(c.legalities && !/^(legal|restricted)$/.test(c.legalities.commander || "legal") ? { cx: 1 } : {}),
-    ...(c.game_changer ? { gc: 1 } : {}),
     ...(pw.length ? { pw } : {}),
   };
 }
@@ -160,7 +170,69 @@ function bestLeaders() {
 const SPELLS100 = 99 - 37; // what's left after the commander and the lands
 
 /* ---------- Building round them ---------- */
-function buildCmd(o, src, play = "bal") {
+/* How strong you want it, by Wizards' levels: what each allows, and how it's put to your own AI */
+const LVLS = {
+  2: {
+    n: "Relaxed",
+    d: "No Game Changers, and two board wipes at most. Fair against most shop-bought decks.",
+    gc: 0,
+    fast: 0,
+    ai: "Relaxed (Wizards' bracket 2, Battlecruiser): no Game Changers, no two-card combos, nothing that destroys everyone's lands, at most one extra-turn card and at most two board wipes. It should be fair against a shop-bought deck, and nobody should be knocked out early.",
+  },
+  3: {
+    n: "Step up",
+    d: "Up to three Game Changers, but no fast mana.",
+    gc: 3,
+    fast: 0,
+    ai: "A step up (Wizards' bracket 3, Clash): up to three Game Changers but none that are fast mana, no two-card combos, nothing that destroys everyone's lands, and at most one extra-turn card.",
+  },
+  4: {
+    n: "Strong",
+    d: "Up to six Game Changers. Warn people first.",
+    gc: 6,
+    fast: 3,
+    ai: "Strong (Wizards' bracket 4, High-Power): up to six Game Changers, at most three of them fast mana, and combos are fine. Nothing that destroys everyone's lands.",
+  },
+  5: {
+    n: "No limits",
+    d: "Everything you've got. Only for a table doing the same.",
+    gc: 99,
+    fast: 99,
+    ai: "No limits (Wizards' bracket 5, Unlimited): the strongest deck my cards can make.",
+  },
+};
+const lvlsHtml = (now, attr, more = "") =>
+  `<div class="plays"><div class="seg" role="group" aria-label="How strong should it be?">${Object.entries(LVLS)
+    .map(
+      ([k, l]) =>
+        `<button type="button" data-${attr}="${k}" data-key="${k}" aria-pressed="${+k === now}">${l.n}</button>`
+    )
+    .join("")}</div><span class="meta">${LVLS[now].d}${more}</span></div>`;
+/* the cards a level lets in: the best of each limited kind, up to its limit */
+function atLevel(l, level, lead) {
+  const L = LVLS[level],
+    left = {
+      gc: L.gc - isGC(lead),
+      fast: L.fast,
+      turn: level < 4 ? 1 : 99,
+      wipe: level < 3 ? 2 : 99,
+    },
+    take = (k, yes) => !yes || left[k] > 0;
+  return l
+    .slice()
+    .sort((a, b) => b.base - a.base)
+    .filter(f => {
+      const pw = f.c.pw || [],
+        is = { gc: isGC(f.c), fast: isFast(f.c), turn: pw.includes("turn"), wipe: isWipe(f.c) };
+      if (pw.includes("lands") && level < 5) return false;
+      if (!Object.keys(is).every(k => take(k, is[k]))) return false;
+      for (const k in is) if (is[k]) left[k]--;
+      /* asked for something stronger: the cards that make it so are what you want to see in it */
+      if (level > 2) f.base += (is.gc ? 5 : 0) + (pw.includes("tutor") ? 2 : 0);
+      return true;
+    });
+}
+function buildCmd(o, src, play = "bal", level = 2) {
   const lead = o.x.it.card,
     cols = colSort(o.cols),
     theme = o.plan.map(themeWord).join(", "),
@@ -170,7 +242,11 @@ function buildCmd(o, src, play = "bal") {
     P = [...SP.values()].filter(y => fname(y.name) !== fname(o.x.name) && !y.it.card.cx),
     landN = aimOf(100).land - (style.fast ? 2 : 0) + (style.big || style.ctl ? 1 : 0),
     { list } = pickSpells(
-      P.filter(y => !isLand(y.it.card) && within(y.it.card, cols) && safe(y.it.card)).map(y => sizeUp(y, plan)),
+      atLevel(
+        P.filter(y => !isLand(y.it.card) && within(y.it.card, cols) && safe(y.it.card)).map(y => sizeUp(y, plan)),
+        level,
+        lead
+      ),
       plan,
       100,
       style,
@@ -181,7 +257,7 @@ function buildCmd(o, src, play = "bal") {
     for (const k of c.colors) pips[k] = (pips[k] || 0) + Math.max(1, (c.mc || "").split(k).length - 1);
   /* lands that make the most of its colours first; always enough basics left for the ones that fetch them */
   const room = cols.length > 1 ? Math.round(landN * 0.6) : cols.length ? 4 : landN,
-    lands = P.filter(y => cmdLand(y.it.card, cols))
+    lands = P.filter(y => cmdLand(y.it.card, cols) && (level > 3 || !isGC(y.it.card)))
       .map(y => ({
         y,
         n: (y.it.card.pm || []).filter(k => cols.includes(k)).length || (cols.length > 1 ? cols.length - 0.5 : 0),
@@ -246,6 +322,7 @@ function setLeader(d, name) {
 let CMDW = { cols: [], plan: [] }, // what the form asked for, if that's how you got here
   CMDALL = false,
   CMDQ = "",
+  CMDLVL = 2, // how strong a deck to build; relaxed unless you say so
   LEADS = null; // {sig, list}
 const cmdSrc = () => ideaSrc();
 function drawLeaders(v, head, sig) {
@@ -273,7 +350,7 @@ function drawLeaders(v, head, sig) {
       list.length
         ? `${plural(list.length, "legendary card")} ${from === "own" ? "you own" : from === "wish" ? "on your wishlist" : "between your cards and your wishlist"} could lead a deck${list.length > 1 ? ", the ones your cards suit best first" : ""}. Pick one and I'll build round it.`
         : "A Commander deck is 100 cards, one of each, led by a legendary creature."
-    )}${left ? `<p class="cmdask"><span>${plural(left, "card")} couldn't be read just now, so this may not be quite right.</span> <button type="button" class="linkish" data-cmdread="1">Try again</button></p>` : ""}${asked ? `<p class="cmdask"><span>Only showing ${esc(asked)}.</span> <button type="button" class="linkish" data-cmdclear="1">Show them all</button></p>` : ""}${
+    )}${list.length ? `<div class="cmdlvl"><div class="meta">How strong should it be?</div>${lvlsHtml(CMDLVL, "lvl", esc(ownsGC()))}</div>` : ""}${left ? `<p class="cmdask"><span>${plural(left, "card")} couldn't be read just now, so this may not be quite right.</span> <button type="button" class="linkish" data-cmdread="1">Try again</button></p>` : ""}${asked ? `<p class="cmdask"><span>Only showing ${esc(asked)}.</span> <button type="button" class="linkish" data-cmdclear="1">Show them all</button></p>` : ""}${
       list.length > 9
         ? `<input type="search" id="cmdQ" class="cmdq" placeholder="Find a commander" aria-label="Find a commander" value="${esc(CMDQ)}" autocomplete="off">`
         : ""
@@ -303,6 +380,16 @@ function drawReading() {
   else if (box) drawIdeas();
   else if (!READ && DK?.size === 100) drawKeep(true); // its strength was waiting for this
 }
+/* why asking for more might not change anything: it takes Game Changers to get there */
+function ownsGC() {
+  if (CMDLVL < 3) return "";
+  const l = [
+    ...new Set([...sourcePool(cmdSrc()).values()].filter(x => isGC(x.it.card)).map(x => x.name.split(" // ")[0])),
+  ];
+  return l.length
+    ? ` You have ${l.length === 1 ? "one" : l.length}: ${l.slice(0, 4).join(", ")}${l.length > 4 ? "…" : ""}. ${l.length === 1 ? "It only goes" : "They only go"} in a deck of the right colours.`
+    : " You don't have any, so whatever you build will still count as level 2.";
+}
 function leaderHtml(o, i) {
   const c = o.x.it.card,
     fr = o.cols.map(k => DCOL[k]),
@@ -329,14 +416,20 @@ function leaderHtml(o, i) {
 function cmdTap(ds, d) {
   const open = o => {
     LEADS.y = $("deckView").scrollTop;
-    DK = buildCmd(o, cmdSrc(), dkForm.play);
+    DK = buildCmd(o, cmdSrc(), dkForm.play, CMDLVL);
     DK.dirty = true;
     DKSEL = "";
     drawDeck();
     $("deckView").scrollTop = 0;
   };
   if (ds.lead) LEADS?.list[+ds.lead] && open(LEADS.list[+ds.lead]);
-  else if (ds.cmdread) {
+  else if (ds.lvl) {
+    CMDLVL = +ds.lvl;
+    drawIdeas();
+  } else if (ds.ailvl) {
+    AIQ.lvl = +ds.ailvl;
+    drawAI();
+  } else if (ds.cmdread) {
     READFAIL = false;
     drawIdeas();
   } else if (ds.cmdmore) {
@@ -366,7 +459,7 @@ function askCmd(f, s) {
     from = s.own && s.wish ? "both" : s.wish ? "wish" : "own",
     src = { own: from !== "wish", wish: from !== "own", any: false },
     o = a.around && findLeaders(src).find(l => fname(l.x.name) === fname(a.around));
-  if (o) return buildCmd(o, src, f.play);
+  if (o) return buildCmd(o, src, f.play, CMDLVL);
   openLeaders({ cols: f.cols.slice(), plan: a.plan }, from);
   return null;
 }
@@ -420,8 +513,8 @@ function strengthOf(I) {
   const rows = I.rows.filter(r => r.c),
     names = f => rows.filter(f).map(r => r.name.split(" // ")[0]),
     has = k => names(r => (r.c.pw || []).includes(k)),
-    gc = names(r => r.c.gc),
-    fast = gc.filter(n => FASTMANA.has(n.toLowerCase())),
+    gc = names(r => isGC(r)),
+    fast = names(r => isFast(r)),
     lands = has("lands"),
     turns = has("turn"),
     level =
@@ -438,7 +531,7 @@ function strengthOf(I) {
     fast,
     lands,
     turns,
-    wipes: names(r => /^Board wipe/.test(r.c.job || "")),
+    wipes: names(r => isWipe(r.c)),
     huge: has("huge"),
     tutors: has("tutor").filter(n => !gc.includes(n)),
     known: rows.filter(r => r.c.rv === ROLE_V || READSKIP.has(r.c.id)).length / Math.max(1, I.rows.length),

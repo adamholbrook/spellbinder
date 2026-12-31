@@ -6583,6 +6583,11 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
   max-width: 420px;
   margin-bottom: 14px;
 }
+.cmdlvl {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
 .cmdask {
   margin: 0 0 14px;
 }
