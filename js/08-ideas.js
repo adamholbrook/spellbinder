@@ -108,7 +108,7 @@ async function drawIdeas() {
   const v = $("deckView"),
     size = dkForm.size,
     from = ideaFrom(),
-    sig = [size, from, ownSig(), from === "own" ? "" : wishes().map(i => i.card.name + i.qty)].join("|"),
+    sig = [size, from, unread(), ownSig(), from === "own" ? "" : wishes().map(i => i.card.name + i.qty)].join("|"),
     head = n =>
       `<div class="idhead"><p class="meta">${n}</p>${
         wishes().length

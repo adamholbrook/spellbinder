@@ -245,7 +245,7 @@ $("remove").onclick = () => {
   changed();
 };
 
-async function fetchCards(identifiers) {
+async function fetchCards(identifiers, each) {
   const out = [];
   for (let i = 0; i < identifiers.length; i += 75) {
     const j = await api("/cards/collection", {
@@ -254,10 +254,31 @@ async function fetchCards(identifiers) {
       body: JSON.stringify({ identifiers: identifiers.slice(i, i + 75) }),
     });
     out.push(...j.data.map(slim));
+    each?.(out.slice(-j.data.length), Math.min(identifiers.length, i + 75));
   }
   return out;
 }
-async function refresh(manual) {
+/* When the app learns to read something new from a card, everyone's saved cards are out of date until they've been fetched
+   again. READ is how far that's got ({n, of} while it's happening), so a page that depends on it can say so and wait. */
+let READ = null,
+  READFAIL = false;
+const unread = () =>
+    new Set(S.items.filter(i => i.card.rv !== ROLE_V && !READSKIP.has(i.card.id)).map(i => i.card.id)).size,
+  READSKIP = new Set(); // ones Scryfall doesn't have any more: nothing to wait for
+function readTick() {
+  if (typeof drawReading === "function") drawReading();
+}
+let refreshing = null, // the refresh under way, if there is one
+  refreshOf = null; // whose cards it's for: signing in partway through means yours still need doing
+function refresh(manual) {
+  if (refreshing && refreshOf === S) return refreshing;
+  refreshOf = S;
+  const p = Promise.resolve(refreshing)
+    .then(() => doRefresh(manual))
+    .finally(() => refreshing === p && (refreshing = null));
+  return (refreshing = p);
+}
+async function doRefresh(manual) {
   if (!S.items.length) return;
   const b = $("refresh");
   b.disabled = true;
@@ -265,16 +286,36 @@ async function refresh(manual) {
   try {
     await loadFx();
     const ids = [...new Set(S.items.map(i => i.card.id))];
-    const fresh = new Map((await fetchCards(ids.map(id => ({ id })))).map(c => [c.id, c]));
-    for (const it of S.items) if (fresh.has(it.card.id)) it.card = fresh.get(it.card.id);
+    /* out-of-date ones first, and each batch is kept as it lands, so losing signal halfway doesn't lose the lot */
+    const old = new Set(S.items.filter(i => i.card.rv !== ROLE_V).map(i => i.card.id));
+    ids.sort((a, b) => old.has(b) - old.has(a));
+    READ = { n: 0, of: old.size };
+    READFAIL = false;
+    readTick();
+    const keep = (got, n) => {
+      const m = new Map(got.map(c => [c.id, c]));
+      for (const it of S.items) if (m.has(it.card.id)) it.card = m.get(it.card.id);
+      for (const id of ids.slice(0, n))
+        if (old.has(id)) m.has(id) || S.items.some(i => i.card.id === id && i.card.rv === ROLE_V) || READSKIP.add(id);
+      if (READ) READ.n = Math.min(old.size, n);
+      readTick();
+    };
+    await fetchCards(
+      ids.map(id => ({ id })),
+      keep
+    );
     S.updated = Date.now();
     changed();
     const hits = wishes().filter(i => hit(i, calc(i))).length;
     if (hits) toast(`${hits} wishlist card${hits > 1 ? "s are" : " is"} at or below your target price`);
     else if (manual) toast("Prices refreshed");
   } catch (e) {
+    READFAIL = true;
+    persist();
     toast(e.message || "Couldn't refresh prices. Check your connection.");
   } finally {
+    READ = null;
+    readTick();
     b.disabled = false;
     b.textContent = "Refresh prices";
   }

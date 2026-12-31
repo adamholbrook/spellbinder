@@ -91,7 +91,7 @@ test("a blank one: add a legend, make it the commander, and the deck takes its c
 
 test("how strong is it: Wizards' levels, with the cards that make people groan named", async ({ page }) => {
   await start(page);
-  const at = l => page.evaluate(l => { const c = o => ({ name: o.n, why: "", c: { type: "Sorcery", job: o.j || "Spell", ...(o.gc ? { gc: 1 } : {}), ...(o.pw ? { pw: [o.pw] } : {}) } }); const s = strengthOf({ rows: l.map(c) }); return s.level; }, l);
+  const at = l => page.evaluate(l => { const c = o => ({ name: o.n, why: "", c: { rv: ROLE_V, type: "Sorcery", job: o.j || "Spell", ...(o.gc ? { gc: 1 } : {}), ...(o.pw ? { pw: [o.pw] } : {}) } }); const s = strengthOf({ rows: l.map(c) }); return s.level; }, l);
   const gc = n => Array.from({ length: n }, (_, i) => ({ n: "Big " + i, gc: 1 }));
   expect(await at([{ n: "Bear" }])).toBe(2); expect(await at(gc(1))).toBe(3); expect(await at(gc(3))).toBe(3); expect(await at(gc(4))).toBe(4); expect(await at(gc(7))).toBe(5);
   expect(await at([{ n: "Mana Vault", gc: 1 }])).toBe(4); // fast mana isn't allowed at 3
@@ -119,4 +119,20 @@ test("switching to Commander while the 60-card ideas are still loading shows com
   await start(page); await page.click('[data-dpage="ideas"]'); await page.click('[data-idsize="100"]'); await expect(page.locator("[data-lead]").first()).toBeVisible();
   await page.waitForTimeout(1500); await expect(page.locator("[data-lead]").first()).toBeVisible(); await expect(page.locator("[data-idea]")).toHaveCount(0);
   await page.click('[data-idsize="60"]'); await expect(page.locator("[data-lead]")).toHaveCount(0); await expect(page.locator(".idfoot, .idnone, .idbar").first()).toBeVisible();
+});
+
+test("opened before your cards have been read: a loading bar, never \"no legends\", then the list by itself; and a way back from a failure", async ({ page }) => {
+  const old = x => { const it = item(x); for (const k of ["syn", "ci", "led"]) delete it.card[k]; it.card.rv = 8; return it; };
+  const all = [boss(), ...many(300, i => ({ name: `Blood Bat ${i}`, type: "Creature — Bat", colors: ["B"], cmc: 1 + (i % 5), cost: "{1}{B}", oracle: "Lifelink" }))], sf = new FakeScryfall({ cards: all });
+  await world(page, { scryfall: sf });
+  let gate = 1; const waiting = []; // lets one batch of 75 through, then holds the rest
+  await page.route("https://api.scryfall.com/cards/collection", async r => { if (gate-- > 0 || r.request().method() === "OPTIONS") return r.fallback(); waiting.push(r); });
+  await openApp(page, { items: all.map(old) }); await page.click("#deckBtn"); await leaders(page);
+  const bar = page.locator("#cmdLoad"); await expect(bar).toContainText("Reading your cards… 24%"); await expect(bar).toContainText("75 of 301"); await expect(bar.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "24"); await axe(page);
+  await expect(page.locator(".idnone")).toHaveCount(0); await expect.poll(() => waiting.length).toBe(1);
+  /* the signal goes: what's been read is kept, the legend still shows, and it says so */
+  await waiting.pop().abort(); await expect(page.locator("[data-lead]")).toHaveCount(1); await expect(page.locator("[data-cmdread]")).toBeVisible(); await expect(page.locator(".cmdask")).toContainText("226 cards couldn't be read");
+  /* back again: it carries on from there and draws itself, nobody presses anything */
+  gate = 99; await page.click("[data-cmdread]"); await expect(bar).toContainText("of 226"); await expect(page.locator("[data-lead]")).toContainText("Enough for a full deck", { timeout: 15000 });
+  await expect(page.locator(".cmdask")).toHaveCount(0); expect(await page.evaluate(() => S.items.every(i => i.card.rv === ROLE_V))).toBe(true);
 });

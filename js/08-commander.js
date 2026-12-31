@@ -55,6 +55,8 @@ function cmdOf(c) {
   };
 }
 /* a card saved before that was kept: the nearest thing, from its colours, its cost and the mana it makes */
+const canLead = c =>
+  c.led || (c.rv !== ROLE_V && /\bLegendary\b/.test(c.type) && /\bCreature\b/.test(c.type.split(" // ")[0])); // not read yet: go by its type
 const ciOf = c =>
   c.ci ??
   COLKEY.split("")
@@ -106,7 +108,7 @@ function findLeaders(src, want = {}) {
   const out = [];
   for (const x of all) {
     const c = x.it.card;
-    if (!c.led) continue;
+    if (!canLead(c)) continue;
     const cols = [...ciOf(c)];
     if ((want.cols || []).some(k => !cols.includes(k))) continue;
     const mates = all.filter(y => y !== x && within(y.it.card, cols)),
@@ -247,8 +249,15 @@ let CMDW = { cols: [], plan: [] }, // what the form asked for, if that's how you
   LEADS = null; // {sig, list}
 const cmdSrc = () => ideaSrc();
 function drawLeaders(v, head, sig) {
-  const from = ideaFrom();
-  sig += JSON.stringify(CMDW);
+  const from = ideaFrom(),
+    left = unread();
+  /* never judge a collection that's still being read: say how far it's got, and draw this again when it's done */
+  if (left && !READFAIL && !offline()) {
+    patch(v, `${head("Finding who can lead a deck.")}${readingHtml()}`);
+    if (!refreshing) refresh(false);
+    return;
+  }
+  sig += JSON.stringify(CMDW) + left;
   if (LEADS?.sig !== sig) LEADS = { sig, list: findLeaders(cmdSrc(), CMDW) };
   const { list } = LEADS,
     q = CMDQ.trim().toLowerCase(),
@@ -264,7 +273,7 @@ function drawLeaders(v, head, sig) {
       list.length
         ? `${plural(list.length, "legendary card")} ${from === "own" ? "you own" : from === "wish" ? "on your wishlist" : "between your cards and your wishlist"} could lead a deck${list.length > 1 ? ", the ones your cards suit best first" : ""}. Pick one and I'll build round it.`
         : "A Commander deck is 100 cards, one of each, led by a legendary creature."
-    )}${asked ? `<p class="cmdask"><span>Only showing ${esc(asked)}.</span> <button type="button" class="linkish" data-cmdclear="1">Show them all</button></p>` : ""}${
+    )}${left ? `<p class="cmdask"><span>${plural(left, "card")} couldn't be read just now, so this may not be quite right.</span> <button type="button" class="linkish" data-cmdread="1">Try again</button></p>` : ""}${asked ? `<p class="cmdask"><span>Only showing ${esc(asked)}.</span> <button type="button" class="linkish" data-cmdclear="1">Show them all</button></p>` : ""}${
       list.length > 9
         ? `<input type="search" id="cmdQ" class="cmdq" placeholder="Find a commander" aria-label="Find a commander" value="${esc(CMDQ)}" autocomplete="off">`
         : ""
@@ -279,6 +288,20 @@ function drawLeaders(v, head, sig) {
       CMDQ = e.target.value;
       drawIdeas();
     };
+}
+function readingHtml() {
+  const of = READ?.of || unread(),
+    n = READ?.n || 0,
+    pc = of ? Math.floor((100 * n) / of) : 0;
+  return `<div class="aiload busy" id="cmdLoad"><b role="status">Reading your cards… ${pc}%</b><div class="idbar" role="progressbar" aria-label="Reading your cards" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${Math.max(3, pc)}%"></i></div><span class="meta">${n.toLocaleString("en-GB")} of ${of.toLocaleString("en-GB")} so far. It only has to do this once, then it's instant.</span></div>`;
+}
+/* called as each batch of cards lands, and once more at the end */
+function drawReading() {
+  if (!$("deckDlg").open) return;
+  const box = $("cmdLoad");
+  if (box && READ) box.outerHTML = readingHtml();
+  else if (box) drawIdeas();
+  else if (!READ && DK?.size === 100) drawKeep(true); // its strength was waiting for this
 }
 function leaderHtml(o, i) {
   const c = o.x.it.card,
@@ -313,7 +336,10 @@ function cmdTap(ds, d) {
     $("deckView").scrollTop = 0;
   };
   if (ds.lead) LEADS?.list[+ds.lead] && open(LEADS.list[+ds.lead]);
-  else if (ds.cmdmore) {
+  else if (ds.cmdread) {
+    READFAIL = false;
+    drawIdeas();
+  } else if (ds.cmdmore) {
     CMDALL = true;
     drawIdeas();
   } else if (ds.cmdclear) {
@@ -349,7 +375,7 @@ function askCmd(f, s) {
 function cmdHtml(d, I) {
   if (d.size !== 100) return "";
   const led = I.rows.filter(r => r.why === "Commander"),
-    could = I.rows.filter(r => r.c?.led && r.why !== "Commander"),
+    could = I.rows.filter(r => r.c && canLead(r.c) && r.why !== "Commander"),
     key = r => "d:" + d.cards.findIndex(c => c.name === r.name),
     pairs = led.length === 1 && led[0].c ? could.filter(r => canPair(led[0].c, r.c)) : [],
     make = l =>
@@ -415,13 +441,14 @@ function strengthOf(I) {
     wipes: names(r => /^Board wipe/.test(r.c.job || "")),
     huge: has("huge"),
     tutors: has("tutor").filter(n => !gc.includes(n)),
-    known: rows.length / Math.max(1, I.rows.length),
+    known: rows.filter(r => r.c.rv === ROLE_V || READSKIP.has(r.c.id)).length / Math.max(1, I.rows.length),
   };
 }
 function strengthHtml(d, I) {
   if (d.size !== 100 || I.total < 60) return "";
   const s = strengthOf(I);
-  if (s.known < 0.9) return ""; // still fetching its cards
+  if (s.known < 0.95)
+    return `<div class="dstrong dt-stats"><div class="meta">How strong is this?</div><p>${READFAIL || offline() ? "Some of its cards couldn't be looked up just now, so it's too soon to say." : "Still reading its cards. This fills in by itself."}</p></div>`;
   const [n, say] = BRACKETS[s.level],
     list = l => `${l.slice(0, 6).map(esc).join(", ")}${l.length > 6 ? ` and ${l.length - 6} more` : ""}`,
     row = (l, t, why) =>
