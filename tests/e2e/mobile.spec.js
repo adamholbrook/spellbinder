@@ -747,3 +747,22 @@ test("Commander on a phone: choosing one, the deck and its strength all fit, and
   expect(await page.locator(".dnums .msym").count()).toBeGreaterThan(0); for (const w of await page.locator("#deckView .msym").evaluateAll(l => l.filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect().width))) expect(w).toBeLessThan(40);
   await page.tap("#dkBack"); await expect(page.locator("[data-lead]")).toHaveCount(14); expect(Math.abs((await page.evaluate(() => $("deckView").scrollTop)) - y)).toBeLessThan(80);
 });
+
+test("a deck's status is in its ••• menu: retire it, find it under Retired decks, bring it back", async ({ page }) => {
+  await fullDeck(page);
+  await page.click("#deckBtn");
+  await page.click('[data-open="deck:1"]');
+  await page.click("#dkMore");
+  await page.click('#dkMenu [data-dstat="retired"]');
+  await expect(page.locator("#dkMenu")).toBeHidden();
+  await expect(page.locator(".dretnote")).toBeVisible();
+  await expect(page.locator('[data-dtab="improve"]')).toHaveCount(0);
+  await page.click('[data-dtab="stats"]');
+  await expect(page.locator("#dkRec")).toContainText("2 of 3 games"); // its record stays with it
+  await page.click("#dkBack");
+  await expect(page.locator("#dkRetList .nm")).toBeVisible();
+  expect(await noSideScroll(page)).toBe(true);
+  await page.click("#dkRetList [data-open]");
+  await page.click(".dretnote button");
+  await expect(page.locator('[data-dtab="improve"]')).toBeVisible();
+});

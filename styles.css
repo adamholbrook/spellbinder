@@ -6577,6 +6577,67 @@ dialog:not(#playDlg, #deckDlg, #fdDlg, #setDlg, #packDlg, #preDlg, #fishDlg, #zo
 .idok {
   color: var(--up);
 }
+/* Retired decks: still yours to look at, a step back from the ones in play */
+.dret .dimg,
+.dret .dpips {
+  opacity: 0.5;
+}
+.dwon {
+  font-size: 13px;
+}
+.dretnote #dkWon {
+  display: block;
+}
+.dretired {
+  margin-top: 26px;
+}
+.dretired summary,
+.dretsec {
+  font: 700 19px var(--disp);
+}
+.dretired summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.dretired > p {
+  margin: 2px 0 0;
+}
+.dretsec {
+  margin: 26px 0 0;
+}
+.dretnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.dstat {
+  display: grid;
+  gap: 6px;
+  padding: 8px 8px 10px;
+}
+.dmenu .dstatus {
+  display: flex;
+}
+.dmenu .dstatus button {
+  flex: 1;
+  width: auto;
+  padding: 9px 14px;
+  text-align: center;
+}
+.dmenu .dstatus [aria-pressed="true"] {
+  background: var(--accent);
+  color: #14121f;
+}
+#deckView.isret > .dt-improve {
+  display: none;
+}
 /* Commander: choosing one, the one a deck has, and how strong it is */
 .cmdq {
   width: 100%;

@@ -604,13 +604,19 @@ function deckList() {
   D.list.forEach(d => s.add(d.name));
   friendDecks().forEach(d => s.add(d.name));
   own().forEach(i => (i.tags || []).forEach(t => /deck/i.test(t) && s.add(t)));
-  return [...s].slice(0, 80);
+  /* a retired deck isn't offered for new games, unless a new one has taken its name */
+  const all_ = [...D.list, ...friendDecks()],
+    inPlay = new Set(all_.filter(d => !d.retired).map(d => deckKey(d.name))),
+    gone = new Set(all_.filter(d => d.retired && !inPlay.has(deckKey(d.name))).map(d => deckKey(d.name)));
+  return [...s].filter(n => !gone.has(deckKey(n))).slice(0, 80);
 }
 /* Mana pips for a deck: a saved deck's own colours, otherwise colour words in its name ("Mono white", "Blue / Black", "WG lifegain") */
 const MANA = { W: "#f3ecd2", U: "#4a8be8", B: "#a08aa8", R: "#ec5b45", G: "#45b066" };
 function deckCols(name) {
   if (!name) return [];
-  const d = [...D.list, ...friendDecks()].find(x => x.name.toLowerCase() === name.toLowerCase());
+  const d = [...D.list, ...friendDecks()]
+    .sort((a, b) => !!a.retired - !!b.retired)
+    .find(x => x.name.toLowerCase() === name.toLowerCase());
   if (d && d.cols.length) return d.cols;
   const out = [],
     t = name.toLowerCase(),

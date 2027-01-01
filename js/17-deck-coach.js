@@ -208,13 +208,9 @@ function deckGames(d) {
     for (const p of g.players) {
       const f = deckFor(p, g);
       if (!f || f.id !== d.id || f.by !== (user ? user.id : "")) continue;
-      const at = parseInt(String(g.id).slice(0, 8), 36),
-        day = x => new Date(x).toLocaleDateString("en-CA"),
-        /* logged that day, or in the small hours after: trust the time. Otherwise the game was dated by hand. */
-        live = at > 1.5e12 && at < 4e12 && (day(at) === g.date || day(at - 6 * 36e5) === g.date);
       const foes = g.players.filter(x => x !== p);
       out.push({
-        at: live ? at : +new Date(g.date + "T23:59:00"),
+        at: gameWhen(g),
         r: p.won ? "w" : g.players.some(x => x.won) ? "l" : "d",
         foe: foes.length === 1 && foes[0].deck ? `${pName(foes[0])}'s ${foes[0].deck}` : "",
       });
@@ -263,14 +259,21 @@ function tipsHtml(d, I) {
 /* results arrive after the deck is drawn: refresh only the tips, so nothing being typed is disturbed */
 function drawTips(d) {
   const box = $("dkTips");
-  if (box && DK === d) box.innerHTML = tipsHtml(d, deckInfo(d));
+  if (box && DK === d) box.innerHTML = d.retired ? recordHtml(d) : tipsHtml(d, deckInfo(d));
+  if ($("dkWon") && DK === d) $("dkWon").innerHTML = wonHtml(d);
   if ($("dkRec") && DK === d) $("dkRec").innerHTML = recordHtml(d);
 }
 let coachLoad = null;
+const gamesIn = () => (coachLoad = coachLoad || loadGames().finally(() => (coachLoad = null)));
+/* how a retired deck did, for weighing it up against whatever replaced it: "Won 7 of 10 · 70%" */
+function wonHtml(d) {
+  if (!G.loaded) return "";
+  const r = deckRecord(d);
+  return r.n ? `Won ${r.w} of ${r.n} · <b>${Math.round((r.w / r.n) * 100)}%</b>` : "No games logged";
+}
 function coach(d) {
   if (G.loaded || !savedOf(d)) return;
-  coachLoad = coachLoad || loadGames().finally(() => (coachLoad = null));
-  coachLoad.then(() => {
+  gamesIn().then(() => {
     drawTips(d);
     if (DKHIST) drawHist();
   });

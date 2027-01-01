@@ -676,6 +676,25 @@ const deckKey = n =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
     .replace(/ deck$/, "");
+/* when a game was played: the moment it was logged if that fits its date, otherwise the end of the day it's dated */
+function gameWhen(g) {
+  const at = parseInt(String(g.id).slice(0, 8), 36),
+    day = x => new Date(x).toLocaleDateString("en-CA"),
+    /* logged that day, or in the small hours after: trust the time. Otherwise the game was dated by hand. */
+    live = at > 1.5e12 && at < 4e12 && (day(at) === g.date || day(at - 6 * 36e5) === g.date);
+  return live ? at : +new Date(g.date + "T23:59:00");
+}
+/* One person's decks that share a name, newest first. Retire "Zombies" and build a new "Zombies", and the games from before
+   still belong to the old one: the first to be retired after the game was played, then whichever is in play now. */
+function deckThen(l, g) {
+  if (l.length < 2 || !l.some(d => d.retired)) return l[0];
+  const at = gameWhen(g);
+  return (
+    l.filter(d => d.retired && at < d.retired).sort((a, b) => a.retired - b.retired)[0] ||
+    l.find(d => !d.retired) ||
+    l.sort((a, b) => b.retired - a.retired)[0]
+  );
+}
 function deckFor(p, g) {
   const k = deckKey(p.deck),
     me = user ? user.id : "";
@@ -684,7 +703,10 @@ function deckFor(p, g) {
     .filter(d => deckKey(d.name) === k)
     .sort((a, b) => b.updated - a.updated);
   for (const by of [p.uid || me, g.by || me, me, ...g.players.map(x => x.uid).filter(Boolean)]) {
-    const d = l.find(x => x.by === by);
+    const d = deckThen(
+      l.filter(x => x.by === by),
+      g
+    );
     if (d) return d;
   }
   return null;
@@ -723,7 +745,7 @@ function friendTile(d) {
     art = c ? artOf(c.img) : "",
     fr = d.cols.length ? d.cols.map(k => DCOL[k]) : ["#8d8ca0"],
     worth = I.rows.map(r => [regular(r.c), r.n]).filter(([v]) => v != null);
-  return `<button type="button" class="dcard" data-fd="${esc(d.id)}" data-fby="${esc(d.by)}" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}"><span class="dart">${art ? `<span class="dimg"><img src="${esc(art)}" alt="" loading="lazy"></span>` : ""}<span class="dpips">${d.cols.map(k => msym(k)).join("") || '<span class="dcless">Colourless</span>'}</span></span><span class="nm">${esc(d.name)}</span><span class="meta">${esc(nameOf(d.by))} · ${I.total} cards</span>${worth.length ? `<span class="dprice">${gbp(worth.reduce((a, [v, n]) => a + v * n, 0))}</span>` : ""}</button>`;
+  return `<button type="button" class="dcard${d.retired ? " dret" : ""}" data-fd="${esc(d.id)}" data-fby="${esc(d.by)}" style="--f1:${fr[0]};--f2:${fr[fr.length - 1]}"><span class="dart">${art ? `<span class="dimg"><img src="${esc(art)}" alt="" loading="lazy"></span>` : ""}<span class="dpips">${d.cols.map(k => msym(k)).join("") || '<span class="dcless">Colourless</span>'}</span></span><span class="nm">${esc(d.name)}</span><span class="meta">${d.retired ? `Retired ${retiredOn(d)}` : `${esc(nameOf(d.by))} · ${I.total} cards`}</span>${worth.length ? `<span class="dprice">${gbp(worth.reduce((a, [v, n]) => a + v * n, 0))}</span>` : ""}</button>`;
 }
 let fdkAsked = false;
 function drawFriendDecks() {
@@ -731,7 +753,7 @@ function drawFriendDecks() {
   if (!box) return;
   const ids = friendIds(),
     l = friendDecks()
-      .filter(d => ids.includes(d.by))
+      .filter(d => ids.includes(d.by) && !d.retired)
       .sort((a, b) => nameOf(a.by).localeCompare(nameOf(b.by)) || b.updated - a.updated);
   box.innerHTML = l.length
     ? `<h3 style="font-family:var(--disp);margin:24px 0 0">Friends' decks</h3><p class="meta" style="margin:4px 0 0">To look through, not to change.</p><div class="dlist">${l.map(friendTile).join("")}</div>`
@@ -792,14 +814,16 @@ async function openFriendDecks(fid) {
 }
 function drawFriendList(loading) {
   if (!FDL || FDV || !$("fdDlg").open) return;
-  const l = friendDecks()
+  const all_ = friendDecks()
       .filter(d => d.by === FDL)
       .sort((a, b) => b.updated - a.updated),
+    l = all_.filter(d => !d.retired),
+    old = all_.filter(d => d.retired),
     who = nameOf(FDL);
   $("fdBack").textContent = "‹ Friends";
   $("fdTitle").textContent = `${who}'s decks`;
-  $("fdView").innerHTML = l.length
-    ? `<p class="meta" style="margin:0">${plural(l.length, "deck")} to look through, not to change.</p><div class="dlist">${l.map(friendTile).join("")}</div>`
+  $("fdView").innerHTML = all_.length
+    ? `<p class="meta" style="margin:0">${plural(all_.length, "deck")} to look through, not to change.</p>${l.length ? `<div class="dlist">${l.map(friendTile).join("")}</div>` : ""}${old.length ? `<h3 class="dretsec">Retired decks <span class="meta">(${old.length})</span></h3><div class="dlist">${old.map(friendTile).join("")}</div>` : ""}`
     : `<p class="meta">${loading ? "Loading…" : `${esc(who)} hasn't saved any decks yet.`}</p>`;
 }
 const regular = c => (c ? (unit(c, c.finishes?.includes("nonfoil") ? "nonfoil" : c.finishes?.[0])?.v ?? null) : null);
@@ -845,7 +869,7 @@ function drawFriendDeck() {
           `<div class="drow"><span class="lsym">${msym(c)}</span><span class="t"><b>${BASIC[c]}</b><span class="why">${dots(`Basic land for ${CNAME[c].toLowerCase()} mana`)}</span></span><span class="fdn">×${d.lands[c]}</span></div>`
       )
       .join("");
-  v.innerHTML = `<p class="meta" style="margin:0"><b class="fdwho">${esc(who)}'s deck</b> · read only · ${I.total} cards: ${I.spells} spells + ${I.lands} lands</p>
+  v.innerHTML = `<p class="meta" style="margin:0"><b class="fdwho">${esc(who)}'s deck</b>${d.retired ? ` · retired ${retiredOn(d)}` : ""} · read only · ${I.total} cards: ${I.spells} spells + ${I.lands} lands</p>
     <div class="dstats"><div><div class="meta">Mana curve</div><div class="curve">${I.curve.map((k, i) => `<div><span>${k || ""}</span><i style="height:${(k / mx) * 70}px"></i>${i === 6 ? "6+" : i}</div>`).join("")}</div></div>
       <div><div class="meta">Makeup</div><table style="width:100%;font-size:14px">${[
         ...Object.entries(I.types).filter(([, k]) => k),
